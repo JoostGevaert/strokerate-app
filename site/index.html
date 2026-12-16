@@ -139,6 +139,8 @@ body {
   opacity: .18;
 }
 .catch.on { animation: catch .45s ease-out; }
+/* replay: the dashboard shows a recorded session in this screen; no Start, no sessions */
+.replay .go, .replay .actions, .replay .sessions-block { display: none !important; }
 @keyframes catch { from { opacity: 1; transform: scale(1.25); } to { opacity: .18; transform: scale(1); } }
 
 /* ---------- layouts (portrait first, landscape overrides) ---------- */
@@ -433,7 +435,7 @@ body {
       <p class="note" id="skin-note"></p>
     </div>
 
-    <div>
+    <div class="sessions-block">
       <h2>Sessions</h2>
       <ul class="sessions" id="sessions"></ul>
       <p class="hint" id="no-sessions">Sessions you row are kept on this phone with all their raw sensor data. Tap Save to get one .zip with the CSV files in your Downloads.</p>
@@ -495,7 +497,14 @@ body {
     store.set('sr-layout', layout);
     store.set('sr-skin', skin);
     if (push) { try { history.replaceState(null, '', `#${layout}-${skin}`); } catch {} }
+    if (REPLAY) window.parent.postMessage({ type: 'strokerate-look', layout, skin }, '*');
   }
+  // The dashboard shows this page in replay mode and can pick the look too.
+  const REPLAY = window.parent !== window && new URLSearchParams(location.search).has('replay');
+  if (REPLAY) window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || !e.data || e.data.type !== 'strokerate-look') return;
+    apply(LAYOUTS.includes(e.data.layout) ? e.data.layout : app.dataset.layout, SKINS[e.data.skin] ? e.data.skin : app.dataset.skin);
+  });
 
   // start from #layout-skin, then saved choice, then defaults
   const fromHash = location.hash.slice(1);
@@ -555,7 +564,7 @@ body {
 
 })();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('replay')) navigator.serviceWorker.register('sw.js');
 </script>
 <script type="module" src="js/app.js"></script>
 <!-- /body -->

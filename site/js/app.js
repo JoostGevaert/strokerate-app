@@ -38,8 +38,7 @@ function onMotion(e) {
   if (detector.push(s) !== null) {
     strokes++;
     $('v-strokes').textContent = strokes;
-    const c = $('catch');
-    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+    flashCatch();
   }
 }
 
@@ -58,13 +57,21 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  $('v-time').innerHTML = P(clock((t - startedAt) / 1000));
-  const r = detector.rate(t);
-  $('v-rate').textContent = r === null ? '--' : Math.round(r);
-  const v = tracker.speed(t);
-  $('v-speed').innerHTML = P(v === null ? '-.--' : v.toFixed(2));
-  $('v-split').innerHTML = P(split(splitSeconds(v)));
-  $('v-dist').textContent = Math.floor(tracker.distance);
+  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: tracker.speed(t), dist: tracker.distance });
+}
+
+// The numbers on screen. rate and speed are null when unknown.
+function show({ elapsed, rate, speed, dist }) {
+  $('v-time').innerHTML = P(clock(elapsed));
+  $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
+  $('v-speed').innerHTML = P(speed === null ? '-.--' : speed.toFixed(2));
+  $('v-split').innerHTML = P(split(splitSeconds(speed)));
+  $('v-dist').textContent = Math.floor(dist);
+}
+
+function flashCatch() {
+  const c = $('catch');
+  c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
 }
 
 async function keepAwake() {
@@ -174,4 +181,21 @@ async function renderSessions() {
     li.append(head, row); ul.append(li);
   }
 }
-renderSessions();
+
+// Replay mode: inside the /dash page, which sends the numbers of a recorded
+// session instead of the sensors. Only numbers are taken from the message.
+const REPLAY = window.parent !== window && new URLSearchParams(location.search).has('replay');
+const finite = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+if (REPLAY) {
+  document.documentElement.classList.add('replay');
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (e.source !== window.parent || !d || d.type !== 'strokerate-replay') return;
+    show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0 });
+    $('v-strokes').textContent = finite(d.strokes) ?? 0;
+    if (d.catch === true) flashCatch();
+  });
+  window.parent.postMessage({ type: 'strokerate-ready' }, '*');
+} else {
+  renderSessions();
+}

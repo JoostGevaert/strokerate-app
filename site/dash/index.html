@@ -81,14 +81,14 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 
 /* the app's display, replayed */
 .c-display { container-type: inline-size; }
-.phone { max-width: 460px; margin: 0 auto; background: #000; border: 2px solid #222; border-radius: 22px; padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; }
-.tile { padding: 4px 8px 6px; border-bottom: 1px solid #333800; color: var(--fg); }
-.tile.wide { grid-column: span 2; text-align: center; }
-.tile i { display: block; font: 600 11px/1 var(--ui); letter-spacing: .12em; color: #a8b800; font-style: normal; text-transform: uppercase; }
-.tile b { display: block; font: 600 clamp(30px, 9cqi, 44px)/1.05 var(--num); font-variant-numeric: tabular-nums; }
-.tile.wide b { font-size: clamp(64px, 26cqi, 110px); line-height: .95; }
-.tile.small b { font-size: clamp(24px, 8cqi, 34px); }
-.phone .which { grid-column: span 2; color: var(--dim); font-size: 12px; text-align: center; padding-top: 6px; }
+/* The real app in an iframe at a phone's own size (390 × 844 CSS px), scaled to fit. */
+.frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 26px; background: #000; }
+.frame[data-orient="portrait"] { width: min(100%, calc(62vh * 390 / 844)); aspect-ratio: 390 / 844; }
+.frame[data-orient="landscape"] { width: 100%; aspect-ratio: 844 / 390; border-radius: 20px; }
+.frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #000; }
+.look { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; }
+.look label { display: flex; align-items: center; gap: 5px; color: var(--dim); font-size: 12.5px; }
+.look select { padding: 3px 6px; font-size: 13px; }
 .transport { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .transport #play { width: 74px; }
 .transport #clock { margin-left: auto; font: 600 18px var(--num); color: var(--text); font-variant-numeric: tabular-nums; }
@@ -197,15 +197,19 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
     <aside>
     <div class="card c-display">
       <h2>What the app showed</h2>
-      <div class="phone">
-        <div class="tile small"><i>Time</i><b id="d-time">0:00</b></div>
-        <div class="tile small"><i>Strokes</i><b id="d-strokes">0</b></div>
-        <div class="tile wide"><i>Rate</i><b id="d-rate">--</b></div>
-        <div class="tile"><i>Split /500</i><b id="d-split">-:--.-</b></div>
-        <div class="tile"><i>m/s</i><b id="d-speed">-.--</b></div>
-        <div class="tile wide small"><i>Metres</i><b id="d-dist">0</b></div>
-        <div class="which">Rate and strokes from the <b>tuned</b> detector</div>
+      <div class="frame" id="frame" data-orient="portrait">
+        <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this session" tabindex="-1"></iframe>
       </div>
+      <div class="look">
+        <label>Layout <select id="look-layout">
+          <option value="classic">Classic</option><option value="split">Split first</option><option value="four">Four up</option><option value="duo">Big two</option><option value="full">Full data</option>
+        </select></label>
+        <label>Colours <select id="look-skin">
+          <option value="night-white">Night white</option><option value="fluo-yellow">Fluo yellow</option><option value="fluo-green">Fluo green</option><option value="night-orange">Night orange</option><option value="fluo-pink">Fluo pink</option><option value="dawn-red">Dawn red</option><option value="daylight">Daylight</option><option value="hi-vis">Hi-vis</option><option value="lcd">LCD</option>
+        </select></label>
+        <label>Phone <select id="look-orient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+      </div>
+      <p class="note">The real app, fed with this session. Rate and strokes come from the <b>tuned</b> detector.</p>
       <div class="transport">
         <button id="back" type="button" title="Back 10 s (Shift+←)">−10 s</button>
         <button id="play" type="button" class="primary" title="Play / pause (Space)">Play</button>

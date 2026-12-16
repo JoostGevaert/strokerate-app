@@ -6,7 +6,6 @@ import uPlot from './vendor/uplot/uPlot.esm.js';
 import { Map as MLMap, NavigationControl, AttributionControl, setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
-import { splitSeconds } from '../js/speed.js';
 import { clock, split } from '../js/format.js';
 import { unzip } from '../js/zip.js';
 import { listSessions, sessionFiles, saveSession } from '../js/recorder.js';
@@ -472,19 +471,61 @@ function follow(fromClick) {
   renderDisplay();
 }
 
+// ---------------- the app, embedded ----------------
+// The real app page in replay mode: it shows what we send it, in any of its
+// layouts and colours. Same site, so messages go to and come from that frame only.
+const PHONE = { portrait: [390, 844], landscape: [844, 390] };
+let appReady = false, lastCount = -1;
+const appWin = () => $('appframe').contentWindow;
+function sizeFrame() {
+  const f = $('frame'), [w, h] = PHONE[f.dataset.orient] || PHONE.portrait;
+  const k = f.clientWidth / w;
+  Object.assign($('appframe').style, { width: w + 'px', height: h + 'px', transform: `scale(${k})` });
+}
+new ResizeObserver(sizeFrame).observe($('frame'));
+// The app says when it's ready; if it loaded before this script ran, its load event tells us instead.
+const onAppLoad = () => {
+  appReady = true; lastCount = -1;
+  try { // same site, so the app's current look can be read directly
+    const app = appWin().document.getElementById('app');
+    $('look-layout').value = app.dataset.layout; $('look-skin').value = app.dataset.skin;
+  } catch (e) {}
+  renderDisplay();
+};
+$('appframe').addEventListener('load', onAppLoad);
+try { if ($('appframe').contentDocument?.readyState === 'complete' && $('appframe').contentWindow.location.search.includes('replay')) onAppLoad(); } catch (e) {}
+window.addEventListener('message', (e) => {
+  if (e.source !== appWin() || !e.data) return;
+  if (e.data.type === 'strokerate-ready') onAppLoad();
+  if (e.data.type === 'strokerate-look') {
+    if (typeof e.data.layout === 'string') $('look-layout').value = e.data.layout;
+    if (typeof e.data.skin === 'string') $('look-skin').value = e.data.skin;
+  }
+});
+const sendLook = () => appWin()?.postMessage({ type: 'strokerate-look', layout: $('look-layout').value, skin: $('look-skin').value }, '*');
+$('look-layout').addEventListener('change', sendLook);
+$('look-skin').addEventListener('change', sendLook);
+$('look-orient').addEventListener('change', () => {
+  $('frame').dataset.orient = $('look-orient').value;
+  try { localStorage.setItem('strokerate-dash-orient', $('look-orient').value); } catch (e) {}
+  sizeFrame();
+});
+try { const o = localStorage.getItem('strokerate-dash-orient'); if (PHONE[o]) { $('look-orient').value = o; $('frame').dataset.orient = o; } } catch (e) {}
+
 function renderDisplay() {
   if (!S.sess) return;
   const t = S.t0 + S.at;
-  $('d-time').textContent = clock(S.at / 1000);
   $('clock').textContent = clock(S.at / 1000);
-  const r = rateAt(S.tuned, t);
-  $('d-rate').textContent = r === null ? '--' : Math.round(r);
-  $('d-strokes').textContent = lastAtOrBefore(S.tuned.strokes, t) + 1;
+  const count = lastAtOrBefore(S.tuned.strokes, t) + 1;
   const k = Math.min(S.speed.speed.length - 1, Math.max(0, Math.round(S.at / S.speed.stepMs)));
   const v = Number.isFinite(S.speed.speed[k]) ? S.speed.speed[k] : null;
-  $('d-speed').textContent = v === null ? '-.--' : v.toFixed(2);
-  $('d-split').textContent = split(splitSeconds(v));
-  $('d-dist').textContent = Math.floor(S.speed.dist[k]);
+  if (appReady) {
+    appWin().postMessage({
+      type: 'strokerate-replay', elapsed: S.at / 1000, rate: rateAt(S.tuned, t), speed: v,
+      dist: S.speed.dist[k], strokes: count, catch: S.play && count === lastCount + 1,
+    }, '*');
+  }
+  lastCount = count;
   if (mapReady) {
     const hd = headData();
     S.map.getSource('head').setData(hd);
@@ -544,7 +585,7 @@ function showTab() {
   // the app's display and the playhead controls go with you
   const aside = $('tab-' + name).querySelector('aside');
   const disp = document.querySelector('.c-display');
-  if (disp.parentElement !== aside) aside.prepend(disp);
+  if (disp.parentElement !== aside) { appReady = false; aside.prepend(disp); } // moving the frame reloads the app
   if (S.sess) requestAnimationFrame(() => follow());
 }
 window.addEventListener('hashchange', showTab);
