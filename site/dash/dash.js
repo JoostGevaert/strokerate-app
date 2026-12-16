@@ -67,6 +67,7 @@ async function open(sess) {
   S.t0 = m.t[0]; S.t1 = m.t[m.n - 1];
   S.xs = Float64Array.from(m.t, (t) => (t - S.t0) / 1000);
   S.at = 0;
+  if (innerWidth < 600 && S.win === 30) { S.win = 10; $('win').value = '10'; }
   $('scrub').max = (S.t1 - S.t0) / 1000;
   status('Running detectors…'); await tick();
   S.old = runDetector(OldDetector, m);
@@ -159,7 +160,10 @@ function rateGrid(run) {
   return Array.from({ length: n }, (_, i) => rateAt(run, S.t0 + i * 1000));
 }
 
-function width(el) { return Math.max(300, el.clientWidth); }
+function width(el) { return Math.max(240, el.clientWidth); }
+// Plot heights follow the width, so phones get shorter plots.
+const H = { overview: [140, 0.2, 200], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
+function height(kind, w) { const [lo, k, hi] = H[kind]; return Math.round(Math.min(hi, Math.max(lo, w * k))); }
 
 function playheadHook(u) {
   const x = u.valToPos(S.at / 1000, 'x', true);
@@ -172,10 +176,10 @@ function playheadHook(u) {
 // Click to seek, drag to zoom (uPlot does the drag; this tells the two apart).
 function clickToSeek(u) {
   let down = null;
-  u.over.addEventListener('mousedown', (e) => { down = e.clientX; });
-  u.over.addEventListener('mouseup', (e) => {
-    if (down !== null && Math.abs(e.clientX - down) < 4) {
-      const v = u.posToVal(u.cursor.left, 'x');
+  u.over.addEventListener('pointerdown', (e) => { down = e.clientX; });
+  u.over.addEventListener('pointerup', (e) => {
+    if (down !== null && Math.abs(e.clientX - down) < 6) {
+      const v = u.posToVal(e.clientX - u.over.getBoundingClientRect().left, 'x');
       if (Number.isFinite(v)) seek(v * 1000, true);
     }
     down = null;
@@ -200,7 +204,7 @@ function buildPlots() {
   });
   const ov = $('overview');
   S.plots.overview = new uPlot({
-    width: width(ov), height: 190,
+    width: width(ov), height: height('overview', width(ov)),
     legend: { live: false },
     cursor: { drag: { x: false, y: false }, points: { show: false } },
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] }, spd: { range: [0, 6] } },
@@ -231,7 +235,7 @@ function buildPlots() {
   const det = $('detail');
   const old = nulls(S.old.x);
   S.plots.detail = new uPlot({
-    width: width(det), height: 300,
+    width: width(det), height: height('detail', width(det)),
     cursor: { sync: { key: 'detail' }, drag: { x: true, y: false } },
     scales: { x: { time: false } },
     legend: { live: true },
@@ -263,7 +267,7 @@ function buildPlots() {
   const lin = Number.isFinite(m.lx[Math.floor(m.n / 2)]);
   const rp = $('rawplot');
   S.plots.raw = new uPlot({
-    width: width(rp), height: 200,
+    width: width(rp), height: height('raw', width(rp)),
     cursor: { sync: { key: 'detail' }, drag: { x: false, y: false } },
     scales: { x: { time: false } },
     series: [
@@ -296,6 +300,8 @@ function drawStrokes(u) {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     c.fillRect(x - 1.5 * dpr, bottom - 14 * dpr, 3 * dpr, 14 * dpr);
   });
+  // rate labels only when strokes are far enough apart on screen (~2.5 s each)
+  const labelRoom = (u.bbox.width / dpr) / (max - min) * 2.2 > 34;
   draw(S.tuned, (t, i) => {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     const j = lastAtOrBefore(m.t, t);
@@ -305,7 +311,7 @@ function drawStrokes(u) {
     c.fillStyle = C.fg; c.strokeStyle = '#000'; c.lineWidth = 1.5 * dpr;
     c.beginPath(); c.arc(x, y, 5 * dpr, 0, 2 * Math.PI); c.fill(); c.stroke();
     const r = S.tuned.rates[i];
-    if (Number.isFinite(r) && (max - min) <= 70) {
+    if (Number.isFinite(r) && labelRoom) {
       c.fillStyle = C.fg; c.font = `${11 * dpr}px Barlow, system-ui`; c.textAlign = 'center';
       c.fillText(r.toFixed(1), x, u.bbox.top + 12 * dpr);
     }
@@ -360,7 +366,7 @@ function drawStrokeDots() {
   strokeLayer.clearLayers();
   for (const t of S.tuned.strokes) {
     const p = posAt(t);
-    if (p) L.circleMarker(p, { radius: 2, stroke: false, fillColor: '#000', fillOpacity: 0.8 }).addTo(strokeLayer);
+    if (p) L.circleMarker(p, { radius: 1.5, stroke: false, fillColor: '#000', fillOpacity: 0.5 }).addTo(strokeLayer);
   }
 }
 
@@ -507,15 +513,19 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '[') jumpStroke(-1);
   else if (e.key === ']') jumpStroke(1);
 });
+// Plots and map follow the size of their cards (window resize, rotation, layout change).
 let resizeT = null;
-window.addEventListener('resize', () => {
+const ro = new ResizeObserver(() => {
   clearTimeout(resizeT);
   resizeT = setTimeout(() => {
     for (const [k, el] of [['overview', 'overview'], ['detail', 'detail'], ['raw', 'rawplot']]) {
-      const p = S.plots[k]; if (p) p.setSize({ width: width($(el)), height: p.height });
+      const p = S.plots[k], w = width($(el));
+      if (p && p.width !== w) p.setSize({ width: w, height: height(k, w) });
     }
-  }, 150);
+    if (S.map) S.map.invalidateSize();
+  }, 100);
 });
+for (const id of ['overview', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
 $('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
