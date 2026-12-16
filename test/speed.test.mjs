@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeedTracker, haversine, splitSeconds } from '../site/js/speed.js';
+import { SpeedTracker, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
 import { split, clock } from '../site/js/format.js';
 
 const at = (m) => ({ lat: 52 + m / 111195, lon: 4.9 });  // m metres north
@@ -44,4 +44,10 @@ test('formats', () => {
   assert.equal(split(119.96), '2:00.0');
   assert.equal(clock(3725), '1:02:05');
   assert.equal(clock(65), '1:05');
+});
+
+test('average split over the session', () => {
+  assert.equal(split(avgSplitSeconds(250, 1000)), '2:05.0');
+  assert.equal(avgSplitSeconds(5, 8), null);
+  assert.equal(avgSplitSeconds(0, 0), null);
 });

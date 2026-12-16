@@ -3,7 +3,7 @@ Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split a
 
 ## The app
 
-`site/` is the app, served at https://strokerate.app. Mount the phone firmly in the boat at any angle and tap Start: stroke rate comes from the accelerometer, split, speed and distance from GPS. Hold the button for a second to stop. Every session keeps all raw sensor samples on the phone; export them as CSV from the settings panel.
+`site/` is the app, served at https://strokerate.app. Mount the phone firmly in the boat at any angle and tap Start: stroke rate comes from the accelerometer, split, average split and distance from GPS. Hold the button for a second to stop. Every session keeps all raw sensor samples on the phone; export them as CSV from the settings panel.
 
 - `site/js/stroke.js`: stroke detection (smooths out hull vibration, finds the boat's fore-aft axis, counts one peak per stroke, rate from the last stroke).
 - `site/js/speed.js`: GPS speed averaged over 5 s, distance, and the 5 s dropout rule.

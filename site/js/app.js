@@ -2,7 +2,7 @@
 // stops on a one-second hold. During a session every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { StrokeDetector } from './stroke.js';
-import { SpeedTracker, splitSeconds } from './speed.js';
+import { SpeedTracker, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listSessions, deleteSession, saveSession } from './recorder.js';
@@ -64,7 +64,7 @@ function render() {
 function show({ elapsed, rate, speed, dist }) {
   $('v-time').innerHTML = P(clock(elapsed));
   $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
-  $('v-speed').innerHTML = P(speed === null ? '-.--' : speed.toFixed(2));
+  $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
   $('v-split').innerHTML = P(split(splitSeconds(speed)));
   $('v-dist').textContent = Math.floor(dist);
 }
