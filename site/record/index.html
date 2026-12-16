@@ -95,7 +95,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
     <li>Fix the phone firmly in the boat. Note which way it faces; any angle works.</li>
     <li>Keep this page open and the screen on. Phones stop sending motion data when the screen locks or you switch apps.</li>
     <li>Hold the button for a second to stop. A tap does nothing.</li>
-    <li>Data stays on this phone until you export it. Export after each outing.</li>
+    <li>Data stays on this phone until you save it. Tap Save after each outing.</li>
   </ul>
 </main>
 
@@ -241,7 +241,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
     wake = null;
     s = null;
     setBtn(false);
-    say('Saved. Export it below.');
+    say('Kept. Tap Save below to get the file.');
     render();
   }
 
@@ -303,33 +303,14 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
   // ---------- sessions list and export ----------
   function say(text, kind) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); }
 
-  async function files(sess) {
-    const chunks = await chunksOf(sess.id);
-    const pick = (k) => chunks.filter((c) => c.kind === k).map((c) => c.text);
-    const stamp = sess.id.replace(/[:]/g, '-').replace(/\..*$/, '');
-    const meta = JSON.stringify(sess, null, 2);
-    return [
-      new File([[MOTION_HEAD].concat(pick('motion')).join('\n') + '\n'], 'strokerate-' + stamp + '-motion.csv', { type: 'text/csv' }),
-      new File([[GPS_HEAD].concat(pick('gps')).join('\n') + '\n'], 'strokerate-' + stamp + '-gps.csv', { type: 'text/csv' }),
-      new File([meta + '\n'], 'strokerate-' + stamp + '-session.json', { type: 'application/json' }),
-    ];
-  }
-
-  async function share(sess) {
-    const fs = await files(sess);
-    if (navigator.canShare && navigator.canShare({ files: fs })) {
-      try { await navigator.share({ files: fs, title: 'strokerate.app ' + sess.id }); return; }
-      catch (e) { if (e.name === 'AbortError') return; }
-    }
-    download(fs);
-  }
-  function download(fs) {
-    fs.forEach((file, i) => setTimeout(() => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(file); a.download = file.name;
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    }, i * 400));
+  // Saving uses the same code as the main app: one compressed .zip in Downloads.
+  async function save(sess, btn) {
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const { saveSession } = await import('../js/recorder.js');
+      say('Saved ' + await saveSession(sess) + ' to Downloads.');
+    } catch (e) { say('Save failed: ' + e.message, 'bad'); }
+    finally { btn.disabled = false; btn.textContent = 'Save'; }
   }
 
   let armed = null;
@@ -348,10 +329,8 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
       t.querySelector('b').textContent = start.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       t.querySelector('.meta').textContent = dur + ' · ' + x.motion.toLocaleString('en') + ' motion samples · ' + x.gps.toLocaleString('en') + ' GPS fixes';
       const row = document.createElement('div'); row.className = 'row';
-      const b1 = document.createElement('button'); b1.className = 'btn primary'; b1.type = 'button'; b1.textContent = 'Export CSV';
-      b1.onclick = () => share(x).catch((e) => say('Export failed: ' + e.message, 'bad'));
-      const b2 = document.createElement('button'); b2.className = 'btn'; b2.type = 'button'; b2.textContent = 'Download';
-      b2.onclick = () => files(x).then(download).catch((e) => say('Download failed: ' + e.message, 'bad'));
+      const b1 = document.createElement('button'); b1.className = 'btn primary'; b1.type = 'button'; b1.textContent = 'Save';
+      b1.onclick = () => save(x, b1);
       const b3 = document.createElement('button'); b3.className = 'btn danger'; b3.type = 'button';
       b3.textContent = armed === x.id ? 'Tap again to delete' : 'Delete';
       b3.onclick = async () => {
@@ -359,7 +338,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
         if (armed !== x.id) { armed = x.id; render(); return; }
         armed = null; await deleteSession(x.id); render();
       };
-      if (!(s && s.id === x.id)) row.append(b1, b2, b3);
+      if (!(s && s.id === x.id)) row.append(b1, b3);
       li.append(t, row); ul.append(li);
     }
   }

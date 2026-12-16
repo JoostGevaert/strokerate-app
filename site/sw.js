@@ -20,6 +20,7 @@ const SHELL = [
   'js/speed.js',
   'js/format.js',
   'js/recorder.js',
+  'js/zip.js',
   'js/help.js',
   'manifest.webmanifest',
   'icons/icon-192.png',

@@ -2,6 +2,8 @@
 // session as CSV files. Shares its database with the /record page, so sessions
 // from either show up in both.
 
+import { zip } from './zip.js';
+
 const DB_NAME = 'strokerate-recorder';
 const FLUSH_MS = 2000;
 export const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
@@ -83,16 +85,35 @@ export async function deleteSession(id) {
   await done(tx);
 }
 
+// The session's files, built from the stored chunks as Blob parts so a long
+// session's motion data never has to become one giant string.
 export async function sessionFiles(sess) {
   const d = await db();
   const chunks = await req(d.transaction('chunks').objectStore('chunks').index('session').getAll(IDBKeyRange.only(sess.id)));
-  const pick = (k) => chunks.filter((c) => c.kind === k).map((c) => c.text);
-  const stamp = sess.id.replace(/:/g, '-').replace(/\..*$/, '');
+  const parts = (head, k) => {
+    const out = [head];
+    for (const c of chunks) if (c.kind === k) out.push('\n', c.text);
+    out.push('\n');
+    return out;
+  };
+  const stamp = sessionStamp(sess);
   return [
-    new File([[MOTION_HEAD, ...pick('motion')].join('\n') + '\n'], `strokerate-${stamp}-motion.csv`, { type: 'text/csv' }),
-    new File([[GPS_HEAD, ...pick('gps')].join('\n') + '\n'], `strokerate-${stamp}-gps.csv`, { type: 'text/csv' }),
+    new File(parts(MOTION_HEAD, 'motion'), `strokerate-${stamp}-motion.csv`, { type: 'text/csv' }),
+    new File(parts(GPS_HEAD, 'gps'), `strokerate-${stamp}-gps.csv`, { type: 'text/csv' }),
     new File([JSON.stringify(sess, null, 2) + '\n'], `strokerate-${stamp}-session.json`, { type: 'application/json' }),
   ];
+}
+
+export const sessionStamp = (sess) => sess.id.replace(/:/g, '-').replace(/\..*$/, '');
+
+// Saves one session as a single compressed .zip (motion.csv, gps.csv and
+// session.json) to the phone's Downloads. Returns the file name.
+export async function saveSession(sess) {
+  const files = await sessionFiles(sess);
+  const blob = await zip(files);
+  const name = `strokerate-${sessionStamp(sess)}.zip`;
+  download([new File([blob], name, { type: 'application/zip' })]);
+  return name;
 }
 
 export function download(files) {
@@ -100,14 +121,7 @@ export function download(files) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(file); a.download = file.name;
     document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    // Big files take a while to copy on a phone; keep the link alive long enough.
+    setTimeout(() => URL.revokeObjectURL(a.href), 5 * 60 * 1000);
   }, i * 400));
-}
-
-export async function share(files, title) {
-  if (navigator.canShare && navigator.canShare({ files })) {
-    try { await navigator.share({ files, title }); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
-  }
-  download(files);
 }
