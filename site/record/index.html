@@ -170,8 +170,9 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
     lastGps = { at: Date.now(), acc: c.accuracy, speed: c.speed };
   }
 
+  const ANDROID = /Android/i.test(navigator.userAgent);
   function onGpsErr(err) {
-    say((err.code === 1 ? 'Location is blocked. Allow location for strokerate.app in your browser settings. ' : 'GPS error: ' + err.message + '. ') + 'Motion is still being recorded.', 'warn');
+    say((err.code === 1 ? 'Location is blocked. ' + (ANDROID ? 'In Chrome: ⋮ > Settings > Site settings > Location, allow strokerate.app. Also Android Settings > Apps > Chrome > Permissions > Location. ' : 'Allow location for strokerate.app in your browser settings. ') : 'GPS error: ' + err.message + '. ') + 'Motion is still being recorded.', 'warn');
   }
 
   function flush() {
@@ -225,7 +226,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
     uiTimer = setInterval(tick, 500);
     setBtn(true);
     tick();
-    setTimeout(() => { if (s && s.motion === 0 && typeof DeviceMotionEvent !== 'undefined') say('No motion data is arriving. Check that motion access is allowed for this site.', 'warn'); }, 3000);
+    setTimeout(() => { if (s && s.motion === 0 && typeof DeviceMotionEvent !== 'undefined') say('No motion data is arriving. ' + (ANDROID ? 'In Chrome: ⋮ > Settings > Site settings > Motion sensors, allow strokerate.app.' : 'Check that motion access is allowed for this site.'), 'warn'); }, 3000);
   }
 
   async function stop() {

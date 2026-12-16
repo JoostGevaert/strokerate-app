@@ -4,6 +4,7 @@
 import { StrokeDetector } from './stroke.js';
 import { SpeedTracker, splitSeconds } from './speed.js';
 import { clock, split } from './format.js';
+import { howToAllow } from './help.js';
 import { Recorder, num, listSessions, deleteSession, sessionFiles, share, download } from './recorder.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,9 @@ function toast(text, ms = 7000) {
   clearTimeout(toast.timer);
   if (text && ms) toast.timer = setTimeout(() => { t.hidden = true; }, ms);
 }
+
+// A message that stays up can be tapped away.
+$('toast').addEventListener('click', (e) => { e.stopPropagation(); $('toast').hidden = true; });
 
 function onMotion(e) {
   const t = ORIGIN + e.timeStamp;
@@ -46,7 +50,7 @@ function onGps(p) {
 }
 
 function onGpsErr(err) {
-  if (err.code === 1) toast('Location is blocked, so split and distance stay empty. Allow location for strokerate.app in your browser settings.', 0);
+  if (err.code === 1) toast('Location is blocked, so split and distance stay empty. ' + howToAllow('location'), 0);
 }
 
 function render() {
@@ -69,7 +73,7 @@ async function start() {
   if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
     let res = 'denied';
     try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
-    if (res !== 'granted') toast('Motion access was not allowed, so there is no stroke rate. On iPhone: close the app, reopen it and tap Allow.', 0);
+    if (res !== 'granted') toast('Motion access was not allowed, so there is no stroke rate. ' + howToAllow('motion'), 0);
   }
   detector = new StrokeDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
@@ -84,7 +88,7 @@ async function start() {
   ticker = setInterval(render, 250);
   render();
   setBtn(true);
-  setTimeout(() => { if (startedAt && !gotMotion) toast('No motion data is arriving, so there is no stroke rate. Check motion access for this site.', 0); }, 3000);
+  setTimeout(() => { if (startedAt && !gotMotion) toast('No motion data is arriving, so there is no stroke rate. ' + howToAllow('motion'), 0); }, 3000);
 }
 
 async function stop() {
