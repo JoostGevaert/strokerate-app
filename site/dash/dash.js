@@ -3,7 +3,7 @@
 // Sessions come from a dropped zip/CSV files, or from this browser's own
 // recordings when the page runs on the same site as the app.
 import uPlot from './vendor/uplot/uPlot.esm.js';
-import * as L from './vendor/leaflet/leaflet-src.esm.js';
+import { Map as MLMap, NavigationControl, AttributionControl, setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { splitSeconds } from '../js/speed.js';
@@ -13,6 +13,8 @@ import { listSessions, sessionFiles, saveSession } from '../js/recorder.js';
 import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore } from './session.js';
 
 const $ = (id) => document.getElementById(id);
+// vendored as plain .js files so any static host serves them with the right type
+setWorkerUrl(new URL('./vendor/maplibre/maplibre-gl-worker.js', import.meta.url).href);
 const C = { fg: '#eaff00', old: '#ff8a1f', ref: '#f4f7e0', raw: '#5d6440', dim: '#9aa080', grid: '#1b1e0b', speed: '#3cc8ff', x: '#ff40c8', y: '#39ff14', z: '#3cc8ff' };
 
 // What can be tuned, with ranges for the sliders. Help text matches stroke.js.
@@ -320,31 +322,111 @@ function drawStrokes(u) {
 }
 
 // ---------------- map ----------------
-let strokeLayer = null, head = null;
-function buildMap() {
-  if (S.map) { S.map.remove(); S.map = null; }
-  const fixes = S.sess.gps;
-  const map = S.map = L.map('map', { preferCanvas: true, zoomControl: true });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
-  if (!fixes.length) { map.setView([52, 5], 7); return; }
-  const good = fixes.filter((f) => f.accuracy === null || f.accuracy <= 25);
-  L.polyline(fixes.map((f) => [f.lat, f.lon]), { color: '#666', weight: 2, opacity: 0.6 }).addTo(map);
-  const line = L.polyline(good.map((f) => [f.lat, f.lon]), { color: C.fg, weight: 3, opacity: 0.9 }).addTo(map);
-  line.on('click', (e) => {
-    let best = null, bd = Infinity;
-    for (const f of good) {
-      const d = (f.lat - e.latlng.lat) ** 2 + (f.lon - e.latlng.lng) ** 2;
-      if (d < bd) { bd = d; best = f; }
-    }
-    if (best) seek(best.t - S.t0, true);
-  });
-  map.fitBounds(line.getBounds().isValid() ? line.getBounds() : L.latLngBounds(fixes.map((f) => [f.lat, f.lon])), { padding: [20, 20] });
-  strokeLayer = L.layerGroup().addTo(map);
-  head = L.circleMarker([fixes[0].lat, fixes[0].lon], { radius: 8, color: '#000', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(map);
+// Vector tiles from OpenFreeMap: free, no account or key. Where they can't be
+// reached (offline, or a page that blocks other sites) the track is drawn on
+// a plain background instead.
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+const BLANK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#16180c' } }] };
+const RAMPS = {
+  rate: { key: 'rate', stops: [16, '#3cc8ff', 20, '#39ff14', 24, '#eaff00', 28, '#ff8a1f', 32, '#ff3b2f'], label: (v) => v + ' spm' },
+  speed: { key: 'speed', stops: [2.5, '#3cc8ff', 3, '#39ff14', 3.5, '#eaff00', 4, '#ff8a1f', 4.5, '#ff3b2f'], label: (v) => split(500 / v).replace(/\.\d$/, '') },
+};
+let mapReady = false;
+
+async function mapStyle() {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    const res = await fetch(STYLE_URL, { signal: ctl.signal });
+    clearTimeout(timer);
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  return BLANK;
 }
+
+async function buildMap() {
+  if (S.map) { S.map.remove(); S.map = null; }
+  mapReady = false;
+  const fixes = S.sess.gps;
+  const good = fixes.filter((f) => f.accuracy === null || f.accuracy <= 25);
+  const pts = good.length ? good : fixes;
+  const style = await mapStyle();
+  const map = S.map = new MLMap({ container: 'map', style, center: pts.length ? [pts[0].lon, pts[0].lat] : [5, 52], zoom: pts.length ? 13 : 6, attributionControl: false });
+  map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
+  map.addControl(new AttributionControl({ compact: true, customAttribution: style === BLANK ? 'No background map here' : 'OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors' }));
+  if (!pts.length) return;
+  let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
+  for (const f of pts) { w = Math.min(w, f.lon); e = Math.max(e, f.lon); so = Math.min(so, f.lat); n = Math.max(n, f.lat); }
+  S.fit = () => { if (!S.userMoved) map.fitBounds([[w, so], [e, n]], { padding: 30, animate: false }); };
+  S.userMoved = false;
+  S.fit();
+  // until the map is moved by hand, keep the whole track in view when the card resizes
+  map.on('movestart', (ev) => { if (ev.originalEvent) S.userMoved = true; });
+  map.on('load', () => {
+    map.addSource('track', { type: 'geojson', data: trackData(), tolerance: 0 }); // short segments would be simplified away when zoomed out
+    map.addSource('strokes', { type: 'geojson', data: strokeData() });
+    map.addSource('head', { type: 'geojson', data: headData() });
+    map.addLayer({ id: 'track-casing', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#000', 'line-width': 7, 'line-opacity': 0.6 } });
+    map.addLayer({ id: 'track', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trackColour(), 'line-width': 4 } });
+    map.addLayer({ id: 'strokes', type: 'circle', source: 'strokes', minzoom: 15, paint: { 'circle-radius': 2, 'circle-color': '#000', 'circle-opacity': 0.7 } });
+    map.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 7, 'circle-color': '#fff', 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } });
+    map.on('click', 'track', (ev) => {
+      let best = null, bd = Infinity;
+      for (const f of pts) {
+        const d = (f.lat - ev.lngLat.lat) ** 2 + (f.lon - ev.lngLat.lng) ** 2;
+        if (d < bd) { bd = d; best = f; }
+      }
+      if (best) seek(best.t - S.t0, true);
+    });
+    map.on('mouseenter', 'track', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'track', () => { map.getCanvas().style.cursor = ''; });
+    mapReady = true;
+    renderKey();
+    renderDisplay();
+  });
+}
+
+// The track as short segments, each with the rate and speed the app showed there.
+function trackData() {
+  const f = S.sess.gps.filter((x) => x.accuracy === null || x.accuracy <= 25);
+  const features = [];
+  for (let i = 1; i < f.length; i++) {
+    if (f[i].t - f[i - 1].t > 5000) continue;
+    const t = (f[i].t + f[i - 1].t) / 2;
+    const r = rateAt(S.tuned, t);
+    const k = Math.min(S.speed.speed.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)));
+    const v = S.speed.speed[k];
+    features.push({ type: 'Feature', properties: { rate: r === null ? -1 : r, speed: Number.isFinite(v) ? v : -1, t }, geometry: { type: 'LineString', coordinates: [[f[i - 1].lon, f[i - 1].lat], [f[i].lon, f[i].lat]] } });
+  }
+  return { type: 'FeatureCollection', features };
+}
+function strokeData() {
+  const features = [];
+  for (const t of S.tuned.strokes) {
+    const p = posAt(t);
+    if (p) features.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } });
+  }
+  return { type: 'FeatureCollection', features };
+}
+function headData() {
+  const p = posAt(S.t0 + S.at);
+  return { type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } }] : [] };
+}
+function trackColour() {
+  const ramp = RAMPS[$('colour-by').value] || RAMPS.rate;
+  return ['case', ['<', ['get', ramp.key], 0], '#666666', ['interpolate', ['linear'], ['get', ramp.key], ...ramp.stops]];
+}
+function renderKey() {
+  const ramp = RAMPS[$('colour-by').value] || RAMPS.rate;
+  const st = ramp.stops;
+  $('key-ramp').style.background = `linear-gradient(90deg, ${st.filter((_, i) => i % 2).join(', ')})`;
+  $('key-lo').textContent = ramp.label(st[0]);
+  $('key-hi').textContent = ramp.label(st[st.length - 2]);
+}
+$('colour-by').addEventListener('change', () => {
+  renderKey();
+  if (mapReady) S.map.setPaintProperty('track', 'line-color', trackColour());
+});
 
 function posAt(t) {
   const f = S.sess.gps;
@@ -362,12 +444,9 @@ function fixTimes() {
 }
 
 function drawStrokeDots() {
-  if (!strokeLayer) return;
-  strokeLayer.clearLayers();
-  for (const t of S.tuned.strokes) {
-    const p = posAt(t);
-    if (p) L.circleMarker(p, { radius: 1.5, stroke: false, fillColor: '#000', fillOpacity: 0.5 }).addTo(strokeLayer);
-  }
+  if (!mapReady) return;
+  S.map.getSource('strokes').setData(strokeData());
+  S.map.getSource('track').setData(trackData());
 }
 
 // ---------------- playhead ----------------
@@ -403,12 +482,11 @@ function renderDisplay() {
   $('d-speed').textContent = v === null ? '-.--' : v.toFixed(2);
   $('d-split').textContent = split(splitSeconds(v));
   $('d-dist').textContent = Math.floor(S.speed.dist[k]);
-  if (head) {
-    const p = posAt(t);
-    if (p) {
-      head.setLatLng(p);
-      if (S.play && !S.map.getBounds().pad(-0.1).contains(p)) S.map.panTo(p, { animate: false });
-    }
+  if (mapReady) {
+    const hd = headData();
+    S.map.getSource('head').setData(hd);
+    const c = hd.features[0]?.geometry.coordinates;
+    if (c && S.play && !$('tab-session').hidden && !S.map.getBounds().contains(c)) S.map.panTo(c, { animate: false });
   }
 }
 
@@ -536,7 +614,7 @@ const ro = new ResizeObserver(() => {
       const p = S.plots[k], w = width($(el));
       if (p && p.width !== w) p.setSize({ width: w, height: height(k, w) });
     }
-    if (S.map) S.map.invalidateSize();
+    if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
   }, 100);
 });
 for (const id of ['overview', 'detail', 'rawplot', 'map']) ro.observe($(id));

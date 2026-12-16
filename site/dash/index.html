@@ -9,7 +9,7 @@
 <link rel="icon" href="../favicon.ico" sizes="48x48 32x32 16x16">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/uplot/uPlot.min.css">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@500;600;700&display=swap">
@@ -114,8 +114,15 @@ table.sum th { color: var(--dim); font-weight: 600; font-size: 12px; }
 pre#copied { white-space: pre-wrap; font-size: 11.5px; color: var(--dim); margin: 8px 0 0; }
 
 main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-#map { height: clamp(240px, 34vw, 380px); border-radius: 14px; border: 1px solid var(--line); background: #111; }
-.leaflet-container { font: 12px var(--ui); }
+#map { height: clamp(240px, 34vw, 380px); overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #111; }
+.map-wrap { position: relative; }
+.map-key { position: absolute; left: 52px; top: 10px; max-width: calc(100% - 62px); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  background: rgba(0,0,0,.75); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; font-size: 12px; color: var(--dim); flex-wrap: nowrap; white-space: nowrap; }
+.map-key label { display: flex; align-items: center; gap: 6px; }
+.map-key select { padding: 2px 6px; font-size: 12px; }
+#key-ramp { display: inline-block; width: clamp(36px, 10vw, 90px); height: 8px; border-radius: 4px; }
+#key-lo, #key-hi { color: var(--text); font-variant-numeric: tabular-nums; }
+.maplibregl-ctrl-attrib { font: 11px var(--ui); }
 .plot-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .plot-head h2 { margin: 0; }
 .plot-head .grow { flex: 1; }
@@ -139,7 +146,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 @media (max-width: 900px) {
   .tab { grid-template-columns: minmax(0, 1fr); }
   aside, main { display: contents; }
-  .c-display { order: 1; } #map, .c-detail { order: 2; } .c-over, .c-raw { order: 3; }
+  .c-display { order: 1; } .map-wrap, .c-detail { order: 2; } .c-over, .c-raw { order: 3; }
   .c-sum { order: 4; } .c-tune { order: 5; }
   .tabs { order: 2; }
   #tab-session #map { height: clamp(240px, 45vh, 420px); }
@@ -153,7 +160,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   .tab { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .c-over, .c-detail, .c-tune, .c-raw { grid-column: 1 / -1; }
   .c-sum { order: 1; }
-  #tab-session #map { height: auto; min-height: 300px; }
+  #tab-session .map-wrap { display: flex; } #tab-session #map { flex: 1; height: auto; min-height: 300px; }
 }
 @media (max-width: 480px) {
   .card { padding: 10px; border-radius: 12px; }
@@ -212,7 +219,13 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
     </div>
     </aside>
     <main>
-      <div id="map"></div>
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-key">
+          <label>Colour <select id="colour-by"><option value="rate">rate</option><option value="speed">split</option></select></label>
+          <span id="key-lo"></span><i id="key-ramp"></i><span id="key-hi"></span>
+        </div>
+      </div>
 
     <div class="card c-over">
       <div class="plot-head">
