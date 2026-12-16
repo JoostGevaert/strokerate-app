@@ -82,9 +82,9 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 /* the app's display, replayed */
 .c-display { container-type: inline-size; }
 /* The real app in an iframe at a phone's own size (390 × 844 CSS px), scaled to fit. */
-.frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 26px; background: #000; }
+.frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 6px; background: #000; } /* square-ish, so nothing in the app's corners is cut off */
 .frame[data-orient="portrait"] { width: min(100%, calc(62vh * 390 / 844)); aspect-ratio: 390 / 844; }
-.frame[data-orient="landscape"] { width: 100%; aspect-ratio: 844 / 390; border-radius: 20px; }
+.frame[data-orient="landscape"] { width: 100%; aspect-ratio: 844 / 390; }
 .frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #000; }
 .look { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; }
 .look label { display: flex; align-items: center; gap: 5px; color: var(--dim); font-size: 12.5px; }
