@@ -3,7 +3,7 @@
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { StrokeDetector } from './stroke.js';
 import { SpeedTracker, splitSeconds, avgSplitSeconds } from './speed.js';
-import { clock, split } from './format.js';
+import { clock, split, when } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listSessions, deleteSession, saveSession } from './recorder.js';
 
@@ -161,7 +161,7 @@ async function renderSessions() {
     const head = document.createElement('div');
     const b = document.createElement('b');
     const st = new Date(x.startedAt);
-    b.textContent = st.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    b.textContent = when(st);
     const meta = document.createElement('div'); meta.className = 'meta';
     const dur = x.endedAt ? clock((Date.parse(x.endedAt) - st) / 1000) : (startedAt ? 'recording' : 'interrupted');
     meta.textContent = [dur, x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, x.motion.toLocaleString('en') + ' motion samples', x.gps + ' GPS fixes'].filter(Boolean).join(' · ');

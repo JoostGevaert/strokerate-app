@@ -6,7 +6,7 @@ import uPlot from './vendor/uplot/uPlot.esm.js';
 import { Map as MLMap, NavigationControl, AttributionControl, setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
-import { clock, split } from '../js/format.js';
+import { clock, split, when } from '../js/format.js';
 import { unzip } from '../js/zip.js';
 import { listSessions, sessionFiles, saveSession } from '../js/recorder.js';
 import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore } from './session.js';
@@ -91,10 +91,13 @@ function showMeta() {
   const start = meta.startedAt ? new Date(meta.startedAt) : new Date(S.t0);
   const el = $('meta'); el.textContent = '';
   const b = document.createElement('b');
-  b.textContent = isNaN(start) ? name : start.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const hz = motion.n / ((S.t1 - S.t0) / 1000);
-  const phone = (meta.ua || '').match(/\(([^)]*)\)/);
-  el.append(b, ' · ' + [clock((S.t1 - S.t0) / 1000), motion.n.toLocaleString('en') + ' motion samples (' + hz.toFixed(0) + ' Hz)', gps.length + ' GPS fixes', phone ? phone[1] : null].filter(Boolean).join(' · '));
+  b.textContent = when(start, { year: true }) || name;
+  const sec = (S.t1 - S.t0) / 1000, dist = S.speed.dist[S.speed.dist.length - 1] || 0;
+  const avg = dist >= 10 ? '  ·  avg ' + split(sec * 500 / dist).replace(/\.\d$/, '') + ' /500m' : '';
+  el.append(b, `  ·  ${clock(sec)}  ·  ${(dist / 1000).toFixed(2)} km${avg}`);
+  // the technical details stay one hover away
+  const hz = motion.n / sec, phone = (meta.ua || '').match(/Android [\d.]+|iPhone OS [\d_]+/);
+  el.title = [motion.n.toLocaleString('en') + ' motion samples (' + hz.toFixed(0) + ' Hz)', gps.length.toLocaleString('en') + ' GPS fixes', phone ? phone[0].replace(/_/g, '.') : null].filter(Boolean).join(' · ');
 }
 
 // ---------------- detector runs ----------------
@@ -682,7 +685,7 @@ async function listDevice() {
   for (const x of list) {
     const li = document.createElement('li');
     const b = document.createElement('b');
-    b.textContent = new Date(x.startedAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    b.textContent = when(new Date(x.startedAt));
     const sp = document.createElement('span');
     sp.append(b, ' · ' + [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · '));
     const view = document.createElement('button'); view.type = 'button'; view.className = 'primary'; view.textContent = 'View';

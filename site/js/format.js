@@ -9,3 +9,13 @@ export function split(sec) {
   const t = Math.round(sec * 10) / 10, m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
+
+// Dates and times everywhere: "Wed 16 Dec 2026, 10:18" (day before month, 24-hour), the same on every phone.
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function when(d, { year = false } = {}) {
+  d = d instanceof Date ? d : new Date(d);
+  if (isNaN(d)) return '';
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${year ? ' ' + d.getFullYear() : ''}, ${hm}`;
+}
