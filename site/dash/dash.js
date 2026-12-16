@@ -191,7 +191,7 @@ function buildPlots() {
   for (const p of Object.values(S.plots)) p.destroy();
   S.plots = {};
 
-  // whole-session overview: rate (reference, tuned, old) and speed
+  // whole-session overview: rate (reference, tuned, old) and split
   const n = Math.floor((S.t1 - S.t0) / 1000) + 1;
   const sec = Array.from({ length: n }, (_, i) => i);
   const refGrid = sec.map((s) => {
@@ -199,24 +199,25 @@ function buildPlots() {
     const k = lastAtOrBefore(S.ref.t, t + 2500);
     return k >= 0 && Number.isFinite(S.ref.spm[k]) && Math.abs(S.ref.t[k] - t) <= 2500 ? S.ref.spm[k] : null;
   });
-  const spdGrid = sec.map((s) => {
+  // split in s/500 m; nothing below 1 m/s (resting), so rests don't squash the scale
+  const splitGrid = sec.map((s) => {
     const v = S.speed.speed[Math.min(S.speed.speed.length - 1, Math.round(s * 1000 / S.speed.stepMs))];
-    return Number.isFinite(v) ? v : null;
+    return Number.isFinite(v) && v >= 1 ? 500 / v : null;
   });
   const ov = $('overview');
   S.plots.overview = new uPlot({
     width: width(ov), height: height('overview', width(ov)),
     legend: { live: false },
     cursor: { drag: { x: false, y: false }, points: { show: false } },
-    scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] }, spd: { range: [0, 6] } },
+    scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
     series: [
       {},
       { label: 'Old (main)', stroke: C.old, width: 1, alpha: 0.35 },
-      { label: 'Speed m/s (right)', stroke: C.speed, width: 1, scale: 'spd', alpha: 0.6 },
+      { label: 'Split /500m (right)', stroke: C.speed, width: 1, scale: 'split', alpha: 0.6 },
       { label: 'Reference', stroke: C.ref, width: 1.5, dash: [4, 3] },
       { label: 'Tuned', stroke: C.fg, width: 1.25 },
     ],
-    axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), axis({ scale: 'spd', side: 1, grid: { show: false }, size: 34 })],
+    axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: () => [90, 120, 150, 180, 210], values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) })],
     hooks: {
       draw: [(u) => {
         // the detail window, shaded
@@ -229,7 +230,7 @@ function buildPlots() {
         playheadHook(u);
       }],
     },
-  }, [sec, rateGrid(S.old), spdGrid, refGrid, rateGrid(S.tuned)], ov);
+  }, [sec, rateGrid(S.old), splitGrid, refGrid, rateGrid(S.tuned)], ov);
   clickToSeek(S.plots.overview);
 
   // detail: fore-aft signal, thresholds, strokes
