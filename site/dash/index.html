@@ -162,7 +162,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 @media (max-width: 900px) {
   .tab { grid-template-columns: minmax(0, 1fr); }
   aside, main { display: contents; }
-  .c-display { order: 1; } .map-wrap, .c-detail { order: 2; } .c-over, .c-raw { order: 3; }
+  .c-display { order: 1; } .map-wrap, .c-cmp { order: 2; } .c-over, .c-detail { order: 3; } .c-raw { order: 3; }
   .c-sum { order: 4; } .c-tune { order: 5; }
   .tabs { order: 2; }
   #tab-session #map { height: clamp(240px, 45vh, 420px); }
@@ -174,7 +174,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 /* Tablet: the display and the detector table side by side above the plots. */
 @media (min-width: 600px) and (max-width: 900px) {
   .tab { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .c-over, .c-detail, .c-tune, .c-raw { grid-column: 1 / -1; }
+  .c-over, .c-cmp, .c-detail, .c-tune, .c-raw { grid-column: 1 / -1; }
   .c-sum { order: 1; }
   #tab-session .map-wrap { display: flex; } #tab-session #map { flex: 1; height: auto; min-height: 300px; }
 }
@@ -217,7 +217,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <div class="frame" id="frame" data-orient="portrait">
         <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this session" tabindex="-1"></iframe>
       </div>
-      <p class="note">The real app, fed with this session. Rate and strokes come from the <b>tuned</b> detector. Tap the display for its layout and colours.</p>
+      <p class="note">The real app, fed with this session. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colours.</p>
       <div class="transport">
         <button id="back" type="button" title="Back 10 s (Shift+←)">−10 s</button>
         <button id="play" type="button" class="primary" title="Play / pause (Space)">Play</button>
@@ -241,7 +241,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 
     <div class="card c-over">
       <div class="plot-head">
-        <h2>Rate and split over the whole session</h2>
+        <h2>Stroke rate and split</h2>
         <span class="grow"></span>
         <span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> to jump · tap a legend entry to hide it</span>
       </div>
@@ -258,7 +258,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
         <thead><tr><th></th><th>Strokes</th><th>m/stroke</th><th title="Share of 5 s points where the displayed rate is within 1.5 spm of the offline reference">±1.5 spm</th></tr></thead>
         <tbody id="sum"></tbody>
       </table>
-      <p class="note">Reference rate: autocorrelation of the fore-aft signal over 20 s windows, worked out here offline. Distance from the app's GPS replay. joost's SpeedCoach sessions run 9.0–10.6 m/stroke.</p>
+      <p class="note">±1.5 spm: share of the session where the rate is within 1.5 spm of the reference (see the plot). m/stroke uses the GPS distance; joost's SpeedCoach sessions run 9.0–10.6 m/stroke.</p>
     </div>
 
     <div class="card c-tune">
@@ -274,6 +274,16 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
     </div>
     </aside>
     <main>
+    <div class="card c-cmp">
+      <div class="plot-head">
+        <h2>Stroke rate: detectors against a reference</h2>
+        <span class="grow"></span>
+        <span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> to jump · tap a legend entry to hide it</span>
+      </div>
+      <div id="compare"></div>
+      <p class="note">All three are stroke rates in spm. <b>Detector with these settings</b> counts single strokes with the sliders on the left, and it's what the app shows. <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p>
+    </div>
+
     <div class="card c-detail">
       <div class="plot-head">
         <h2>Fore-aft acceleration</h2>
@@ -286,8 +296,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
         <span class="hint mouse">Drag to zoom · click to move the playhead · <kbd>[</kbd> <kbd>]</kbd> previous/next stroke</span><span class="hint touch">Tap to move the playhead</span>
       </div>
       <div class="legend-x">
-        <span><i class="sw" style="background:var(--fg)"></i>Tuned stroke (dot), smoothed signal and thresholds (dashed)</span>
-        <span><i class="sw" style="background:var(--old)"></i>Old stroke (tick at the bottom)</span>
+        <span><i class="sw" style="background:var(--fg)"></i>Stroke with these settings (dot), smoothed signal and thresholds (dashed)</span>
+        <span><i class="sw" style="background:var(--old)"></i>Old detector's stroke (tick at the bottom)</span>
         <span><i class="sw" style="background:#5d6440"></i>Raw fore-aft</span>
       </div>
       <div id="detail"></div>

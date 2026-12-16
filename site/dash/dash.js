@@ -125,9 +125,10 @@ function refreshTuned() {
   const d = S.plots.detail;
   d.setData([S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg), d.data[5]], false);
   d.setScale('x', d.scales.x.min !== undefined ? { min: d.scales.x.min, max: d.scales.x.max } : winAround(S.at));
-  const o = S.plots.overview;
-  o.setData([o.data[0], o.data[1], o.data[2], o.data[3], rateGrid(S.tuned)], false);
-  o.redraw();
+  const tunedGrid = rateGrid(S.tuned);
+  const o = S.plots.overview, c = S.plots.compare;
+  o.setData([o.data[0], tunedGrid, o.data[2]], false); o.redraw();
+  c.setData([c.data[0], c.data[1], c.data[2], tunedGrid], false); c.redraw();
   drawStrokeDots();
   renderSummary();
   renderDisplay();
@@ -136,9 +137,9 @@ function refreshTuned() {
 function renderSummary() {
   const dist = S.speed.dist[S.speed.dist.length - 1];
   const rows = [
-    ['Tuned', C.fg, score(S.tuned, S.ref, dist)],
+    ['These settings', C.fg, score(S.tuned, S.ref, dist)],
     ['PR 12 defaults', '#7d8a00', S.base],
-    ['Old (main)', C.old, score(S.old, S.ref, dist)],
+    ['Old detector', C.old, score(S.old, S.ref, dist)],
   ];
   const tb = $('sum'); tb.textContent = '';
   const td = (t) => { const c = document.createElement('td'); c.textContent = t; return c; };
@@ -203,7 +204,7 @@ function buildPlots() {
   for (const p of Object.values(S.plots)) p.destroy();
   S.plots = {};
 
-  // whole-session overview: rate (reference, tuned, old) and split
+  // per-second grids for the whole-session plots
   const n = Math.floor((S.t1 - S.t0) / 1000) + 1;
   const sec = Array.from({ length: n }, (_, i) => i);
   const refGrid = sec.map((s) => {
@@ -216,6 +217,10 @@ function buildPlots() {
     const v = S.speed.speed[Math.min(S.speed.speed.length - 1, Math.round(s * 1000 / S.speed.stepMs))];
     return Number.isFinite(v) && v >= 1 ? 500 / v : null;
   });
+  const tunedGrid = rateGrid(S.tuned);
+  const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: () => [90, 120, 150, 180, 210], values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
+
+  // Session tab: what you rowed, stroke rate and split over the whole session
   const ov = $('overview');
   S.plots.overview = new uPlot({
     width: width(ov), height: height('overview', width(ov)),
@@ -224,15 +229,31 @@ function buildPlots() {
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
     series: [
       {},
-      { label: 'Old (main)', stroke: C.old, width: 1, alpha: 0.35 },
-      { label: 'Split /500m (right)', stroke: C.speed, width: 1, scale: 'split', alpha: 0.6 },
-      { label: 'Reference', stroke: C.ref, width: 1.5, dash: [4, 3] },
-      { label: 'Tuned', stroke: C.fg, width: 1.25 },
+      { label: 'Stroke rate (spm, left)', stroke: C.fg, width: 1.25 },
+      { label: 'Split (/500m, right)', stroke: C.speed, width: 1, scale: 'split' },
     ],
-    axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: () => [90, 120, 150, 180, 210], values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) })],
+    axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), splitAxis],
+    hooks: { draw: [playheadHook] },
+  }, [sec, tunedGrid, splitGrid], ov);
+  clickToSeek(S.plots.overview);
+
+  // Stroke detection tab: the detectors' rate against an independent reference
+  const cm = $('compare');
+  S.plots.compare = new uPlot({
+    width: width(cm), height: height('overview', width(cm)),
+    legend: { live: false },
+    cursor: { drag: { x: false, y: false }, points: { show: false } },
+    scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] } },
+    series: [
+      {},
+      { label: 'Old detector (before PR 12)', stroke: C.old, width: 1, alpha: 0.35 },
+      { label: 'Reference (offline, 20 s windows)', stroke: C.ref, width: 1.5, dash: [4, 3] },
+      { label: 'Detector with these settings', stroke: C.fg, width: 1.25 },
+    ],
+    axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 })],
     hooks: {
       draw: [(u) => {
-        // the detail window, shaded
+        // the window shown below, shaded
         const d = S.plots.detail;
         if (d && d.scales.x.min !== undefined) {
           const a = u.valToPos(d.scales.x.min, 'x', true), b = u.valToPos(d.scales.x.max, 'x', true);
@@ -242,8 +263,8 @@ function buildPlots() {
         playheadHook(u);
       }],
     },
-  }, [sec, rateGrid(S.old), splitGrid, refGrid, rateGrid(S.tuned)], ov);
-  clickToSeek(S.plots.overview);
+  }, [sec, rateGrid(S.old), refGrid, tunedGrid], cm);
+  clickToSeek(S.plots.compare);
 
   // detail: fore-aft signal, thresholds, strokes
   const det = $('detail');
@@ -479,7 +500,7 @@ function follow(fromClick) {
     const w = winAround(S.at);
     d.setScale('x', w); r.setScale('x', w);
   } else { d.redraw(false); r.redraw(false); }
-  S.plots.overview.redraw(false);
+  S.plots.overview.redraw(false); S.plots.compare.redraw(false);
   $('scrub').value = sec;
   renderDisplay();
 }
@@ -659,14 +680,14 @@ let resizeT = null;
 const ro = new ResizeObserver(() => {
   clearTimeout(resizeT);
   resizeT = setTimeout(() => {
-    for (const [k, el] of [['overview', 'overview'], ['detail', 'detail'], ['raw', 'rawplot']]) {
+    for (const [k, el, h] of [['overview', 'overview', 'overview'], ['compare', 'compare', 'overview'], ['detail', 'detail', 'detail'], ['raw', 'rawplot', 'raw']]) {
       const p = S.plots[k], w = width($(el));
-      if (p && p.width !== w) p.setSize({ width: w, height: height(k, w) });
+      if (p && p.width !== w) p.setSize({ width: w, height: height(h, w) });
     }
     if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
   }, 100);
 });
-for (const id of ['overview', 'detail', 'rawplot', 'map']) ro.observe($(id));
+for (const id of ['overview', 'compare', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
 $('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
