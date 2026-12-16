@@ -262,3 +262,81 @@ export function pieces(strokes, sp, t0, t1, every = 500) {
   }
   return out;
 }
+
+// ---------------- the stroke cycle: catch, drive, release, recovery ----------------
+// From the boat's fore-aft acceleration, lightly smoothed with a zero-phase
+// filter (fine offline; the vibration is averaged away per stroke). In a stroke
+// the boat decelerates hard at the catch, accelerates through the drive, and
+// the push ends at the release; the recovery runs to the next catch.
+// - catch: the deepest deceleration around each detected stroke;
+// - drive: from the catch until the boat stops accelerating (the signal drops below 0);
+// - release: that moment; recovery: from there to the next catch.
+// The detector's axis sign is arbitrary, so which way is forward is decided per
+// stroke: the catch dip comes shortly before the drive's push, so in a cycle
+// between two drive peaks the lowest point sits late, and between two catch dips early.
+// Estimates from one accelerometer, not oar angles: expect a few tenths of a second.
+export function strokePhases(m, run, { tau = 0.06, maxGap = 6000 } = {}) {
+  const n = m.n, a = new Float32Array(n);
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    const v = Number.isFinite(run.raw[i]) ? run.raw[i] * (run.sign[i] ? -1 : 1) : 0;
+    const dt = i ? Math.max(0, (m.t[i] - m.t[i - 1]) / 1000) : 0.016;
+    s += (v - s) * dt / (tau + dt); a[i] = s;
+  }
+  for (let i = n - 2; i >= 0; i--) { const dt = Math.max(0, (m.t[i + 1] - m.t[i]) / 1000); a[i] = a[i + 1] + (a[i] - a[i + 1]) * dt / (tau + dt); }
+  const idx = (t) => { let lo = 0, hi = n - 1; while (lo < hi) { const k = (lo + hi) >> 1; if (m.t[k] < t) lo = k + 1; else hi = k; } return lo; };
+  const P = run.strokes, K = P.length;
+  const vote = new Float32Array(K).fill(NaN);
+  for (let k = 0; k + 1 < K; k++) {
+    const T = P[k + 1] - P[k]; if (T > maxGap) continue;
+    const i0 = idx(P[k]), i1 = idx(P[k + 1]); let mn = i0;
+    for (let i = i0; i < i1; i++) if (a[i] < a[mn]) mn = i;
+    vote[k] = (m.t[mn] - P[k]) / T >= 0.5 ? 1 : -1;
+  }
+  const out = [];
+  for (let k = 1; k + 1 < K; k++) {
+    const T = Math.min(P[k] - P[k - 1], P[k + 1] - P[k]); if (T > maxGap) continue;
+    let v = 0;
+    for (let j = Math.max(0, k - 4); j <= Math.min(K - 1, k + 4); j++) if (Number.isFinite(vote[j])) v += vote[j];
+    const o = v >= 0 ? 1 : -1, g = (i) => a[i] * o;
+    let c = idx(P[k] - 0.6 * T); const ce = idx(P[k] + 0.4 * T);
+    for (let i = c; i < ce; i++) if (g(i) < g(c)) c = i;
+    let pk = c; const pe = idx(m.t[c] + 0.6 * T);
+    for (let i = c; i < pe; i++) if (g(i) > g(pk)) pk = i;
+    let r = pk; const re = idx(m.t[pk] + 0.5 * T);
+    while (r < re && g(r) >= 0) r++;
+    out.push({ catch: m.t[c], peak: m.t[pk], release: m.t[r], next: NaN, o, catchAcc: g(c), peakAcc: g(pk) });
+  }
+  for (let i = 0; i + 1 < out.length; i++) {
+    const nx = out[i + 1].catch;
+    if (nx > out[i].release && nx - out[i].catch <= maxGap) out[i].next = nx;
+  }
+  return { a, phases: out, at: idx };
+}
+
+const median = (xs) => { const v = xs.filter(Number.isFinite).sort((p, q) => p - q); return v.length ? v[v.length >> 1] : NaN; };
+
+// Drive and recovery times (s) and the ratio recovery : drive, as medians over complete strokes.
+export function rhythm(phases) {
+  const ok = phases.filter((p) => Number.isFinite(p.next));
+  const drive = median(ok.map((p) => (p.release - p.catch) / 1000)), recovery = median(ok.map((p) => (p.next - p.release) / 1000));
+  return { strokes: ok.length, drive, recovery, ratio: recovery / drive };
+}
+
+// The average stroke of `phases` (complete ones): acceleration from catch to
+// next catch on `pts` points, in seconds from the catch, with the median release.
+export function cycleProfile(m, cyc, phases, pts = 120) {
+  const ok = phases.filter((p) => Number.isFinite(p.next));
+  if (!ok.length) return null;
+  const T = median(ok.map((p) => (p.next - p.catch) / 1000)), rel = median(ok.map((p) => (p.release - p.catch) / (p.next - p.catch)));
+  const sum = new Float64Array(pts), cnt = new Float64Array(pts);
+  for (const p of ok) {
+    for (let j = 0; j < pts; j++) {
+      const i = cyc.at(p.catch + (p.next - p.catch) * j / (pts - 1));
+      const v = cyc.a[i] * p.o;
+      if (Number.isFinite(v)) { sum[j] += v; cnt[j]++; }
+    }
+  }
+  const x = Array.from({ length: pts }, (_, j) => T * j / (pts - 1));
+  return { x, y: Array.from(sum, (v, j) => (cnt[j] ? v / cnt[j] : null)), T, release: rel * T, strokes: ok.length };
+}

@@ -120,6 +120,7 @@ table.sum th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .stat b { display: block; font: 600 clamp(24px, 2.4vw, 32px)/1.05 var(--num); color: var(--fg); font-variant-numeric: tabular-nums; }
 .stat span { color: var(--dim); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
 .table-wrap { overflow-x: auto; }
+#rhythm { margin-bottom: 6px; }
 table.pieces td { font: 500 15px var(--num); }
 table.pieces tbody tr { cursor: pointer; }
 table.pieces tbody tr:hover td { color: var(--fg); }
@@ -173,7 +174,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 @media (max-width: 900px) {
   .tab { grid-template-columns: minmax(0, 1fr); }
   aside, main { display: contents; }
-  .c-stats { order: 0; } .c-display { order: 1; } .map-wrap, .c-cmp { order: 2; } .c-over, .c-detail { order: 3; } .c-raw, .c-pieces { order: 4; }
+  .c-stats { order: 0; } .c-display { order: 1; } .map-wrap, .c-cmp { order: 2; } .c-over, .c-detail { order: 3; } .c-cycle { order: 4; } .c-raw, .c-pieces { order: 5; }
   .c-sum { order: 4; } .c-tune { order: 5; }
   .tabs { order: 2; }
   #tab-session #map { height: clamp(240px, 45vh, 420px); }
@@ -185,7 +186,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 /* Tablet: the display and the detector table side by side above the plots. */
 @media (min-width: 600px) and (max-width: 900px) {
   .tab { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .c-stats, .c-over, .c-cmp, .c-detail, .c-tune, .c-raw, .c-pieces { grid-column: 1 / -1; }
+  .c-stats, .c-cycle, .c-over, .c-cmp, .c-detail, .c-tune, .c-raw, .c-pieces { grid-column: 1 / -1; }
   .c-sum { order: 1; }
   #tab-session .map-wrap { display: flex; } #tab-session #map { flex: 1; height: auto; min-height: 300px; }
 }
@@ -262,13 +263,25 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <div id="overview"></div>
     </div>
 
+    <div class="card c-cycle">
+      <div class="plot-head">
+        <h2>The stroke: catch, drive, release, recovery</h2>
+        <span class="grow"></span>
+        <span class="hint">Average of the 20 strokes around the playhead</span>
+      </div>
+      <div class="stats" id="rhythm"></div>
+      <div id="cycle"></div>
+      <p class="note" style="margin-top:2px">Boat acceleration along the boat (m/s²), from catch to the next catch.</p>
+      <p class="note">The boat slows down hard at the <b>catch</b> as the blade goes in, speeds up through the <b>drive</b>, and the push ends at the <b>release</b>. The <b>recovery</b> runs to the next catch. Worked out from the phone's acceleration, so the moments are estimates to within a few tenths of a second.</p>
+    </div>
+
     <div class="card c-pieces">
       <div class="plot-head">
         <h2>Every 500 m</h2>
         <span class="grow"></span>
         <span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> a row to jump there</span>
       </div>
-      <div class="table-wrap"><table class="sum pieces"><thead><tr><th>Distance</th><th>Elapsed</th><th>Split</th><th>Rate</th><th>Strokes</th><th>m/stroke</th></tr></thead><tbody id="pieces"></tbody></table></div>
+      <div class="table-wrap"><table class="sum pieces"><thead><tr><th>Distance</th><th>Elapsed</th><th>Split</th><th>Rate</th><th>Strokes</th><th>m/stroke</th><th>Drive s</th><th>Drive : recovery</th></tr></thead><tbody id="pieces"></tbody></table></div>
       <p class="note">Rate leaves out rests (gaps over 6 s). Strokes from the stroke detector; distance from the GPS.</p>
     </div>
     </main>
@@ -323,6 +336,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
         <span><i class="sw" style="background:var(--fg)"></i>Stroke with these settings (dot), smoothed signal and thresholds (dashed)</span>
         <span><i class="sw" style="background:var(--old)"></i>Old detector's stroke (tick at the bottom)</span>
         <span><i class="sw" style="background:#5d6440"></i>Raw fore-aft</span>
+        <span><i class="sw" style="background:rgba(60,200,255,.45)"></i>Drive, catch to release (estimated)</span>
       </div>
       <div id="detail"></div>
     </div>

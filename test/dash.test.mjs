@@ -74,3 +74,16 @@ test('rower numbers: summary and 500 m pieces', async () => {
   assert.equal(Math.round(p[0].rate), 20);
   assert.ok(Math.abs(p[0].mPerStroke - 12) < 0.6);
 });
+
+test('stroke cycle: catch, drive, release, recovery on real data', async () => {
+  const { strokePhases, rhythm } = await import('../site/dash/session.js');
+  for (const [name, lo, hi] of [['2026-12-16-rate18', 1.4, 2.2], ['2026-12-16-rate24', 1.0, 1.6]]) {
+    const m = parseMotion(gunzipSync(readFileSync(new URL('./fixtures/' + name + '.csv.gz', import.meta.url))).toString());
+    const run = runDetector(StrokeDetector, m);
+    const { phases } = strokePhases(m, run);
+    const r = rhythm(phases.filter((p) => p.catch > 15000));
+    assert.ok(r.drive > 0.8 && r.drive < 1.4, `${name} drive ${r.drive}`);
+    assert.ok(r.ratio > lo && r.ratio < hi, `${name} ratio ${r.ratio}`);
+    for (const p of phases) assert.ok(p.catch < p.peak && p.peak <= p.release, 'phases in order');
+  }
+});

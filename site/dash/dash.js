@@ -8,7 +8,7 @@ import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
 import { listSessions, sessionFiles, download } from '../js/recorder.js';
-import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore, sessionStats, pieces } from './session.js';
+import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleProfile } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 // vendored as plain .js files so any static host serves them with the right type
@@ -86,6 +86,7 @@ async function open(sess) {
   S.ref = referenceRate(m.t, base.x);
   S.base = score(base, S.ref, S.speed.dist[S.speed.dist.length - 1]);
   S.tuned = runDetector(StrokeDetector, m, S.params, { linear: S.linear });
+  S.cyc = strokePhases(m, S.tuned);
   $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false;
   showMeta();
   buildPlots();
@@ -115,6 +116,7 @@ function retune() {
   clearTimeout(runTimer);
   runTimer = setTimeout(() => {
     S.tuned = runDetector(StrokeDetector, S.sess.motion, S.params, { linear: S.linear });
+    S.cyc = strokePhases(S.sess.motion, S.tuned);
     refreshTuned();
     $('busy').classList.remove('on');
   }, 200);
@@ -131,6 +133,7 @@ function refreshTuned() {
   drawStrokeDots();
   renderSummary();
   renderRower();
+  cycleKey = null; renderCycle();
   renderDisplay();
 }
 
@@ -161,8 +164,11 @@ function renderRower() {
   for (const r of rows) {
     const tr = document.createElement('tr');
     const td = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
+    const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
+    const rh = rhythm(S.cyc.phases.filter((p) => p.catch >= pa && p.catch < pb));
     tr.append(td(`${Math.round(r.from)}–${Math.round(r.to)} m`), td(clock(at + r.sec)), td(fmtSplit(r.split), r.split === best ? 'best' : ''),
-      td(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), td(String(r.strokes)), td(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'));
+      td(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), td(String(r.strokes)), td(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'),
+      td(Number.isFinite(rh.drive) ? rh.drive.toFixed(2) : '–'), td(Number.isFinite(rh.ratio) ? '1 : ' + rh.ratio.toFixed(1) : '–'));
     const start = at; tr.onclick = () => seek(start * 1000, true);
     at += r.sec; tb.append(tr);
   }
@@ -213,7 +219,7 @@ function rateGrid(run) {
 
 function width(el) { return Math.max(240, el.clientWidth); }
 // Plot heights follow the width, so phones get shorter plots.
-const H = { overview: [140, 0.2, 200], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
+const H = { overview: [140, 0.2, 200], cycle: [190, 0.25, 240], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
 function height(kind, w) { const [lo, k, hi] = H[kind]; return Math.round(Math.min(hi, Math.max(lo, w * k))); }
 
 function playheadHook(u) {
@@ -274,6 +280,19 @@ function buildPlots() {
   }, [sec, tunedGrid, splitGrid], ov);
   clickToSeek(S.plots.overview);
 
+  // Session tab: the average stroke around the playhead
+  const cy = $('cycle');
+  S.plots.cycle = new uPlot({
+    width: width(cy), height: height('cycle', width(cy)),
+    legend: { show: false },
+    cursor: { show: false },
+    scales: { x: { time: false }, y: { range: (u, lo, hi) => [Math.min(-2, Math.floor(lo)), Math.max(2, Math.ceil(hi))] } },
+    series: [{}, { stroke: C.fg, width: 2.5 }],
+    axes: [axis({ values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
+    hooks: { drawAxes: [drawCycleBands] },
+  }, [[0], [null]], cy);
+  cycleKey = null;
+
   // Stroke detection tab: the detectors' rate against an independent reference
   const cm = $('compare');
   S.plots.compare = new uPlot({
@@ -321,6 +340,7 @@ function buildPlots() {
     ],
     axes: [xAxis(), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
     hooks: {
+      drawAxes: [drawPhases],
       draw: [drawStrokes, playheadHook],
       setSelect: [(u) => {
         if (u.select.width < 4) return;
@@ -355,6 +375,77 @@ function buildPlots() {
 }
 
 // Tuned strokes as dots on the smoothed signal, old strokes as ticks at the bottom.
+// Drive (catch to release) as a band under the lines, with catch and release marked.
+function drawPhases(u) {
+  if (!S.cyc) return;
+  const { min, max } = u.scales.x, c = u.ctx, dpr = devicePixelRatio, top = u.bbox.top, h = u.bbox.height;
+  const labels = (u.bbox.width / dpr) / (max - min) > 70; // room for words: under ~15 s in view
+  c.save(); c.beginPath(); c.rect(u.bbox.left, top, u.bbox.width, h); c.clip();
+  c.font = `${10 * dpr}px Barlow, system-ui`; c.textBaseline = 'bottom';
+  const yl = top + h - 18 * dpr, yw = top + h - 30 * dpr; // words low down, clear of the rate labels
+  for (const p of S.cyc.phases) {
+    const a = (p.catch - S.t0) / 1000, b = (p.release - S.t0) / 1000;
+    if (b < min || a > max) continue;
+    const xa = u.valToPos(a, 'x', true), xb = u.valToPos(b, 'x', true);
+    c.fillStyle = 'rgba(60,200,255,.13)'; c.fillRect(xa, top, xb - xa, h);
+    c.fillStyle = '#3cc8ff'; c.fillRect(xa - 0.75 * dpr, top, 1.5 * dpr, h);
+    c.fillStyle = 'rgba(60,200,255,.5)'; c.fillRect(xb - 0.5 * dpr, top, dpr, h);
+    if (labels) {
+      c.fillStyle = '#3cc8ff'; c.textAlign = 'left'; c.fillText('catch', xa + 3 * dpr, yl);
+      c.textAlign = 'center'; c.fillText('drive', (xa + xb) / 2, yw);
+      c.fillStyle = 'rgba(60,200,255,.8)'; c.textAlign = 'left'; c.fillText('release', xb + 3 * dpr, yl);
+      if (Number.isFinite(p.next)) { const xn = u.valToPos((p.next - S.t0) / 1000, 'x', true); c.fillStyle = 'rgba(154,160,128,.9)'; c.textAlign = 'center'; c.fillText('recovery', (xb + xn) / 2, yw); }
+    }
+  }
+  c.restore();
+}
+
+// The average stroke of the 20 strokes around the playhead: boat acceleration
+// from catch to catch, drive shaded, with drive and recovery times.
+let cycleKey = null;
+function renderCycle() {
+  if (!S.cyc || !S.plots.cycle) return;
+  const ph = S.cyc.phases, t = S.t0 + S.at;
+  let k = 0; while (k < ph.length - 1 && ph[k].catch < t) k++;
+  const lo = Math.max(0, k - 10), hi = Math.min(ph.length, lo + 20);
+  const key = lo + ':' + hi;
+  if (key === cycleKey) return;
+  cycleKey = key;
+  const sel = ph.slice(lo, hi).filter((p) => Math.abs(p.catch - t) < 90000);
+  const prof = cycleProfile(S.sess.motion, S.cyc, sel);
+  const r = rhythm(sel);
+  S.cycle = prof;
+  const u = S.plots.cycle;
+  if (!prof) { u.setData([[0], [null]]); $('rhythm').textContent = 'No rowing around here.'; return; }
+  u.setData([prof.x, prof.y], false);
+  u.setScale('x', { min: 0, max: prof.T });
+  const f = (v) => (Number.isFinite(v) ? v.toFixed(2) + ' s' : '–');
+  $('rhythm').textContent = '';
+  for (const [v, l] of [[f(r.drive), 'drive'], [f(r.recovery), 'recovery'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [Number.isFinite(prof.T) ? (60 / prof.T).toFixed(1) : '–', 'rate spm']]) {
+    const d = document.createElement('div'); d.className = 'stat';
+    const b = document.createElement('b'); b.textContent = v;
+    const sp = document.createElement('span'); sp.textContent = l;
+    d.append(b, sp); $('rhythm').append(d);
+  }
+}
+
+function drawCycleBands(u) {
+  const p = S.cycle; if (!p) return;
+  const c = u.ctx, dpr = devicePixelRatio, top = u.bbox.top, h = u.bbox.height;
+  const x0 = u.valToPos(0, 'x', true), xr = u.valToPos(p.release, 'x', true), x1 = u.valToPos(p.T, 'x', true);
+  c.save();
+  c.fillStyle = 'rgba(60,200,255,.13)'; c.fillRect(x0, top, xr - x0, h);
+  c.fillStyle = '#3cc8ff'; c.fillRect(x0, top, 1.5 * dpr, h); c.fillRect(x1 - 1.5 * dpr, top, 1.5 * dpr, h);
+  c.fillStyle = 'rgba(60,200,255,.6)'; c.fillRect(xr - 0.5 * dpr, top, dpr, h);
+  c.font = `600 ${11 * dpr}px Barlow, system-ui`; c.textBaseline = 'top';
+  c.fillStyle = '#3cc8ff'; c.textAlign = 'left'; c.fillText('CATCH', x0 + 4 * dpr, top + 3 * dpr);
+  c.textAlign = 'center'; c.fillText('DRIVE', (x0 + xr) / 2, top + 18 * dpr);
+  c.textAlign = 'left'; c.fillText('RELEASE', xr + 4 * dpr, top + 3 * dpr);
+  c.fillStyle = '#9aa080'; c.textAlign = 'center'; c.fillText('RECOVERY', (xr + x1) / 2, top + 18 * dpr);
+  c.fillStyle = '#3cc8ff'; c.textAlign = 'right'; c.fillText('NEXT CATCH', x1 - 4 * dpr, top + 3 * dpr);
+  c.restore();
+}
+
 function drawStrokes(u) {
   const { min, max } = u.scales.x;
   const c = u.ctx, dpr = devicePixelRatio, bottom = u.bbox.top + u.bbox.height;
@@ -538,6 +629,7 @@ function follow(fromClick) {
     d.setScale('x', w); r.setScale('x', w);
   } else { d.redraw(false); r.redraw(false); }
   S.plots.overview.redraw(false); S.plots.compare.redraw(false);
+  renderCycle();
   $('scrub').value = sec;
   renderDisplay();
 }
@@ -717,14 +809,14 @@ let resizeT = null;
 const ro = new ResizeObserver(() => {
   clearTimeout(resizeT);
   resizeT = setTimeout(() => {
-    for (const [k, el, h] of [['overview', 'overview', 'overview'], ['compare', 'compare', 'overview'], ['detail', 'detail', 'detail'], ['raw', 'rawplot', 'raw']]) {
+    for (const [k, el, h] of [['overview', 'overview', 'overview'], ['compare', 'compare', 'overview'], ['cycle', 'cycle', 'cycle'], ['detail', 'detail', 'detail'], ['raw', 'rawplot', 'raw']]) {
       const p = S.plots[k], w = width($(el));
       if (p && p.width !== w) p.setSize({ width: w, height: height(h, w) });
     }
     if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
   }, 100);
 });
-for (const id of ['overview', 'compare', 'detail', 'rawplot', 'map']) ro.observe($(id));
+for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
 $('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
