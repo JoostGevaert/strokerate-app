@@ -80,15 +80,24 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .card h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; font-weight: 600; }
 
 /* the app's display, replayed */
-.c-display { container-type: inline-size; }
-/* The real app in an iframe at a phone's own size (390 × 844 CSS px), scaled to fit. */
-.frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 6px; background: #000; } /* square-ish, so nothing in the app's corners is cut off */
-.frame[data-orient="portrait"] { width: min(100%, calc(62vh * 390 / 844)); aspect-ratio: 390 / 844; }
-.frame[data-orient="landscape"] { width: 100%; aspect-ratio: 844 / 390; }
+/* The real app in an iframe at a phone's own size (390 × 844 CSS px), scaled to fit, as large as the screen allows. */
+.c-display { --fh: max(320px, calc(100svh - 300px)); }
+@media (max-width: 900px) { .c-display { --fh: max(320px, calc(100svh - 120px)); } }
+.c-display > :not(.frame) { contain: inline-size; } /* only the phone sets the card's width */
+.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.card-head h2 { margin: 0; flex: 1; }
+#rotate { padding: 3px 10px; font-size: 13px; }
+.frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 6px; background: #000; box-sizing: content-box; } /* square-ish, so nothing in the app's corners is cut off */
+.frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844)); aspect-ratio: 390 / 844; }
+.frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) * 844 / 390)); aspect-ratio: 844 / 390; }
+/* Desktop session tab: the side column grows to fit the phone. */
+@media (min-width: 901px) {
+  #tab-session { grid-template-columns: fit-content(62vw) minmax(0, 1fr); }
+  #tab-session aside { min-width: 280px; }
+  #tab-session .frame[data-orient="portrait"] { width: calc(var(--fh) * 390 / 844); }
+  #tab-session .frame[data-orient="landscape"] { width: min(calc(58vw - 40px), calc(var(--fh) * 844 / 390)); }
+}
 .frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #000; }
-.look { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; }
-.look label { display: flex; align-items: center; gap: 5px; color: var(--dim); font-size: 12.5px; }
-.look select { padding: 3px 6px; font-size: 13px; }
 .transport { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .transport #play { width: 74px; }
 .transport #clock { margin-left: auto; font: 600 18px var(--num); color: var(--text); font-variant-numeric: tabular-nums; }
@@ -196,20 +205,11 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   <section class="tab" id="tab-session" aria-labelledby="t-session">
     <aside>
     <div class="card c-display">
-      <h2>What the app showed</h2>
+      <div class="card-head"><h2>What the app showed</h2><button id="rotate" type="button" title="Turn the phone (R)">⟳ Rotate</button></div>
       <div class="frame" id="frame" data-orient="portrait">
         <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this session" tabindex="-1"></iframe>
       </div>
-      <div class="look">
-        <label>Layout <select id="look-layout">
-          <option value="classic">Classic</option><option value="split">Split first</option><option value="four">Four up</option><option value="duo">Big two</option><option value="full">Full data</option>
-        </select></label>
-        <label>Colours <select id="look-skin">
-          <option value="night-white">Night white</option><option value="fluo-yellow">Fluo yellow</option><option value="fluo-green">Fluo green</option><option value="night-orange">Night orange</option><option value="fluo-pink">Fluo pink</option><option value="dawn-red">Dawn red</option><option value="daylight">Daylight</option><option value="hi-vis">Hi-vis</option><option value="lcd">LCD</option>
-        </select></label>
-        <label>Phone <select id="look-orient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
-      </div>
-      <p class="note">The real app, fed with this session. Rate and strokes come from the <b>tuned</b> detector.</p>
+      <p class="note">The real app, fed with this session. Rate and strokes come from the <b>tuned</b> detector. Tap the display for its layout and colours.</p>
       <div class="transport">
         <button id="back" type="button" title="Back 10 s (Shift+←)">−10 s</button>
         <button id="play" type="button" class="primary" title="Play / pause (Space)">Play</button>

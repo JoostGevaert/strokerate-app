@@ -487,10 +487,6 @@ new ResizeObserver(sizeFrame).observe($('frame'));
 // The app says when it's ready; if it loaded before this script ran, its load event tells us instead.
 const onAppLoad = () => {
   appReady = true; lastCount = -1;
-  try { // same site, so the app's current look can be read directly
-    const app = appWin().document.getElementById('app');
-    $('look-layout').value = app.dataset.layout; $('look-skin').value = app.dataset.skin;
-  } catch (e) {}
   renderDisplay();
 };
 $('appframe').addEventListener('load', onAppLoad);
@@ -498,20 +494,15 @@ try { if ($('appframe').contentDocument?.readyState === 'complete' && $('appfram
 window.addEventListener('message', (e) => {
   if (e.source !== appWin() || !e.data) return;
   if (e.data.type === 'strokerate-ready') onAppLoad();
-  if (e.data.type === 'strokerate-look') {
-    if (typeof e.data.layout === 'string') $('look-layout').value = e.data.layout;
-    if (typeof e.data.skin === 'string') $('look-skin').value = e.data.skin;
-  }
 });
-const sendLook = () => appWin()?.postMessage({ type: 'strokerate-look', layout: $('look-layout').value, skin: $('look-skin').value }, '*');
-$('look-layout').addEventListener('change', sendLook);
-$('look-skin').addEventListener('change', sendLook);
-$('look-orient').addEventListener('change', () => {
-  $('frame').dataset.orient = $('look-orient').value;
-  try { localStorage.setItem('strokerate-dash-orient', $('look-orient').value); } catch (e) {}
+// Rotate the phone: portrait or landscape, remembered.
+function setOrient(o) {
+  $('frame').dataset.orient = o;
+  try { localStorage.setItem('strokerate-dash-orient', o); } catch (e) {}
   sizeFrame();
-});
-try { const o = localStorage.getItem('strokerate-dash-orient'); if (PHONE[o]) { $('look-orient').value = o; $('frame').dataset.orient = o; } } catch (e) {}
+}
+$('rotate').addEventListener('click', () => setOrient($('frame').dataset.orient === 'portrait' ? 'landscape' : 'portrait'));
+try { const o = localStorage.getItem('strokerate-dash-orient'); if (PHONE[o]) $('frame').dataset.orient = o; } catch (e) {}
 
 function renderDisplay() {
   if (!S.sess) return;
@@ -649,6 +640,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowRight') seek(S.at + (e.shiftKey ? 10000 : 1000));
   else if (e.key === '[') jumpStroke(-1);
   else if (e.key === ']') jumpStroke(1);
+  else if (e.key === 'r' || e.key === 'R') $('rotate').click();
 });
 // Plots and map follow the size of their cards (window resize, rotation, layout change).
 let resizeT = null;
