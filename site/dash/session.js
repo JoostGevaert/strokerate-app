@@ -213,3 +213,52 @@ export function matchStrokes(a, b, tol = 400) {
   }
   return { both, onlyA: a.length - both, onlyB: b.length - both };
 }
+
+// ---------------- what a rower wants to know ----------------
+// Distance (m) at time t from the replayed speed, linear between steps.
+export function distAt(sp, t) {
+  const f = (t - sp.t0) / sp.stepMs, n = sp.dist.length;
+  if (f <= 0) return sp.dist[0];
+  if (f >= n - 1) return sp.dist[n - 1];
+  const i = Math.floor(f);
+  return sp.dist[i] + (sp.dist[i + 1] - sp.dist[i]) * (f - i);
+}
+// First time (ms) the distance reaches d, or null.
+function timeAtDist(sp, d) {
+  const n = sp.dist.length;
+  if (sp.dist[n - 1] < d) return null;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (sp.dist[m] >= d) hi = m; else lo = m; }
+  const a = sp.dist[lo], b = sp.dist[hi], f = b > a ? (d - a) / (b - a) : 0;
+  return sp.t0 + (lo + Math.min(1, Math.max(0, f))) * sp.stepMs;
+}
+// Average rate over strokes, counting only gaps of a rowing stroke (rests left out).
+function rowingRate(strokes, i0, i1, maxGap = 6000) {
+  let sum = 0, k = 0;
+  for (let i = Math.max(1, i0); i < i1; i++) {
+    const g = strokes[i] - strokes[i - 1];
+    if (g > 0 && g <= maxGap) { sum += 60000 / g; k++; }
+  }
+  return k ? sum / k : NaN;
+}
+const firstAtOrAfter = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; };
+
+// Whole-session numbers, like a rowing computer's summary.
+export function sessionStats(strokes, sp, t0, t1) {
+  const sec = (t1 - t0) / 1000, dist = distAt(sp, t1) - distAt(sp, t0), n = strokes.length;
+  return { sec, dist, strokes: n, split: dist >= 10 ? sec * 500 / dist : NaN, rate: rowingRate(strokes, 0, n), mPerStroke: n ? dist / n : NaN };
+}
+
+// One row per `every` metres (the last one may be shorter): time, split, rate and metres per stroke.
+export function pieces(strokes, sp, t0, t1, every = 500) {
+  const out = [], total = distAt(sp, t1) - distAt(sp, t0), d0 = distAt(sp, t0);
+  let from = 0, ta = t0;
+  while (from < total - 1) {
+    const to = Math.min(total, from + every);
+    const tb = to >= total ? t1 : timeAtDist(sp, d0 + to) ?? t1;
+    const i0 = firstAtOrAfter(strokes, ta), i1 = firstAtOrAfter(strokes, tb), n = i1 - i0, sec = (tb - ta) / 1000;
+    out.push({ from, to, sec, split: sec * 500 / (to - from), strokes: n, rate: rowingRate(strokes, i0 + 1, i1), mPerStroke: n ? (to - from) / n : NaN });
+    from = to; ta = tb;
+  }
+  return out;
+}

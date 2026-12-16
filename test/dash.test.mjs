@@ -55,3 +55,22 @@ test('untrusted CSV: junk rows and columns are ignored, not trusted', () => {
   assert.deepEqual(parseMeta('{"strokes":"<img>","id":5,"distance_m":100}'), { id: undefined, startedAt: undefined, endedAt: undefined, ua: undefined, source: undefined, strokes: undefined, distance_m: 100 });
   assert.deepEqual(parseMeta('not json'), {});
 });
+
+test('rower numbers: summary and 500 m pieces', async () => {
+  const { sessionStats, pieces, distAt } = await import('../site/dash/session.js');
+  // 4 m/s for 300 s, a stroke every 3 s (20 spm)
+  const stepMs = 250, n = 300000 / stepMs + 1;
+  const sp = { t0: 0, stepMs, speed: new Float32Array(n).fill(4), dist: Float32Array.from({ length: n }, (_, i) => i * stepMs / 1000 * 4) };
+  const strokes = Float64Array.from({ length: 100 }, (_, i) => 1500 + i * 3000);
+  assert.equal(distAt(sp, 125000), 500);
+  const s = sessionStats(strokes, sp, 0, 300000);
+  assert.equal(Math.round(s.dist), 1200);
+  assert.equal(Math.round(s.split * 10) / 10, 125);
+  assert.equal(Math.round(s.rate), 20);
+  assert.equal(s.mPerStroke, 12);
+  const p = pieces(strokes, sp, 0, 300000);
+  assert.deepEqual(p.map((x) => x.to), [500, 1000, 1200]);
+  assert.equal(Math.round(p[0].sec), 125);
+  assert.equal(Math.round(p[0].rate), 20);
+  assert.ok(Math.abs(p[0].mPerStroke - 12) < 0.6);
+});

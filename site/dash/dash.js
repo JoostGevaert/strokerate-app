@@ -8,7 +8,7 @@ import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
 import { listSessions, sessionFiles, download } from '../js/recorder.js';
-import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore } from './session.js';
+import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore, sessionStats, pieces } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 // vendored as plain .js files so any static host serves them with the right type
@@ -101,9 +101,8 @@ function showMeta() {
   const el = $('meta'); el.textContent = '';
   const b = document.createElement('b');
   b.textContent = when(start, { year: true }) || name;
-  const sec = (S.t1 - S.t0) / 1000, dist = S.speed.dist[S.speed.dist.length - 1] || 0;
-  const avg = dist >= 10 ? '  ·  avg ' + split(sec * 500 / dist).replace(/\.\d$/, '') + ' /500m' : '';
-  el.append(b, `  ·  ${clock(sec)}  ·  ${(dist / 1000).toFixed(2)} km${avg}`);
+  const sec = (S.t1 - S.t0) / 1000;
+  el.append(b);
   // the technical details stay one hover away
   const hz = motion.n / sec, phone = (meta.ua || '').match(/Android [\d.]+|iPhone OS [\d_]+/);
   el.title = [motion.n.toLocaleString('en') + ' motion samples (' + hz.toFixed(0) + ' Hz)', gps.length.toLocaleString('en') + ' GPS fixes', phone ? phone[0].replace(/_/g, '.') : null].filter(Boolean).join(' · ');
@@ -131,7 +130,42 @@ function refreshTuned() {
   c.setData([c.data[0], c.data[1], c.data[2], tunedGrid], false); c.redraw();
   drawStrokeDots();
   renderSummary();
+  renderRower();
   renderDisplay();
+}
+
+// The rower's numbers: session summary and every 500 m, from the detector's strokes and the GPS.
+function renderRower() {
+  const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+  const fmtSplit = (v) => split(v);
+  const tiles = [
+    [(st.dist / 1000).toFixed(2), 'km'],
+    [clock(st.sec), 'time'],
+    [fmtSplit(st.split), 'avg split /500m'],
+    [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm'],
+    [st.strokes.toLocaleString('en'), 'strokes'],
+    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'm/stroke'],
+  ];
+  const box = $('stats'); box.textContent = '';
+  for (const [v, l] of tiles) {
+    const d = document.createElement('div'); d.className = 'stat';
+    const b = document.createElement('b'); b.textContent = v;
+    const sp = document.createElement('span'); sp.textContent = l;
+    d.append(b, sp); box.append(d);
+  }
+  const rows = pieces(S.tuned.strokes, S.speed, S.t0, S.t1, 500);
+  const full = rows.filter((r) => r.to - r.from >= 499);
+  const best = full.length ? Math.min(...full.map((r) => r.split)) : NaN;
+  const tb = $('pieces'); tb.textContent = '';
+  let at = 0;
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    const td = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
+    tr.append(td(`${Math.round(r.from)}–${Math.round(r.to)} m`), td(clock(at + r.sec)), td(fmtSplit(r.split), r.split === best ? 'best' : ''),
+      td(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), td(String(r.strokes)), td(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'));
+    const start = at; tr.onclick = () => seek(start * 1000, true);
+    at += r.sec; tb.append(tr);
+  }
 }
 
 function renderSummary() {
