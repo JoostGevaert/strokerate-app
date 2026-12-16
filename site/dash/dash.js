@@ -327,9 +327,12 @@ function drawStrokes(u) {
 // a plain background instead.
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 const BLANK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#16180c' } }] };
+// Viridis from 0.3 to 1: perceptually uniform, lightness rising with the value,
+// readable for colour-blind people, and its dark end still shows on a dark map.
+const VIRIDIS = ['#355f8d', '#21918c', '#44bf70', '#a0da39', '#fde725'];
 const RAMPS = {
-  rate: { key: 'rate', stops: [16, '#3cc8ff', 20, '#39ff14', 24, '#eaff00', 28, '#ff8a1f', 32, '#ff3b2f'], label: (v) => v + ' spm' },
-  speed: { key: 'speed', stops: [2.5, '#3cc8ff', 3, '#39ff14', 3.5, '#eaff00', 4, '#ff8a1f', 4.5, '#ff3b2f'], label: (v) => split(500 / v).replace(/\.\d$/, '') },
+  rate: { key: 'rate', stops: [16, VIRIDIS[0], 20, VIRIDIS[1], 24, VIRIDIS[2], 28, VIRIDIS[3], 32, VIRIDIS[4]], label: (v) => v + ' spm' },
+  speed: { key: 'speed', stops: [2.5, VIRIDIS[0], 3, VIRIDIS[1], 3.5, VIRIDIS[2], 4, VIRIDIS[3], 4.5, VIRIDIS[4]], label: (v) => split(500 / v).replace(/\.\d$/, '') },
 };
 let mapReady = false;
 
@@ -414,12 +417,12 @@ function headData() {
 }
 function trackColour() {
   const ramp = RAMPS[$('colour-by').value] || RAMPS.rate;
-  return ['case', ['<', ['get', ramp.key], 0], '#666666', ['interpolate', ['linear'], ['get', ramp.key], ...ramp.stops]];
+  return ['case', ['<', ['get', ramp.key], 0], '#666666', ['interpolate-lab', ['linear'], ['get', ramp.key], ...ramp.stops]];
 }
 function renderKey() {
   const ramp = RAMPS[$('colour-by').value] || RAMPS.rate;
   const st = ramp.stops;
-  $('key-ramp').style.background = `linear-gradient(90deg, ${st.filter((_, i) => i % 2).join(', ')})`;
+  $('key-ramp').style.background = `linear-gradient(90deg in oklab, ${st.filter((_, i) => i % 2).join(', ')})`;
   $('key-lo').textContent = ramp.label(st[0]);
   $('key-hi').textContent = ramp.label(st[st.length - 2]);
 }
