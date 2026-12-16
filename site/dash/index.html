@@ -94,7 +94,8 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-display:has(.frame[data-orient="landscape"]) #rotate .ph { transform: rotate(90deg); }
 .frame { position: relative; margin: 0; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 24px; background: #000; box-sizing: border-box; } /* rounded like a phone; the app pads its corner labels */
 .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); aspect-ratio: 390 / 844; }
-.frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) * 844 / 390 + 6px)); aspect-ratio: 844 / 390; }
+/* Turned, the phone keeps its size: its long side stays the portrait height. */
+.frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) + 6px)); aspect-ratio: 844 / 390; }
 /* Desktop session tab: the side column grows to fit the phone. */
 @media (min-width: 901px) {
   #tab-session { grid-template-columns: fit-content(62vw) minmax(0, 1fr); }
@@ -102,7 +103,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   /* at least the card's full width (aside 280 px minus padding), so it lines up with the title and text */
   #tab-session .frame[data-orient="portrait"] { width: max(252px, calc(var(--fh) * 390 / 844 + 6px)); }
   #tab-strokes .frame[data-orient="portrait"] { width: 100%; }
-  #tab-session .frame[data-orient="landscape"] { width: min(calc(58vw - 40px), calc(var(--fh) * 844 / 390 + 6px)); }
+  #tab-session .frame[data-orient="landscape"] { width: min(calc(58vw - 40px), max(546px, calc(var(--fh) + 6px))); }
 }
 .frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #000; }
 .transport { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
@@ -115,7 +116,7 @@ table.sum th:first-child, table.sum td:first-child { text-align: left; }
 table.sum th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 /* the rower's numbers */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 4px 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 4px 12px; }
 .stat b { display: block; font: 600 clamp(24px, 2.4vw, 32px)/1.05 var(--num); color: var(--fg); font-variant-numeric: tabular-nums; }
 .stat span { color: var(--dim); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
 .table-wrap { overflow-x: auto; }
