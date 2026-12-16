@@ -86,7 +86,12 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-display > :not(.frame) { contain: inline-size; } /* only the phone sets the card's width */
 .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .card-head h2 { margin: 0; flex: 1; }
-#rotate { padding: 3px 10px; font-size: 13px; }
+/* Rotate: a round icon button in the app's own style (like its gear); the phone in it shows the current orientation. */
+#rotate { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: #000; color: var(--fg); display: grid; place-items: center; cursor: pointer; }
+#rotate:hover { border-color: var(--fg); }
+#rotate svg { width: 24px; height: 24px; }
+#rotate .ph { transform-box: view-box; transform-origin: 12px 12px; transition: transform .3s; }
+.c-display:has(.frame[data-orient="landscape"]) #rotate .ph { transform: rotate(90deg); }
 .frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 24px; background: #000; box-sizing: content-box; } /* rounded like a phone; the app pads its corner labels */
 .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844)); aspect-ratio: 390 / 844; }
 .frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) * 844 / 390)); aspect-ratio: 844 / 390; }
@@ -205,7 +210,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   <section class="tab" id="tab-session" aria-labelledby="t-session">
     <aside>
     <div class="card c-display">
-      <div class="card-head"><h2>What the app showed</h2><button id="rotate" type="button" title="Turn the phone (R)">⟳ Rotate</button></div>
+      <div class="card-head"><h2>What the app showed</h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
       <div class="frame" id="frame" data-orient="portrait">
         <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this session" tabindex="-1"></iframe>
       </div>
