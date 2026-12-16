@@ -147,7 +147,7 @@ body {
 
 /* ---------- layouts (portrait first, landscape overrides) ---------- */
 
-/* Classic: rate over split, two small tiles below */
+/* Classic: rate over split, two small tiles below. Avg split always sits under split. */
 [data-layout="classic"] .screen {
   grid-template: "rate rate" 1.2fr "split split" 1.05fr "speed time" .62fr / 1fr 1fr;
 }
@@ -155,7 +155,7 @@ body {
 
 /* Split first: pace is the hero */
 [data-layout="split"] .screen {
-  grid-template: "split split" 1.25fr "rate rate" .95fr "speed time" .55fr / 1fr 1fr;
+  grid-template: "split split" 1.25fr "speed time" .55fr "rate rate" .95fr / 1fr 1fr;
 }
 [data-layout="split"] :is(.m-split, .m-rate, .m-speed, .m-time) { display: grid; }
 
@@ -179,20 +179,20 @@ body {
 
 @media (orientation: landscape) {
   [data-layout="classic"] .screen {
-    grid-template: "rate split split" 1.55fr "speed time time" 1fr / 1fr 1fr 1fr;
+    grid-template: "rate split split" 1.55fr "time speed speed" 1fr / 1fr 1fr 1fr;
   }
   [data-layout="split"] .screen {
     grid-template: "split split rate" 1.5fr "split split time" 1fr / 1fr 1fr 1.05fr;
   }
   [data-layout="split"] .m-speed { display: none; }
   [data-layout="four"] .screen {
-    grid-template: "rate split" 1fr "speed time" 1fr / 1fr 1.45fr;
+    grid-template: "rate split" 1fr "time speed" 1fr / 1fr 1.45fr;
   }
   [data-layout="duo"] .screen {
     grid-template: "rate split" 1fr / 1fr 1.7fr;
   }
   [data-layout="full"] .screen {
-    grid-template: "rate split split" 1.4fr "speed time dist" 1fr / 1fr 1fr 1fr;
+    grid-template: "rate split split" 1.4fr "time speed dist" 1fr / 1fr 1fr 1fr;
   }
   [data-layout="full"] .m-strokes { display: none; }
 }
