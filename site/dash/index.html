@@ -92,15 +92,17 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 #rotate svg { width: 24px; height: 24px; }
 #rotate .ph { transform-box: view-box; transform-origin: 12px 12px; transition: transform .3s; }
 .c-display:has(.frame[data-orient="landscape"]) #rotate .ph { transform: rotate(90deg); }
-.frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 24px; background: #000; box-sizing: content-box; } /* rounded like a phone; the app pads its corner labels */
-.frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844)); aspect-ratio: 390 / 844; }
-.frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) * 844 / 390)); aspect-ratio: 844 / 390; }
+.frame { position: relative; margin: 0; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 24px; background: #000; box-sizing: border-box; } /* rounded like a phone; the app pads its corner labels */
+.frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); aspect-ratio: 390 / 844; }
+.frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) * 844 / 390 + 6px)); aspect-ratio: 844 / 390; }
 /* Desktop session tab: the side column grows to fit the phone. */
 @media (min-width: 901px) {
   #tab-session { grid-template-columns: fit-content(62vw) minmax(0, 1fr); }
   #tab-session aside { min-width: 280px; }
-  #tab-session .frame[data-orient="portrait"] { width: calc(var(--fh) * 390 / 844); }
-  #tab-session .frame[data-orient="landscape"] { width: min(calc(58vw - 40px), calc(var(--fh) * 844 / 390)); }
+  /* at least the card's full width (aside 280 px minus padding), so it lines up with the title and text */
+  #tab-session .frame[data-orient="portrait"] { width: max(252px, calc(var(--fh) * 390 / 844 + 6px)); }
+  #tab-strokes .frame[data-orient="portrait"] { width: 100%; }
+  #tab-session .frame[data-orient="landscape"] { width: min(calc(58vw - 40px), calc(var(--fh) * 844 / 390 + 6px)); }
 }
 .frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #000; }
 .transport { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
