@@ -47,7 +47,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
 // A session file from the app's Save button: one .parquet.
 async function openFile(list) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
-  if (!f) { status('That is not a session file. Drop the .parquet from the app\'s Save button.'); return; }
+  if (!f) { status('That is not a session file. Drop the .parquet from strokerate.app\'s Save button.'); return; }
   try {
     status('Reading…'); await tick();
     const { parquetSessionFiles } = await import('../js/parquet.js');
