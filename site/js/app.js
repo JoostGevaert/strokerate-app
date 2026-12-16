@@ -125,27 +125,29 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => { if (startedAt) recorder.flush(); });
 
 // ---------- the button: tap to start, hold to stop ----------
-const go = $('go');
+const go = $('go'), stopBtn = $('stop');
 let holdT = null, holdStart = 0, raf = 0;
 function setBtn(on) {
-  go.classList.toggle('on', on);
-  $('go-t').textContent = on ? 'Hold to stop' : 'Start';
-  $('go-fill').style.width = '0';
+  $('app').classList.toggle('recording', on);
+  $('stopbox').hidden = !on;
+  $('stop-fill').style.width = '0';
 }
+// Stop lives in the settings panel, so nothing covers the numbers while rowing,
+// and it takes a one-second hold so a stray tap can't end a session.
 function holdAnim() {
-  $('go-fill').style.width = Math.min(100, (performance.now() - holdStart) / HOLD_MS * 100) + '%';
+  $('stop-fill').style.width = Math.min(100, (performance.now() - holdStart) / HOLD_MS * 100) + '%';
   if (holdT) raf = requestAnimationFrame(holdAnim);
 }
-function cancelHold() { clearTimeout(holdT); holdT = null; cancelAnimationFrame(raf); $('go-fill').style.width = '0'; }
-go.addEventListener('pointerdown', () => {
+function cancelHold() { clearTimeout(holdT); holdT = null; cancelAnimationFrame(raf); $('stop-fill').style.width = '0'; }
+stopBtn.addEventListener('pointerdown', () => {
   if (!startedAt) return;
   holdStart = performance.now();
   holdT = setTimeout(() => { holdT = null; cancelAnimationFrame(raf); stop(); }, HOLD_MS);
   raf = requestAnimationFrame(holdAnim);
 });
-['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => go.addEventListener(ev, cancelHold));
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => stopBtn.addEventListener(ev, cancelHold));
+stopBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start(); });
-go.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- sessions in the settings sheet ----------
 let armed = null;
