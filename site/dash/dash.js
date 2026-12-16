@@ -196,6 +196,9 @@ function renderSummary() {
 const nulls = (a) => Array.from(a, (v) => (Number.isFinite(v) ? v : null));
 const fmtT = (s) => (s === null || s === undefined ? '' : clock(s));
 const axis = (extra = {}) => Object.assign({ stroke: C.dim, grid: { stroke: C.grid, width: 1 }, ticks: { stroke: C.grid, width: 1 }, font: '11px Barlow, system-ui' }, extra);
+// Legend values with a fixed width, so they don't jump around under the mouse.
+const accVal = (u, v) => (v === null || v === undefined || !Number.isFinite(v) ? '   –  ' : (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2));
+const timeVal = (u, v) => (v === null || v === undefined ? '' : clock(v) + '.' + String(Math.floor((v % 1) * 100)).padStart(2, '0'));
 const xAxis = () => axis({ values: (u, splits) => splits.map(fmtT) });
 const winAround = (atMs) => {
   const c = atMs / 1000, h = S.win / 2;
@@ -309,12 +312,12 @@ function buildPlots() {
     scales: { x: { time: false } },
     legend: { live: true },
     series: [
-      { label: 'time', value: (u, v) => (v === null ? '' : clock(v) + '.' + String(Math.floor((v % 1) * 100)).padStart(2, '0')) },
-      { label: 'raw', stroke: C.raw, width: 1, show: $('show-raw').checked },
-      { label: 'smoothed', stroke: C.fg, width: 2 },
-      { label: 'threshold +', stroke: 'rgba(234,255,0,.55)', width: 1, dash: [5, 4] },
-      { label: 'threshold −', stroke: 'rgba(234,255,0,.55)', width: 1, dash: [5, 4] },
-      { label: 'old signal', stroke: C.old, width: 1, show: $('show-old').checked },
+      { label: 'time', value: timeVal },
+      { value: accVal, label: 'raw', stroke: C.raw, width: 1, show: $('show-raw').checked },
+      { value: accVal, label: 'smoothed', stroke: C.fg, width: 2 },
+      { value: accVal, label: 'threshold +', stroke: 'rgba(234,255,0,.55)', width: 1, dash: [5, 4] },
+      { value: accVal, label: 'threshold −', stroke: 'rgba(234,255,0,.55)', width: 1, dash: [5, 4] },
+      { value: accVal, label: 'old signal', stroke: C.old, width: 1, show: $('show-old').checked },
     ],
     axes: [xAxis(), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
     hooks: {
@@ -340,10 +343,10 @@ function buildPlots() {
     cursor: { sync: { key: 'detail' }, drag: { x: false, y: false } },
     scales: { x: { time: false } },
     series: [
-      { label: 'time', value: (u, v) => fmtT(v) },
-      { label: lin ? 'x' : 'x (with gravity)', stroke: C.x, width: 1 },
-      { label: lin ? 'y' : 'y (with gravity)', stroke: C.y, width: 1 },
-      { label: lin ? 'z' : 'z (with gravity)', stroke: C.z, width: 1 },
+      { label: 'time', value: timeVal },
+      { value: accVal, label: lin ? 'x' : 'x (with gravity)', stroke: C.x, width: 1 },
+      { value: accVal, label: lin ? 'y' : 'y (with gravity)', stroke: C.y, width: 1 },
+      { value: accVal, label: lin ? 'z' : 'z (with gravity)', stroke: C.z, width: 1 },
     ],
     axes: [xAxis(), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
     hooks: { draw: [playheadHook] },
