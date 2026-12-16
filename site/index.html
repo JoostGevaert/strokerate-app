@@ -153,9 +153,9 @@ body {
 
 /* Split first: pace is the hero */
 [data-layout="split"] .screen {
-  grid-template: "split split" 1.25fr "rate rate" .95fr "time dist" .55fr / 1fr 1fr;
+  grid-template: "split split" 1.25fr "rate rate" .95fr "speed time" .55fr / 1fr 1fr;
 }
-[data-layout="split"] :is(.m-split, .m-rate, .m-time, .m-dist) { display: grid; }
+[data-layout="split"] :is(.m-split, .m-rate, .m-speed, .m-time) { display: grid; }
 
 /* Four up: equal tiles, the classic rowing-computer grid */
 [data-layout="four"] .screen {
@@ -182,7 +182,7 @@ body {
   [data-layout="split"] .screen {
     grid-template: "split split rate" 1.5fr "split split time" 1fr / 1fr 1fr 1.05fr;
   }
-  [data-layout="split"] .m-dist { display: none; }
+  [data-layout="split"] .m-speed { display: none; }
   [data-layout="four"] .screen {
     grid-template: "rate split" 1fr "speed time" 1fr / 1fr 1.45fr;
   }
