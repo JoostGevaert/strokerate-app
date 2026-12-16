@@ -11,7 +11,17 @@ Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split a
 - `site/js/app.js`: wires them to the display.
 - `site/mockup/`: the design mock-up with simulated numbers, five layouts and nine colour skins.
 - `site/record/`: a bare raw-data recorder.
-- `site/dash/`: session dashboard (strokerate.app/dash). Drop a saved session zip, or open one recorded in the same browser. The Session tab (`#session`) shows the GPS track, rate and speed and a replay of the app's display. The Stroke detection tab (`#strokes`) shows the accelerometer, the detector at work and sliders that try other detector settings live, against the old detector and an offline reference rate. uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key).
+- `site/dash/`: session dashboard (strokerate.app/dash). Drop a saved session zip, or open one recorded in the same browser. The Session tab (`#session`) shows the GPS track, rate and speed and a replay of the app's display. The Stroke detection tab (`#strokes`) shows the accelerometer, the detector at work and sliders that try other detector settings live, against the old detector and an offline reference rate. uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key). The dashboard also saves any session as one `.parquet` file (see below).
+- `site/js/parquet.js`: one session as a single tidy GeoParquet file. hyparquet-writer (MIT) is vendored as one plain ES module in `site/vendor/hyparquet-writer/`, rebuilt with `tools/vendor-hyparquet-writer.sh`.
+
+### Session Parquet file
+
+`strokerate-<start>.parquet` holds a whole session in one table: one row per motion sample, in time order (`time`, UTC). The GPS columns (`gps_time`, `gps_fix_time`, `lat`, `lon`, `accuracy_m`, `altitude_m`, `altitude_accuracy_m`, `speed_mps`, `heading_deg`, `geometry`) are filled on the sample where a fix arrived and empty on the rest; a fix with no motion sample within 100 ms gets a row of its own. `geometry` is a point (lon/lat, WGS 84) with both the native Parquet GEOMETRY type and GeoParquet 1.1 `geo` metadata, so DuckDB, QGIS/GDAL and GeoPandas read it as geometry. Session info (start, end, phone, strokes, distance) is in the file's key-value metadata under `strokerate`:
+
+```sql
+select * from 'strokerate-2026-12-16T10-00-00.parquet' where geometry is not null;  -- the GPS track
+select decode(value)::json from parquet_kv_metadata('strokerate-2026-12-16T10-00-00.parquet') where decode(key) = 'strokerate';
+```
 
 Run the tests with `node --test test/*.mjs`. `test/stroke-real.test.mjs` checks stroke detection on excerpts of a real session (`test/fixtures/`). To see how the detector does on a session you saved, unzip it and run `node tools/replay.mjs strokerate-<start>-motion.csv > strokes.csv`: one row per stroke with the rate the display would show.
 

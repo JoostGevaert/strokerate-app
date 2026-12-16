@@ -8,7 +8,7 @@ import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split } from '../js/format.js';
 import { unzip } from '../js/zip.js';
-import { listSessions, sessionFiles, saveSession } from '../js/recorder.js';
+import { listSessions, sessionFiles, saveSession, download } from '../js/recorder.js';
 import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore } from './session.js';
 
 const $ = (id) => document.getElementById(id);
@@ -55,6 +55,7 @@ async function loadFiles(list) {
       } else files.push(f);
     }
     const sess = await readFiles(files);
+    S.files = files;
     await open(sess);
   } catch (e) {
     console.error(e);
@@ -77,7 +78,7 @@ async function open(sess) {
   S.ref = referenceRate(m.t, base.x);
   S.base = score(base, S.ref, S.speed.dist[S.speed.dist.length - 1]);
   S.tuned = runDetector(StrokeDetector, m, S.params, { linear: S.linear });
-  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false;
+  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false;
   showMeta();
   buildPlots();
   buildMap();
@@ -657,7 +658,7 @@ const ro = new ResizeObserver(() => {
 for (const id of ['overview', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
+$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) loadFiles([...$('file').files]); $('file').value = ''; });
@@ -670,6 +671,21 @@ document.addEventListener('drop', (e) => {
   const files = [...(e.dataTransfer?.files || [])];
   if (files.length) loadFiles(files);
 });
+
+// One tidy GeoParquet file per session. The writer loads only when asked for.
+async function saveParquet(files) {
+  try {
+    status('Writing Parquet…'); await tick();
+    const { sessionParquetFile } = await import('../js/parquet.js');
+    const file = await sessionParquetFile(files);
+    download([file]);
+    status('Saved ' + file.name);
+  } catch (e) {
+    console.error(e);
+    status('Parquet failed: ' + e.message);
+  }
+}
+$('parquet').addEventListener('click', () => { if (S.files) saveParquet(S.files); });
 
 // sessions recorded in this browser (on strokerate.app itself)
 async function listDevice() {
@@ -687,9 +703,12 @@ async function listDevice() {
     sp.append(b, ' · ' + [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · '));
     const view = document.createElement('button'); view.type = 'button'; view.className = 'primary'; view.textContent = 'View';
     view.onclick = async () => loadFiles(await sessionFiles(x));
+    const pq = document.createElement('button'); pq.type = 'button'; pq.textContent = 'Save .parquet';
+    pq.title = 'One file: every sample, GPS as GeoParquet points, session info in the metadata';
+    pq.onclick = async () => saveParquet(await sessionFiles(x));
     const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Save zip';
     save.onclick = async () => { try { status('Saved ' + await saveSession(x)); } catch (e) { status('Save failed: ' + e.message); } };
-    li.append(sp, view, save); ul.append(li);
+    li.append(sp, view, pq, save); ul.append(li);
   }
 }
 
