@@ -15,7 +15,7 @@
 // Works on the CSV text the phone stores, so the same code serves sessions
 // from IndexedDB and dropped .zip files. No DOM here: it runs in Node tests.
 
-import { parquetWriteBuffer } from '../vendor/hyparquet-writer/hyparquet-writer.js';
+import { parquetWriteBuffer, parquetReadObjects, parquetMetadata } from '../vendor/hyparquet/hyparquet.js';
 
 export const FORMAT_VERSION = 1;
 export const MATCH_MS = 100;
@@ -176,4 +176,36 @@ export async function sessionParquetFile(files) {
     : base || 'strokerate-session';
   const buf = sessionParquet({ motion, gps, meta });
   return new File([buf], stamp + '.parquet', { type: 'application/vnd.apache.parquet' });
+}
+
+// The other way: a .parquet from sessionParquet back to the session's files
+// (motion.csv, gps.csv, session.json text), so the dashboard reads it like a zip.
+const MOTION_COLS = ['t_ms', ...MOTION];
+const GPS_COLS = ['t_ms', 'recv_ms', 'lat', 'lon', ...GPS];
+export async function parquetSessionFiles(file) {
+  const buf = await file.arrayBuffer();
+  const md = parquetMetadata(buf);
+  let info = {};
+  for (const kv of md.key_value_metadata || []) {
+    if (kv.key === 'strokerate') { try { info = JSON.parse(kv.value); } catch (e) { info = {}; } }
+  }
+  if (info.format !== 'strokerate-session') throw new Error('This .parquet is not a strokerate session');
+  const rows = await parquetReadObjects({
+    file: buf,
+    columns: ['time', 'interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'rot_alpha', 'rot_beta', 'rot_gamma', 'gps_time', 'gps_fix_time', 'lat', 'lon', ...GPS],
+    parsers: { timestampFromMicroseconds: (us) => Number(us) / 1000, timestampFromMilliseconds: (ms) => Number(ms) },
+  });
+  const v = (x, n) => (x === null || x === undefined || !Number.isFinite(x) ? '' : n === undefined ? String(Math.round(x * 1e4) / 1e4) : x.toFixed(n));
+  const m = [MOTION_COLS.join(',')], g = [GPS_COLS.join(',')];
+  for (const r of rows) {
+    if (r.gx !== null || r.ax !== null || r.interval_ms !== null) m.push([v(r.time, 1), ...MOTION.map((c) => v(r[c]))].join(','));
+    if (r.gps_time !== null) g.push([v(r.gps_fix_time, 0), v(r.gps_time, 0), v(r.lat, 7), v(r.lon, 7), ...GPS.map((c) => v(r[c]))].join(','));
+  }
+  const base = (file.name || 'strokerate-session.parquet').replace(/\.parquet$/i, '');
+  const text = (t) => async () => t;
+  return [
+    { name: base + '-motion.csv', text: text(m.join('\n') + '\n') },
+    { name: base + '-gps.csv', text: text(g.join('\n') + '\n') },
+    { name: base + '-session.json', text: text(JSON.stringify(info.session || {})) },
+  ];
 }

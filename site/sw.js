@@ -21,6 +21,8 @@ const SHELL = [
   'js/format.js',
   'js/recorder.js',
   'js/zip.js',
+  'js/parquet.js',
+  'vendor/hyparquet/hyparquet.js',
   'js/help.js',
   'manifest.webmanifest',
   'icons/icon-192.png',

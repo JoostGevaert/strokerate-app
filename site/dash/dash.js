@@ -8,7 +8,7 @@ import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split } from '../js/format.js';
 import { unzip } from '../js/zip.js';
-import { listSessions, sessionFiles, saveSession, download } from '../js/recorder.js';
+import { listSessions, sessionFiles, saveSessionZip, download } from '../js/recorder.js';
 import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore } from './session.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,6 +52,9 @@ async function loadFiles(list) {
     for (const f of list) {
       if (/\.zip$/i.test(f.name) || f.type === 'application/zip') {
         for (const e of await unzip(f)) files.push({ name: e.name.split('/').pop(), text: () => e.blob.text() });
+      } else if (/\.parquet$/i.test(f.name)) {
+        const { parquetSessionFiles } = await import('../js/parquet.js');
+        files.push(...await parquetSessionFiles(f));
       } else files.push(f);
     }
     const sess = await readFiles(files);
@@ -707,7 +710,7 @@ async function listDevice() {
     pq.title = 'One file: every sample, GPS as GeoParquet points, session info in the metadata';
     pq.onclick = async () => saveParquet(await sessionFiles(x));
     const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Save zip';
-    save.onclick = async () => { try { status('Saved ' + await saveSession(x)); } catch (e) { status('Save failed: ' + e.message); } };
+    save.onclick = async () => { try { status('Saved ' + await saveSessionZip(x)); } catch (e) { status('Save failed: ' + e.message); } };
     li.append(sp, view, pq, save); ul.append(li);
   }
 }

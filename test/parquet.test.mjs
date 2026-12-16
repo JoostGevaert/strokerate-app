@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tidyRows, sessionParquet, sessionParquetFile, MATCH_MS } from '../site/js/parquet.js';
+import { tidyRows, sessionParquet, sessionParquetFile, parquetSessionFiles, MATCH_MS } from '../site/js/parquet.js';
+import { readFiles } from '../site/dash/session.js';
 
 const T0 = Date.parse('2026-12-16T10:00:00Z');
 const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
@@ -53,4 +54,21 @@ test('files from a zip or IndexedDB become strokerate-<start>.parquet', async ()
   assert.equal(out.name, 'strokerate-2026-12-16T10-00-00.parquet');
   assert.ok(out.size > 100);
   await assert.rejects(sessionParquetFile([f('notes.txt', 'hi')]));
+});
+
+test('a .parquet reads back as the same session', async () => {
+  const gps = GPS_HEAD + '\n' + fix(T0 - 3000) + '\n' + fix(T0 + 1000, 52.1234567, 4.7654321) + '\n';
+  const file = await sessionParquetFile([
+    { name: 's-motion.csv', text: async () => motion(400) },
+    { name: 's-gps.csv', text: async () => gps },
+    { name: 's-session.json', text: async () => JSON.stringify({ id: '2026-12-16T10:00:00.000Z', strokes: 3 }) },
+  ]);
+  const back = await readFiles(await parquetSessionFiles(file));
+  const orig = await readFiles([{ name: 'a-motion.csv', text: async () => motion(400) }, { name: 'a-gps.csv', text: async () => gps }]);
+  assert.equal(back.motion.n, 400);
+  assert.deepEqual(Array.from(back.motion.t), Array.from(orig.motion.t));
+  assert.deepEqual(Array.from(back.motion.gx), Array.from(orig.motion.gx));
+  assert.deepEqual(back.gps, orig.gps);
+  assert.equal(back.meta.strokes, 3);
+  await assert.rejects(parquetSessionFiles(new File([sessionParquet({ motion: motion(2) }).slice(0, 10)], 'x.parquet')));
 });

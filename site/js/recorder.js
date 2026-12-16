@@ -1,5 +1,5 @@
 // Keeps every raw sample of a session on the phone (IndexedDB), and exports a
-// session as CSV files. Shares its database with the /record page, so sessions
+// session as one .parquet file (or a zip of CSV files). Shares its database with the /record page, so sessions
 // from either show up in both.
 
 import { zip } from './zip.js';
@@ -106,9 +106,19 @@ export async function sessionFiles(sess) {
 
 export const sessionStamp = (sess) => sess.id.replace(/:/g, '-').replace(/\..*$/, '');
 
-// Saves one session as a single compressed .zip (motion.csv, gps.csv and
-// session.json) to the phone's Downloads. Returns the file name.
+// Saves one session as a single tidy GeoParquet file (see parquet.js) to the
+// phone's Downloads. The Parquet writer loads only when this runs. Returns the
+// file name.
 export async function saveSession(sess) {
+  const { sessionParquetFile } = await import('./parquet.js');
+  const file = await sessionParquetFile(await sessionFiles(sess));
+  download([file]);
+  return file.name;
+}
+
+// The same session as a compressed .zip of motion.csv, gps.csv and
+// session.json, for spreadsheets and text editors.
+export async function saveSessionZip(sess) {
   const files = await sessionFiles(sess);
   const blob = await zip(files);
   const name = `strokerate-${sessionStamp(sess)}.zip`;
