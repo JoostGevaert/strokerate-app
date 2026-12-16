@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>strokerate.app recorder</title>
+<meta name="description" content="Records raw accelerometer, gyroscope and GPS data during a row, kept on your phone and exported as CSV.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+/* Raw data recorder. One big Start / hold-to-Stop target, live counters,
+   and a list of recorded sessions to export. Fluo yellow on black, like the app. */
+:root {
+  --bg: #000;
+  --fg: #eaff00;
+  --text: #f4f7e0;
+  --dim: #9aa080;
+  --line: #2c3010;
+  --panel: #111306;
+  --warn: #ff8a1f;
+  --bad: #ff3b2f;
+  --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --num: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 var(--ui); }
+body {
+  padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px));
+  -webkit-tap-highlight-color: transparent;
+}
+main { max-width: 560px; margin: 0 auto; padding-block: 14px 40px; display: grid; gap: 16px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+header b { font-size: 17px; }
+header a { color: var(--dim); font-size: 14px; }
+.big {
+  width: 100%; min-height: 120px; border-radius: 18px; border: 2px solid var(--fg);
+  background: var(--fg); color: #000; font: 800 34px/1 var(--ui); letter-spacing: .02em;
+  cursor: pointer; position: relative; overflow: hidden; touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+.big.rec { background: #000; color: var(--fg); }
+.big small { display: block; font: 600 14px/1.3 var(--ui); margin-top: 8px; opacity: .8; }
+.big .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--fg); opacity: .35; }
+.big:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--line); border: 2px solid var(--line); border-radius: 12px; overflow: hidden; }
+.cell { background: var(--bg); padding: 8px 12px 10px; min-width: 0; }
+.cell .l { font: 700 11px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.cell .v { font: 600 40px/1.05 var(--num); color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell .s { font-size: 12.5px; color: var(--dim); }
+.msg { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
+.msg.warn { border-color: var(--warn); color: var(--warn); }
+.msg.bad { border-color: var(--bad); color: var(--bad); }
+.msg:empty { display: none; }
+h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.sessions { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sessions li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: grid; gap: 8px; }
+.sessions .meta { color: var(--dim); font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn {
+  font: 600 14px/1 var(--ui); color: var(--text); background: transparent; border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 12px; min-height: 42px; cursor: pointer;
+}
+.btn.primary { background: var(--fg); color: #000; border-color: var(--fg); }
+.btn.danger { color: var(--bad); }
+.btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.tips { color: var(--dim); font-size: 13.5px; margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <header><b>Raw data recorder</b><a href="../">Display</a></header>
+
+  <button class="big" id="go" type="button"><span class="fill" id="fill"></span><span id="go-t">Start recording</span><small id="go-s">Allows motion and location when asked</small></button>
+
+  <p class="msg" id="msg" role="status" aria-live="polite"></p>
+
+  <div class="grid">
+    <div class="cell"><div class="l">Time</div><div class="v" id="v-time">0:00</div><div class="s" id="s-time">not recording</div></div>
+    <div class="cell"><div class="l">Split /500m</div><div class="v" id="v-split">--</div><div class="s" id="s-split">from GPS speed</div></div>
+    <div class="cell"><div class="l">Motion samples</div><div class="v" id="v-mot">0</div><div class="s" id="s-mot">-- Hz</div></div>
+    <div class="cell"><div class="l">GPS fixes</div><div class="v" id="v-gps">0</div><div class="s" id="s-gps">accuracy --</div></div>
+  </div>
+
+  <h2>Recorded sessions</h2>
+  <ul class="sessions" id="list"></ul>
+  <p class="meta" id="empty" style="color:var(--dim);margin:0">Nothing recorded yet.</p>
+
+  <h2>On the water</h2>
+  <ul class="tips">
+    <li>Fix the phone firmly in the boat. Note which way it faces; any angle works.</li>
+    <li>Keep this page open and the screen on. Phones stop sending motion data when the screen locks or you switch apps.</li>
+    <li>Hold the button for a second to stop. A tap does nothing.</li>
+    <li>Data stays on this phone until you export it. Export after each outing.</li>
+  </ul>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const DB_NAME = 'strokerate-recorder';
+  const FLUSH_MS = 2000;
+  const HOLD_MS = 1000;
+  const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
+  const GPS_HEAD = 't_ms,recv_ms,lat,lon,accuracy_m,altitude_m,altitude_accuracy_m,speed_mps,heading_deg';
+  const ORIGIN = performance.timeOrigin || (Date.now() - performance.now());
+
+  // ---------- storage (IndexedDB) ----------
+  let dbp = null;
+  function db() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore('sessions', { keyPath: 'id' });
+        const c = d.createObjectStore('chunks', { autoIncrement: true });
+        c.createIndex('session', 'session');
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+  const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+  async function putSession(s) { const d = await db(); const tx = d.transaction('sessions', 'readwrite'); tx.objectStore('sessions').put(s); await done(tx); }
+  async function allSessions() { const d = await db(); return req(d.transaction('sessions').objectStore('sessions').getAll()); }
+  async function chunksOf(id) {
+    const d = await db();
+    return req(d.transaction('chunks').objectStore('chunks').index('session').getAll(IDBKeyRange.only(id)));
+  }
+  async function deleteSession(id) {
+    const d = await db();
+    const tx = d.transaction(['sessions', 'chunks'], 'readwrite');
+    tx.objectStore('sessions').delete(id);
+    const idx = tx.objectStore('chunks').index('session');
+    idx.openKeyCursor(IDBKeyRange.only(id)).onsuccess = (e) => {
+      const cur = e.target.result;
+      if (cur) { tx.objectStore('chunks').delete(cur.primaryKey); cur.continue(); }
+    };
+    await done(tx);
+  }
+
+  // ---------- recording ----------
+  let s = null;            // current session record
+  let mBuf = [], gBuf = [];
+  let flushTimer = null, uiTimer = null, watchId = null, wake = null;
+  let lastGps = null, rateWin = [];
+  let flushing = Promise.resolve();
+
+  const f = (x, n) => (x === null || x === undefined || Number.isNaN(x)) ? '' : (n === undefined ? String(x) : x.toFixed(n));
+
+  function onMotion(e) {
+    const t = ORIGIN + e.timeStamp;
+    const a = e.acceleration || {}, g = e.accelerationIncludingGravity || {}, r = e.rotationRate || {};
+    mBuf.push([f(t, 1), f(e.interval, 2), f(a.x, 4), f(a.y, 4), f(a.z, 4), f(g.x, 4), f(g.y, 4), f(g.z, 4), f(r.alpha, 3), f(r.beta, 3), f(r.gamma, 3)].join(','));
+    s.motion++;
+    rateWin.push(t);
+  }
+
+  function onGps(p) {
+    const c = p.coords;
+    gBuf.push([f(p.timestamp, 0), f(ORIGIN + performance.now(), 0), f(c.latitude, 7), f(c.longitude, 7), f(c.accuracy, 1), f(c.altitude, 1), f(c.altitudeAccuracy, 1), f(c.speed, 3), f(c.heading, 1)].join(','));
+    s.gps++;
+    lastGps = { at: Date.now(), acc: c.accuracy, speed: c.speed };
+  }
+
+  function onGpsErr(err) {
+    say((err.code === 1 ? 'Location is blocked. Allow location for strokerate.app in your browser settings. ' : 'GPS error: ' + err.message + '. ') + 'Motion is still being recorded.', 'warn');
+  }
+
+  function flush() {
+    if (!s || (!mBuf.length && !gBuf.length)) return flushing;
+    const m = mBuf, g = gBuf, id = s.id, snapshot = Object.assign({}, s);
+    mBuf = []; gBuf = [];
+    flushing = flushing.then(async () => {
+      const d = await db();
+      const tx = d.transaction(['chunks', 'sessions'], 'readwrite');
+      const st = tx.objectStore('chunks');
+      if (m.length) st.add({ session: id, kind: 'motion', text: m.join('\n') });
+      if (g.length) st.add({ session: id, kind: 'gps', text: g.join('\n') });
+      tx.objectStore('sessions').put(snapshot);
+      await done(tx);
+    }).catch((e) => say('Could not save data: ' + e.message + '. Is the phone full?', 'bad'));
+    return flushing;
+  }
+
+  async function lockScreen() {
+    try {
+      if ('wakeLock' in navigator) { wake = await navigator.wakeLock.request('screen'); return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  async function start() {
+    say('');
+    // iPhone: motion needs an explicit permission from this tap.
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      let r = 'denied';
+      try { r = await DeviceMotionEvent.requestPermission(); } catch (e) {}
+      // Recording carries on regardless: GPS still works, and the check below reports if no motion arrives.
+      if (r !== 'granted') say('Motion access was not granted, so only GPS may be recorded. On iPhone: close the app, reopen it and tap Allow. If it does not ask again, reset it in Settings > Safari > Advanced > Website Data.', 'bad');
+    }
+    if (typeof DeviceMotionEvent === 'undefined') say('This browser has no motion sensors. GPS only.', 'warn');
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+    const now = new Date();
+    s = {
+      id: now.toISOString(),
+      startedAt: now.toISOString(), endedAt: null, motion: 0, gps: 0,
+      ua: navigator.userAgent, screen: (screen.orientation && screen.orientation.type) || '',
+    };
+    await putSession(s);
+    mBuf = []; gBuf = []; rateWin = []; lastGps = null;
+    window.addEventListener('devicemotion', onMotion);
+    if ('geolocation' in navigator) watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    else say('No GPS in this browser. Motion only.', 'warn');
+    if (!(await lockScreen())) say('This browser cannot keep the screen on by itself. Set auto-lock to Never for the outing, or tap the screen now and then.', 'warn');
+    flushTimer = setInterval(flush, FLUSH_MS);
+    uiTimer = setInterval(tick, 500);
+    setBtn(true);
+    tick();
+    setTimeout(() => { if (s && s.motion === 0 && typeof DeviceMotionEvent !== 'undefined') say('No motion data is arriving. Check that motion access is allowed for this site.', 'warn'); }, 3000);
+  }
+
+  async function stop() {
+    window.removeEventListener('devicemotion', onMotion);
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    clearInterval(flushTimer); clearInterval(uiTimer);
+    s.endedAt = new Date().toISOString();
+    await flush();
+    await putSession(s);
+    try { if (wake) await wake.release(); } catch (e) {}
+    wake = null;
+    s = null;
+    setBtn(false);
+    say('Saved. Export it below.');
+    render();
+  }
+
+  // Keep the screen lock after coming back to the page, and save on the way out.
+  document.addEventListener('visibilitychange', () => {
+    if (!s) return;
+    if (document.visibilityState === 'visible') lockScreen();
+    else flush();
+  });
+  window.addEventListener('pagehide', () => { if (s) flush(); });
+
+  // ---------- live numbers ----------
+  const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  function tick() {
+    if (!s) return;
+    const el = (Date.now() - Date.parse(s.startedAt)) / 1000;
+    $('v-time').textContent = clock(el);
+    $('s-time').textContent = 'recording';
+    $('v-mot').textContent = s.motion.toLocaleString('en');
+    const cut = ORIGIN + performance.now() - 2000;
+    rateWin = rateWin.filter((t) => t > cut);
+    $('s-mot').textContent = Math.round(rateWin.length / 2) + ' Hz';
+    $('v-gps').textContent = s.gps.toLocaleString('en');
+    if (lastGps) {
+      const age = (Date.now() - lastGps.at) / 1000;
+      $('s-gps').textContent = 'accuracy ' + Math.round(lastGps.acc) + ' m' + (age > 5 ? ', no fix for ' + Math.round(age) + ' s' : '');
+      const v = lastGps.speed;
+      $('v-split').textContent = (age < 5 && v && v > 0.5) ? clock(500 / v) + '.' + Math.floor((500 / v * 10) % 10) : '--';
+    } else {
+      $('s-gps').textContent = 'waiting for GPS';
+    }
+  }
+
+  // ---------- the button: tap to start, hold to stop ----------
+  const go = $('go');
+  let holdT = null, holdStart = 0, raf = 0;
+  function setBtn(rec) {
+    go.classList.toggle('rec', rec);
+    $('go-t').textContent = rec ? 'Recording' : 'Start recording';
+    $('go-s').textContent = rec ? 'Press and hold to stop' : 'Allows motion and location when asked';
+    $('fill').style.width = '0';
+  }
+  function holdAnim() {
+    const p = Math.min(1, (performance.now() - holdStart) / HOLD_MS);
+    $('fill').style.width = (p * 100) + '%';
+    if (p < 1 && holdT) raf = requestAnimationFrame(holdAnim);
+  }
+  function cancelHold() { clearTimeout(holdT); holdT = null; cancelAnimationFrame(raf); $('fill').style.width = '0'; }
+  go.addEventListener('pointerdown', () => {
+    if (!s) return;
+    holdStart = performance.now();
+    holdT = setTimeout(() => { holdT = null; cancelAnimationFrame(raf); stop(); }, HOLD_MS);
+    raf = requestAnimationFrame(holdAnim);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => go.addEventListener(ev, cancelHold));
+  go.addEventListener('click', () => { if (!s) start(); });
+  go.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---------- sessions list and export ----------
+  function say(text, kind) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); }
+
+  async function files(sess) {
+    const chunks = await chunksOf(sess.id);
+    const pick = (k) => chunks.filter((c) => c.kind === k).map((c) => c.text);
+    const stamp = sess.id.replace(/[:]/g, '-').replace(/\..*$/, '');
+    const meta = JSON.stringify(sess, null, 2);
+    return [
+      new File([[MOTION_HEAD].concat(pick('motion')).join('\n') + '\n'], 'strokerate-' + stamp + '-motion.csv', { type: 'text/csv' }),
+      new File([[GPS_HEAD].concat(pick('gps')).join('\n') + '\n'], 'strokerate-' + stamp + '-gps.csv', { type: 'text/csv' }),
+      new File([meta + '\n'], 'strokerate-' + stamp + '-session.json', { type: 'application/json' }),
+    ];
+  }
+
+  async function share(sess) {
+    const fs = await files(sess);
+    if (navigator.canShare && navigator.canShare({ files: fs })) {
+      try { await navigator.share({ files: fs, title: 'strokerate.app ' + sess.id }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    download(fs);
+  }
+  function download(fs) {
+    fs.forEach((file, i) => setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.download = file.name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }, i * 400));
+  }
+
+  let armed = null;
+  async function render() {
+    let list = [];
+    try { list = await allSessions(); } catch (e) { say('This browser blocks storage here, so nothing can be saved. Try a normal (not private) tab.', 'bad'); }
+    list.sort((a, b) => b.id.localeCompare(a.id));
+    const ul = $('list'); ul.textContent = '';
+    $('empty').hidden = list.length > 0;
+    for (const x of list) {
+      const li = document.createElement('li');
+      const start = new Date(x.startedAt);
+      const dur = x.endedAt ? clock((Date.parse(x.endedAt) - start) / 1000) : (s && s.id === x.id ? 'recording' : 'interrupted');
+      const t = document.createElement('div');
+      t.innerHTML = '<b></b><div class="meta"></div>';
+      t.querySelector('b').textContent = start.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      t.querySelector('.meta').textContent = dur + ' · ' + x.motion.toLocaleString('en') + ' motion samples · ' + x.gps.toLocaleString('en') + ' GPS fixes';
+      const row = document.createElement('div'); row.className = 'row';
+      const b1 = document.createElement('button'); b1.className = 'btn primary'; b1.type = 'button'; b1.textContent = 'Export CSV';
+      b1.onclick = () => share(x).catch((e) => say('Export failed: ' + e.message, 'bad'));
+      const b2 = document.createElement('button'); b2.className = 'btn'; b2.type = 'button'; b2.textContent = 'Download';
+      b2.onclick = () => files(x).then(download).catch((e) => say('Download failed: ' + e.message, 'bad'));
+      const b3 = document.createElement('button'); b3.className = 'btn danger'; b3.type = 'button';
+      b3.textContent = armed === x.id ? 'Tap again to delete' : 'Delete';
+      b3.onclick = async () => {
+        if (s && s.id === x.id) return;
+        if (armed !== x.id) { armed = x.id; render(); return; }
+        armed = null; await deleteSession(x.id); render();
+      };
+      if (!(s && s.id === x.id)) row.append(b1, b2, b3);
+      li.append(t, row); ul.append(li);
+    }
+  }
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+  render();
+})();
+</script>
+</body>
+</html>

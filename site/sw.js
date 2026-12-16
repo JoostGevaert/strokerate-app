@@ -13,6 +13,7 @@ const NETWORK_TIMEOUT = 2500;
 const SHELL = [
   './',
   'index.html',
+  'record/',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
