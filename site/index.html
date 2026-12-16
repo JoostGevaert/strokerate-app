@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- /skeleton -->
-<title>strokerate.app mock-ups</title>
-<meta name="description" content="Design mock-ups of the on-water screen for strokerate.app, a free open-source rowing computer for your phone.">
+<title>strokerate.app</title>
+<meta name="description" content="A free, open-source rowing computer for your phone: stroke rate, split and more, offline.">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48 32x32 16x16">
@@ -193,6 +193,45 @@ body {
   [data-layout="full"] .m-strokes { display: none; }
 }
 
+/* ---------- start / hold-to-stop ---------- */
+.go {
+  position: absolute;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: min(calc(100% - 140px), 420px); min-height: 92px;
+  border-radius: 20px; border: 3px solid var(--fg);
+  background: var(--fg); color: var(--bg);
+  font: 700 36px/1 var(--ui); letter-spacing: .03em;
+  display: grid; place-content: center; gap: 6px;
+  overflow: hidden; cursor: pointer;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .5);
+}
+.go small { font: 600 14px/1 var(--ui); letter-spacing: .02em; opacity: .75; }
+.go > span:not(.go-fill), .go small { position: relative; }
+.go-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--bg); opacity: .4; }
+.go.on {
+  left: calc(10px + env(safe-area-inset-left, 0px)); transform: none;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: auto; min-height: 44px; padding: 0 16px;
+  border-width: 1px; border-color: var(--rule); border-radius: 22px;
+  background: var(--bg); color: var(--dim); opacity: .7;
+  font-size: 14px; box-shadow: none;
+}
+.go.on small { display: none; }
+.go.on .go-fill { background: var(--fg); }
+.go:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+.toast {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  width: min(92%, 520px); margin: 0; padding: 10px 14px;
+  background: var(--sheet); color: var(--sheet-fg); border: 1px solid var(--sheet-accent);
+  border-radius: 12px; font: 500 14px/1.4 var(--ui);
+}
+.sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sessions li { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sheet-line); border-radius: 10px; }
+.sessions .meta { color: var(--sheet-dim); font-size: 13px; }
+
 /* ---------- settings sheet ---------- */
 .gear {
   position: absolute;
@@ -232,7 +271,7 @@ body {
   -webkit-user-select: text;
   user-select: text;
 }
-.sheet[hidden] { display: none !important; }
+.sheet[hidden], .toast[hidden], .go[hidden] { display: none !important; }
 .sheet-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .brand { font: 700 17px/1.2 var(--ui); letter-spacing: .01em; }
 .brand small { display: block; font-weight: 500; font-size: 13px; color: var(--sheet-dim); letter-spacing: 0; margin-top: 2px; }
@@ -319,40 +358,43 @@ body {
 <body>
 <!-- body -->
 <div class="app" id="app" data-layout="classic" data-skin="fluo-yellow">
-  <main class="screen" id="screen" aria-label="On-water display (simulated data)">
+  <main class="screen" id="screen" aria-label="On-water display">
     <section class="m m-rate">
       <div class="hd"><span class="l"><i class="catch" id="catch"></i>Rate</span><span class="u">spm</span></div>
-      <div class="box"><span class="val" id="v-rate">22</span></div>
+      <div class="box"><span class="val" id="v-rate">--</span></div>
     </section>
     <section class="m m-split">
       <div class="hd"><span class="l">Split</span><span class="u">/500m</span></div>
-      <div class="box"><span class="val" id="v-split">2:01.4</span></div>
+      <div class="box"><span class="val" id="v-split">-:--.-</span></div>
     </section>
     <section class="m m-speed">
       <div class="hd"><span class="l">Speed</span><span class="u">m/s</span></div>
-      <div class="box"><span class="val" id="v-speed">4.12</span></div>
+      <div class="box"><span class="val" id="v-speed">-.--</span></div>
     </section>
     <section class="m m-time">
       <div class="hd"><span class="l">Time</span><span class="u">min</span></div>
-      <div class="box"><span class="val" id="v-time">7:42</span></div>
+      <div class="box"><span class="val" id="v-time">0:00</span></div>
     </section>
     <section class="m m-dist">
       <div class="hd"><span class="l">Distance</span><span class="u">m</span></div>
-      <div class="box"><span class="val" id="v-dist">1840</span></div>
+      <div class="box"><span class="val" id="v-dist">0</span></div>
     </section>
     <section class="m m-strokes">
       <div class="hd"><span class="l">Strokes</span><span class="u">count</span></div>
-      <div class="box"><span class="val" id="v-strokes">171</span></div>
+      <div class="box"><span class="val" id="v-strokes">0</span></div>
     </section>
   </main>
 
-  <button class="gear" id="gear" type="button" aria-label="Show display settings" hidden>
+  <button class="gear" id="gear" type="button" aria-label="Show display settings">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
   </button>
 
-  <aside class="sheet" id="sheet" aria-label="Display settings">
+  <button class="go" id="go" type="button"><span class="go-fill" id="go-fill"></span><span id="go-t">Start</span><small id="go-s">Allows motion and location</small></button>
+  <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+
+  <aside class="sheet" id="sheet" aria-label="Display settings" hidden>
     <div class="sheet-hd">
-      <div class="brand">strokerate.app<small>Design mock-up. The numbers are simulated.</small></div>
+      <div class="brand">strokerate.app<small>Rowing computer. Mount the phone firmly, then tap Start.</small></div>
       <button class="btn" id="close" type="button">Hide</button>
     </div>
 
@@ -391,10 +433,16 @@ body {
       <p class="note" id="skin-note"></p>
     </div>
 
+    <div>
+      <h2>Sessions</h2>
+      <ul class="sessions" id="sessions"></ul>
+      <p class="hint" id="no-sessions">Sessions you row are kept on this phone with all their raw sensor data. Export them here as CSV.</p>
+    </div>
+
     <div class="actions">
       <button class="btn" type="button" id="fs">Full screen</button>
       <button class="btn" type="button" id="wake" aria-pressed="false">Keep screen on</button>
-      <a class="btn" href="record/">Record raw data</a>
+      <a class="btn" href="mockup/">Mock-up</a>
       <a class="btn" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a>
     </div>
     <p class="hint" id="hint">Tap the numbers to hide or show this panel. Turn your phone to see the landscape layout.</p>
@@ -505,51 +553,11 @@ body {
     if (!document.hidden && wakeBtn.getAttribute('aria-pressed') === 'true') setWake(true);
   });
 
-  // ---------- simulated row: steady state with a 20-stroke push every ~2 minutes ----------
-  const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
-  const mmss = (sec) => {
-    sec = Math.floor(sec);
-    const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
-    return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(s).padStart(2, '0')}`;
-  };
-  const split = (mps) => {
-    const t = 500 / mps, m = Math.floor(t / 60), s = t - m * 60;
-    return `${m}:${s.toFixed(1).padStart(4, '0')}`;
-  };
-  const noise = (a) => (Math.random() - 0.5) * 2 * a;
-
-  let rate = 22, speed = 4.08, elapsed = 462, dist = 1840, strokes = 171;
-  let last = performance.now();
-  const targetRate = () => ((elapsed % 120) < 30 ? 29 : 21.5);
-
-  function stroke() {
-    rate += (targetRate() - rate) * 0.35 + noise(0.5);
-    strokes += 1;
-    $('v-rate').textContent = Math.round(rate);
-    $('v-strokes').textContent = strokes;
-    const c = $('catch');
-    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
-    setTimeout(stroke, 60000 / rate);
-  }
-  function tick() {
-    const now = performance.now(), dt = Math.min((now - last) / 1000, 2);
-    last = now;
-    const targetSpeed = 2.7 + rate * 0.063;
-    speed += (targetSpeed - speed) * 0.12 + noise(0.025);
-    elapsed += dt;
-    dist += speed * dt;
-    $('v-speed').innerHTML = P(speed.toFixed(2));
-    $('v-split').innerHTML = P(split(speed));
-    $('v-time').innerHTML = P(mmss(elapsed));
-    $('v-dist').textContent = Math.floor(dist);
-  }
-  tick();
-  setInterval(tick, 500);
-  setTimeout(stroke, 60000 / rate);
 })();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
+<script type="module" src="js/app.js"></script>
 <!-- /body -->
 </body>
 </html>

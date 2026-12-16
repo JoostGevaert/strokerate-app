@@ -1,0 +1,113 @@
+// Keeps every raw sample of a session on the phone (IndexedDB), and exports a
+// session as CSV files. Shares its database with the /record page, so sessions
+// from either show up in both.
+
+const DB_NAME = 'strokerate-recorder';
+const FLUSH_MS = 2000;
+export const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
+export const GPS_HEAD = 't_ms,recv_ms,lat,lon,accuracy_m,altitude_m,altitude_accuracy_m,speed_mps,heading_deg';
+
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('sessions', { keyPath: 'id' });
+      d.createObjectStore('chunks', { autoIncrement: true }).createIndex('session', 'session');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
+const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+export const num = (x, n) => (x === null || x === undefined || Number.isNaN(x)) ? '' : (n === undefined ? String(x) : x.toFixed(n));
+
+export class Recorder {
+  constructor(onError) { this.onError = onError || (() => {}); this.s = null; this.m = []; this.g = []; this.chain = Promise.resolve(); }
+
+  async start(extra) {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    const now = new Date();
+    this.s = Object.assign({ id: now.toISOString(), startedAt: now.toISOString(), endedAt: null, motion: 0, gps: 0, ua: navigator.userAgent }, extra);
+    this.m = []; this.g = [];
+    const d = await db(); const tx = d.transaction('sessions', 'readwrite'); tx.objectStore('sessions').put(this.s); await done(tx);
+    this.timer = setInterval(() => this.flush(), FLUSH_MS);
+    return this.s;
+  }
+  motion(row) { if (this.s) { this.m.push(row); this.s.motion++; } }
+  gps(row) { if (this.s) { this.g.push(row); this.s.gps++; } }
+
+  flush() {
+    if (!this.s) return this.chain;
+    const m = this.m, g = this.g, snap = Object.assign({}, this.s);
+    this.m = []; this.g = [];
+    this.chain = this.chain.then(async () => {
+      const d = await db();
+      const tx = d.transaction(['chunks', 'sessions'], 'readwrite');
+      if (m.length) tx.objectStore('chunks').add({ session: snap.id, kind: 'motion', text: m.join('\n') });
+      if (g.length) tx.objectStore('chunks').add({ session: snap.id, kind: 'gps', text: g.join('\n') });
+      tx.objectStore('sessions').put(snap);
+      await done(tx);
+    }).catch((e) => this.onError(e));
+    return this.chain;
+  }
+
+  async stop(extra) {
+    if (!this.s) return null;
+    clearInterval(this.timer);
+    Object.assign(this.s, extra, { endedAt: new Date().toISOString() });
+    await this.flush();
+    const s = this.s; this.s = null;
+    return s;
+  }
+}
+
+export async function listSessions() {
+  const d = await db();
+  const all = await req(d.transaction('sessions').objectStore('sessions').getAll());
+  return all.sort((a, b) => b.id.localeCompare(a.id));
+}
+
+export async function deleteSession(id) {
+  const d = await db();
+  const tx = d.transaction(['sessions', 'chunks'], 'readwrite');
+  tx.objectStore('sessions').delete(id);
+  tx.objectStore('chunks').index('session').openKeyCursor(IDBKeyRange.only(id)).onsuccess = (e) => {
+    const c = e.target.result;
+    if (c) { tx.objectStore('chunks').delete(c.primaryKey); c.continue(); }
+  };
+  await done(tx);
+}
+
+export async function sessionFiles(sess) {
+  const d = await db();
+  const chunks = await req(d.transaction('chunks').objectStore('chunks').index('session').getAll(IDBKeyRange.only(sess.id)));
+  const pick = (k) => chunks.filter((c) => c.kind === k).map((c) => c.text);
+  const stamp = sess.id.replace(/:/g, '-').replace(/\..*$/, '');
+  return [
+    new File([[MOTION_HEAD, ...pick('motion')].join('\n') + '\n'], `strokerate-${stamp}-motion.csv`, { type: 'text/csv' }),
+    new File([[GPS_HEAD, ...pick('gps')].join('\n') + '\n'], `strokerate-${stamp}-gps.csv`, { type: 'text/csv' }),
+    new File([JSON.stringify(sess, null, 2) + '\n'], `strokerate-${stamp}-session.json`, { type: 'application/json' }),
+  ];
+}
+
+export function download(files) {
+  files.forEach((file, i) => setTimeout(() => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, i * 400));
+}
+
+export async function share(files, title) {
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files, title }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  download(files);
+}
