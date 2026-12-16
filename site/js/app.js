@@ -46,7 +46,10 @@ function onMotion(e) {
 function onGps(p) {
   const c = p.coords;
   recorder.gps([num(p.timestamp, 0), num(now(), 0), num(c.latitude, 7), num(c.longitude, 7), num(c.accuracy, 1), num(c.altitude, 1), num(c.altitudeAccuracy, 1), num(c.speed, 3), num(c.heading, 1)].join(','));
-  tracker.push({ t: p.timestamp, lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, speed: c.speed });
+  // Use our own clock, not p.timestamp: on some phones the GPS time runs
+  // minutes off the system clock (16 min ahead on a test phone), which
+  // would stop the 5 s dropout rule from ever firing.
+  tracker.push({ t: now(), lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, speed: c.speed });
 }
 
 function onGpsErr(err) {
@@ -58,7 +61,7 @@ function render() {
   $('v-time').innerHTML = P(clock((t - startedAt) / 1000));
   const r = detector.rate(t);
   $('v-rate').textContent = r === null ? '--' : Math.round(r);
-  const v = tracker.speed(Date.now());
+  const v = tracker.speed(t);
   $('v-speed').innerHTML = P(v === null ? '-.--' : v.toFixed(2));
   $('v-split').innerHTML = P(split(splitSeconds(v)));
   $('v-dist').textContent = Math.floor(tracker.distance);
