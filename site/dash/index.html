@@ -190,7 +190,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   <a class="brand" href="../"><img src="../icons/icon.svg" alt="">strokerate.app <span>/ dash</span></a>
   <button id="open" type="button" class="primary">Open session…</button>
   <button id="parquet" type="button" title="Download this session as one GeoParquet file" hidden>Save .parquet</button>
-  <input id="file" type="file" accept=".parquet,.zip,.csv,.json" multiple hidden>
+  <input id="file" type="file" accept=".parquet" hidden>
   <nav class="tabs" id="tabs" role="tablist" hidden>
     <a role="tab" id="t-session" href="#session" aria-controls="tab-session" aria-selected="true">Session</a>
     <a role="tab" id="t-strokes" href="#strokes" aria-controls="tab-strokes" aria-selected="false">Stroke detection</a>
@@ -204,7 +204,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   <p>Look at a recorded session: the GPS track, the accelerometer, what the app showed, and how the stroke detector reads it. Everything stays in this browser.</p>
   <div class="drop" id="drop" tabindex="0">
     <b>Drop a session file here</b><br>
-    <span class="hint">strokerate-….parquet from the app's Save button, an older .zip, or its motion.csv and gps.csv</span>
+    <span class="hint">The .parquet from the app's Save button</span>
   </div>
   <ul id="device-list"></ul>
 </section>

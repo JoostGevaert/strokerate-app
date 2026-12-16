@@ -11,7 +11,7 @@ Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split a
 - `site/js/app.js`: wires them to the display.
 - `site/mockup/`: the design mock-up with simulated numbers, five layouts and nine colour skins.
 - `site/record/`: a bare raw-data recorder.
-- `site/dash/`: session dashboard (strokerate.app/dash). Drop a saved session `.parquet` (or an older zip), or open one recorded in the same browser. The Session tab (`#session`) shows the GPS track, rate and speed and a replay of the app's display. The Stroke detection tab (`#strokes`) shows the accelerometer, the detector at work and sliders that try other detector settings live, against the old detector and an offline reference rate. uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key). It can also save a session as a zip of CSV files, for spreadsheets.
+- `site/dash/`: session dashboard (strokerate.app/dash). Drop a session `.parquet` from the app's Save button, or open one recorded in the same browser. The Session tab (`#session`) shows the GPS track, rate and speed and a replay of the app's display. The Stroke detection tab (`#strokes`) shows the accelerometer, the detector at work and sliders that try other detector settings live, against the old detector and an offline reference rate. uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key).
 - `site/js/parquet.js`: one session as a single tidy GeoParquet file. hyparquet-writer and the hyparquet reader (MIT) are vendored as one plain ES module in `site/vendor/hyparquet/`, rebuilt with `tools/vendor-hyparquet.sh`.
 
 ### Session Parquet file

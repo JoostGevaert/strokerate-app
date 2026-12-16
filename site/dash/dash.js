@@ -1,14 +1,13 @@
 // Session dashboard: map, accelerometer plots, a replay of the app's display
 // and live tuning of the stroke detector, for one recorded session.
-// Sessions come from a dropped zip/CSV files, or from this browser's own
+// Sessions come from a dropped .parquet file (the app's Save), or from this browser's own
 // recordings when the page runs on the same site as the app.
 import uPlot from './vendor/uplot/uPlot.esm.js';
 import { Map as MLMap, NavigationControl, AttributionControl, setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
-import { unzip } from '../js/zip.js';
-import { listSessions, sessionFiles, saveSessionZip, download } from '../js/recorder.js';
+import { listSessions, sessionFiles, download } from '../js/recorder.js';
 import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore } from './session.js';
 
 const $ = (id) => document.getElementById(id);
@@ -45,18 +44,24 @@ const S = {
 const status = (t) => { $('status').textContent = t || ''; };
 const tick = () => new Promise((r) => setTimeout(r, 30));
 
-async function loadFiles(list) {
+// A session file from the app's Save button: one .parquet.
+async function openFile(list) {
+  const f = [...list].find((x) => /\.parquet$/i.test(x.name));
+  if (!f) { status('That is not a session file. Drop the .parquet from the app\'s Save button.'); return; }
   try {
     status('Reading…'); await tick();
-    let files = [];
-    for (const f of list) {
-      if (/\.zip$/i.test(f.name) || f.type === 'application/zip') {
-        for (const e of await unzip(f)) files.push({ name: e.name.split('/').pop(), text: () => e.blob.text() });
-      } else if (/\.parquet$/i.test(f.name)) {
-        const { parquetSessionFiles } = await import('../js/parquet.js');
-        files.push(...await parquetSessionFiles(f));
-      } else files.push(f);
-    }
+    const { parquetSessionFiles } = await import('../js/parquet.js');
+    await loadFiles(await parquetSessionFiles(f));
+  } catch (e) {
+    console.error(e);
+    status('Could not open that: ' + e.message);
+  }
+}
+
+// The session's tables (from a .parquet, or from this browser's own recordings).
+async function loadFiles(files) {
+  try {
+    status('Reading…'); await tick();
     const sess = await readFiles(files);
     S.files = files;
     await open(sess);
@@ -667,7 +672,7 @@ for (const id of ['overview', 'detail', 'rawplot', 'map']) ro.observe($(id));
 $('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
-$('file').addEventListener('change', () => { if ($('file').files.length) loadFiles([...$('file').files]); $('file').value = ''; });
+$('file').addEventListener('change', () => { if ($('file').files.length) openFile($('file').files); $('file').value = ''; });
 let dragDepth = 0;
 document.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
 document.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
@@ -675,7 +680,7 @@ document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => {
   e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
   const files = [...(e.dataTransfer?.files || [])];
-  if (files.length) loadFiles(files);
+  if (files.length) openFile(files);
 });
 
 // One tidy GeoParquet file per session. The writer loads only when asked for.
@@ -712,9 +717,7 @@ async function listDevice() {
     const pq = document.createElement('button'); pq.type = 'button'; pq.textContent = 'Save .parquet';
     pq.title = 'One file: every sample, GPS as GeoParquet points, session info in the metadata';
     pq.onclick = async () => saveParquet(await sessionFiles(x));
-    const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Save zip';
-    save.onclick = async () => { try { status('Saved ' + await saveSessionZip(x)); } catch (e) { status('Save failed: ' + e.message); } };
-    li.append(sp, view, pq, save); ul.append(li);
+    li.append(sp, view, pq); ul.append(li);
   }
 }
 
