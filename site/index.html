@@ -107,6 +107,8 @@ body {
   text-transform: uppercase;
   color: var(--dim);
   white-space: nowrap;
+  /* a little extra room, so the labels in the screen's corners clear rounded phone corners */
+  padding: clamp(2px, .8vmin, 6px) clamp(4px, 1.6vmin, 10px) 0;
 }
 .hd .u { text-transform: none; letter-spacing: .02em; font-weight: 600; }
 .hd .l { display: inline-flex; align-items: center; gap: .45em; }

@@ -87,7 +87,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .card-head h2 { margin: 0; flex: 1; }
 #rotate { padding: 3px 10px; font-size: 13px; }
-.frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 6px; background: #000; box-sizing: content-box; } /* square-ish, so nothing in the app's corners is cut off */
+.frame { position: relative; margin: 0 auto; overflow: hidden; border: 3px solid #2a2a2a; border-radius: 24px; background: #000; box-sizing: content-box; } /* rounded like a phone; the app pads its corner labels */
 .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844)); aspect-ratio: 390 / 844; }
 .frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) * 844 / 390)); aspect-ratio: 844 / 390; }
 /* Desktop session tab: the side column grows to fit the phone. */
