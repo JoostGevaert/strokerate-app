@@ -76,7 +76,7 @@ async function open(sess) {
   S.ref = referenceRate(m.t, base.x);
   S.base = score(base, S.ref, S.speed.dist[S.speed.dist.length - 1]);
   S.tuned = runDetector(StrokeDetector, m, S.params, { linear: S.linear });
-  $('empty').hidden = true; $('dash').hidden = false;
+  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false;
   showMeta();
   buildPlots();
   buildMap();
@@ -436,22 +436,37 @@ function jumpStroke(dir) {
 }
 
 // ---------------- tuning panel ----------------
-function readHash() {
-  const h = new URLSearchParams(location.hash.slice(1));
+// Tuned values are kept in this browser, so a reload keeps them.
+const STORE = 'strokerate-dash-params';
+function loadParams() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
+  if (!saved || typeof saved !== 'object') return;
   for (const [key, , , min, max] of PARAMS) {
-    if (!h.has(key)) continue;
-    const v = parseFloat(h.get(key));
-    if (Number.isFinite(v) && v >= min && v <= max) S.params[key] = v;
+    const v = saved[key];
+    if (typeof v === 'number' && v >= min && v <= max) S.params[key] = v;
   }
-  if (h.get('linear') === '0') S.linear = false;
+  if (saved.linear === false) S.linear = false;
 }
-function writeHash() {
-  const h = new URLSearchParams();
-  for (const [key] of PARAMS) if (S.params[key] !== DEFAULTS[key]) h.set(key, S.params[key]);
-  if (!S.linear) h.set('linear', '0');
-  const s = h.toString();
-  try { history.replaceState(null, '', s ? '#' + s : location.pathname + location.search); } catch (e) {}
+function saveParams() {
+  try { localStorage.setItem(STORE, JSON.stringify({ ...S.params, linear: S.linear })); } catch (e) {}
 }
+
+// ---------------- tabs ----------------
+const TABS = ['session', 'strokes'];
+function showTab() {
+  const name = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'session';
+  for (const t of TABS) {
+    $('tab-' + t).hidden = t !== name;
+    $('t-' + t).setAttribute('aria-selected', String(t === name));
+  }
+  // the app's display and the playhead controls go with you
+  const aside = $('tab-' + name).querySelector('aside');
+  const disp = document.querySelector('.c-display');
+  if (disp.parentElement !== aside) aside.prepend(disp);
+  if (S.sess) requestAnimationFrame(() => follow());
+}
+window.addEventListener('hashchange', showTab);
 
 function buildParams() {
   const box = $('params'); box.textContent = '';
@@ -468,7 +483,7 @@ function buildParams() {
       if (!Number.isFinite(v)) return;
       S.params[key] = v; num.value = v; rng.value = v;
       row.classList.toggle('changed', v !== DEFAULTS[key]);
-      writeHash(); retune();
+      saveParams(); retune();
     };
     num.addEventListener('change', () => set(num.value));
     rng.addEventListener('input', () => set(rng.value));
@@ -478,10 +493,10 @@ function buildParams() {
   $('linear').checked = S.linear;
 }
 
-$('linear').addEventListener('change', () => { S.linear = $('linear').checked; writeHash(); retune(); });
+$('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); });
 $('reset').addEventListener('click', () => {
   S.params = { ...DEFAULTS }; S.linear = true;
-  buildParams(); writeHash(); retune();
+  buildParams(); saveParams(); retune();
 });
 $('copy').addEventListener('click', async () => {
   const changed = PARAMS.filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (PR 12: ${DEFAULTS[k]})`);
@@ -490,7 +505,6 @@ $('copy').addEventListener('click', async () => {
     changed.length ? changed.join('\n') : 'Same values as PR 12.',
     S.linear ? '' : 'Without the browser\'s gravity-free acceleration.',
     s ? `Result: ${s.strokes} strokes, ${s.mPerStroke.toFixed(1)} m/stroke, ${Math.round(s.within * 100)}% within 1.5 spm of the reference.` : '',
-    location.href,
   ].filter(Boolean).join('\n');
   $('copied').textContent = text; $('copied').hidden = false;
   try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy values'; }, 1500); } catch (e) {}
@@ -528,7 +542,7 @@ const ro = new ResizeObserver(() => {
 for (const id of ['overview', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
+$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) loadFiles([...$('file').files]); $('file').value = ''; });
@@ -564,6 +578,7 @@ async function listDevice() {
   }
 }
 
-readHash();
+loadParams();
 buildParams();
+showTab();
 listDevice();

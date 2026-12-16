@@ -64,7 +64,17 @@ header .brand span { color: var(--dim); font-weight: 600; }
 #device-list li b { color: var(--text); }
 
 /* ---------- dashboard ---------- */
-#dash { display: grid; grid-template-columns: clamp(280px, 26vw, 340px) minmax(0, 1fr); gap: 14px; padding: 14px clamp(10px, 2vw, 18px) 30px; }
+.tab { display: grid; grid-template-columns: clamp(280px, 26vw, 340px) minmax(0, 1fr); gap: 14px; padding: 14px clamp(10px, 2vw, 18px) 30px; }
+.tab[hidden] { display: none; }
+.tabs { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.tabs a { padding: 6px 14px; border-radius: 7px; color: var(--dim); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.tabs a:hover { color: var(--text); }
+.tabs a[aria-selected="true"] { background: var(--fg); color: #000; }
+.tabs a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+#tab-session main { min-height: 0; }
+/* Desktop: the plots stay in view while you scroll through the sliders. */
+@media (min-width: 901px) { #tab-strokes main { position: sticky; top: 8px; align-self: start; } }
+#tab-session #map { height: clamp(300px, 52vh, 620px); }
 aside { display: flex; flex-direction: column; gap: 14px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
 .card h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; font-weight: 600; }
@@ -127,19 +137,23 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 .transport button, .transport select { min-height: 40px; }
 /* One column on phones: the display first, then map and plots, then the numbers and sliders. */
 @media (max-width: 900px) {
-  #dash { grid-template-columns: minmax(0, 1fr); }
+  .tab { grid-template-columns: minmax(0, 1fr); }
   aside, main { display: contents; }
-  .c-display { order: 1; } #map { order: 2; } .c-over { order: 3; } .c-detail { order: 4; }
-  .c-sum { order: 5; } .c-tune { order: 6; } .c-raw { order: 7; }
+  .c-display { order: 1; } #map, .c-detail { order: 2; } .c-over, .c-raw { order: 3; }
+  .c-sum { order: 4; } .c-tune { order: 5; }
+  .tabs { order: 2; }
+  #tab-session #map { height: clamp(240px, 45vh, 420px); }
   header { padding: 8px 12px; gap: 8px 12px; }
   #meta { order: 3; flex-basis: 100%; font-size: 13px; }
+  #status { order: 4; }
   .plot-head .grow { display: none; }
 }
 /* Tablet: the display and the detector table side by side above the plots. */
 @media (min-width: 600px) and (max-width: 900px) {
-  #dash { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #map, .c-over, .c-detail, .c-tune, .c-raw { grid-column: 1 / -1; }
+  .tab { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c-over, .c-detail, .c-tune, .c-raw { grid-column: 1 / -1; }
   .c-sum { order: 1; }
+  #tab-session #map { height: auto; min-height: 300px; }
 }
 @media (max-width: 480px) {
   .card { padding: 10px; border-radius: 12px; }
@@ -153,6 +167,10 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   <a class="brand" href="../"><img src="../icons/icon.svg" alt="">strokerate.app <span>/ dash</span></a>
   <button id="open" type="button" class="primary">Open session…</button>
   <input id="file" type="file" accept=".zip,.csv,.json" multiple hidden>
+  <nav class="tabs" id="tabs" role="tablist" hidden>
+    <a role="tab" id="t-session" href="#session" aria-controls="tab-session" aria-selected="true">Session</a>
+    <a role="tab" id="t-strokes" href="#strokes" aria-controls="tab-strokes" aria-selected="false">Stroke detection</a>
+  </nav>
   <div id="meta"></div>
   <div id="status" role="status"></div>
 </header>
@@ -168,7 +186,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 </section>
 
 <div id="dash" hidden>
-  <aside>
+  <section class="tab" id="tab-session" aria-labelledby="t-session">
+    <aside>
     <div class="card c-display">
       <h2>What the app showed</h2>
       <div class="phone">
@@ -189,8 +208,25 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
         </select>
         <span id="clock">0:00</span>
       </div>
+      <input type="range" id="scrub" min="0" max="1000" step="0.1" value="0" aria-label="Playhead">
     </div>
+    </aside>
+    <main>
+      <div id="map"></div>
 
+    <div class="card c-over">
+      <div class="plot-head">
+        <h2>Rate over the whole session</h2>
+        <span class="grow"></span>
+        <span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> to jump · tap a legend entry to hide it</span>
+      </div>
+      <div id="overview"></div>
+    </div>
+    </main>
+  </section>
+
+  <section class="tab" id="tab-strokes" aria-labelledby="t-strokes" hidden>
+    <aside>
     <div class="card c-sum">
       <h2>Detectors</h2>
       <table class="sum">
@@ -211,21 +247,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       </div>
       <pre id="copied" hidden></pre>
     </div>
-  </aside>
-
-  <main>
-    <div id="map"></div>
-
-    <div class="card c-over">
-      <div class="plot-head">
-        <h2>Rate over the whole session</h2>
-        <span class="grow"></span>
-        <span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> to jump · tap a legend entry to hide it</span>
-      </div>
-      <div id="overview"></div>
-      <input type="range" id="scrub" min="0" max="1000" step="0.1" value="0" aria-label="Playhead">
-    </div>
-
+    </aside>
+    <main>
     <div class="card c-detail">
       <div class="plot-head">
         <h2>Fore-aft acceleration</h2>
@@ -249,7 +272,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <div class="plot-head"><h2>Raw accelerometer (phone axes, without gravity)</h2></div>
       <div id="rawplot"></div>
     </div>
-  </main>
+    </main>
+  </section>
 </div>
 
 <script type="module" src="dash.js"></script>
