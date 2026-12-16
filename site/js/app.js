@@ -5,7 +5,7 @@ import { StrokeDetector } from './stroke.js';
 import { SpeedTracker, splitSeconds } from './speed.js';
 import { clock, split } from './format.js';
 import { howToAllow } from './help.js';
-import { Recorder, num, listSessions, deleteSession, sessionFiles, share, download } from './recorder.js';
+import { Recorder, num, listSessions, deleteSession, saveSession } from './recorder.js';
 
 const $ = (id) => document.getElementById(id);
 const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
@@ -102,7 +102,7 @@ async function stop() {
   try { if (wake) await wake.release(); } catch (e) {}
   wake = null;
   setBtn(false);
-  try { await recorder.stop(summary); toast('Session saved. Export it from the settings panel.'); }
+  try { await recorder.stop(summary); toast('Session kept. Save it from the settings panel.'); }
   catch (e) { toast('Could not save the session: ' + e.message, 0); }
   renderSessions();
 }
@@ -157,8 +157,12 @@ async function renderSessions() {
     const row = document.createElement('div'); row.className = 'actions';
     const mk = (label, fn) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = label; btn.onclick = fn; row.append(btn); return btn; };
     if (!(startedAt && !x.endedAt)) {
-      mk('Export CSV', () => sessionFiles(x).then((f) => share(f, 'strokerate.app ' + x.id)).catch((e) => toast('Export failed: ' + e.message)));
-      mk('Download', () => sessionFiles(x).then(download).catch((e) => toast('Download failed: ' + e.message)));
+      const save = mk('Save', async () => {
+        save.disabled = true; save.textContent = 'Saving…';
+        try { toast('Saved ' + await saveSession(x) + ' to Downloads'); }
+        catch (e) { toast('Save failed: ' + e.message); }
+        finally { save.disabled = false; save.textContent = 'Save'; }
+      });
       mk(armed === x.id ? 'Tap again to delete' : 'Delete', async () => {
         if (armed !== x.id) { armed = x.id; renderSessions(); return; }
         armed = null; await deleteSession(x.id); renderSessions();
