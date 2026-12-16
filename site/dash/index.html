@@ -33,7 +33,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.
 a { color: var(--fg); }
 button, select, input { font: inherit; color: inherit; }
 button {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer;
 }
 button:hover { border-color: var(--dim); }
 button.primary { background: var(--fg); color: #000; border-color: var(--fg); font-weight: 700; }
@@ -141,7 +141,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 .touch { display: none; }
 @media (hover: none) { .mouse { display: none; } .touch { display: inline; } }
 #params { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); column-gap: 18px; }
-.transport button, .transport select { min-height: 40px; }
+.transport button, .transport select { min-height: 34px; }
 /* One column on phones: the display first, then map and plots, then the numbers and sliders. */
 @media (max-width: 900px) {
   .tab { grid-template-columns: minmax(0, 1fr); }
