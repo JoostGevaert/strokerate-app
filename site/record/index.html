@@ -303,7 +303,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
   // ---------- sessions list and export ----------
   function say(text, kind) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); }
 
-  // Saving uses the same code as the main app: one compressed .zip in Downloads.
+  // Saving uses the same code as the main app: one .parquet file in Downloads.
   async function save(sess, btn) {
     btn.disabled = true; btn.textContent = 'Saving…';
     try {
