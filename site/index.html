@@ -213,7 +213,7 @@ body {
 .go > span:not(.go-fill), .go small { position: relative; }
 .go-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--bg); opacity: .4; }
 .go.on {
-  left: calc(10px + env(safe-area-inset-left, 0px)); transform: none;
+  left: 50%; transform: translateX(-50%); /* bottom centre, clear of the gear */
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   width: auto; min-height: 44px; padding: 0 16px;
   border-width: 1px; border-color: var(--rule); border-radius: 22px;

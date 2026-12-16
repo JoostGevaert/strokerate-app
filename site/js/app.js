@@ -159,7 +159,7 @@ async function renderSessions() {
     const head = document.createElement('div');
     const b = document.createElement('b');
     const st = new Date(x.startedAt);
-    b.textContent = st.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    b.textContent = st.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const meta = document.createElement('div'); meta.className = 'meta';
     const dur = x.endedAt ? clock((Date.parse(x.endedAt) - st) / 1000) : (startedAt ? 'recording' : 'interrupted');
     meta.textContent = [dur, x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, x.motion.toLocaleString('en') + ' motion samples', x.gps + ' GPS fixes'].filter(Boolean).join(' · ');

@@ -326,7 +326,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
       const dur = x.endedAt ? clock((Date.parse(x.endedAt) - start) / 1000) : (s && s.id === x.id ? 'recording' : 'interrupted');
       const t = document.createElement('div');
       t.innerHTML = '<b></b><div class="meta"></div>';
-      t.querySelector('b').textContent = start.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      t.querySelector('b').textContent = start.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
       t.querySelector('.meta').textContent = dur + ' · ' + x.motion.toLocaleString('en') + ' motion samples · ' + x.gps.toLocaleString('en') + ' GPS fixes';
       const row = document.createElement('div'); row.className = 'row';
       const b1 = document.createElement('button'); b1.className = 'btn primary'; b1.type = 'button'; b1.textContent = 'Save';

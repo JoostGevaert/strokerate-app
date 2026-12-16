@@ -91,7 +91,7 @@ function showMeta() {
   const start = meta.startedAt ? new Date(meta.startedAt) : new Date(S.t0);
   const el = $('meta'); el.textContent = '';
   const b = document.createElement('b');
-  b.textContent = isNaN(start) ? name : start.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  b.textContent = isNaN(start) ? name : start.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const hz = motion.n / ((S.t1 - S.t0) / 1000);
   const phone = (meta.ua || '').match(/\(([^)]*)\)/);
   el.append(b, ' · ' + [clock((S.t1 - S.t0) / 1000), motion.n.toLocaleString('en') + ' motion samples (' + hz.toFixed(0) + ' Hz)', gps.length + ' GPS fixes', phone ? phone[1] : null].filter(Boolean).join(' · '));
@@ -689,7 +689,7 @@ async function listDevice() {
   for (const x of list) {
     const li = document.createElement('li');
     const b = document.createElement('b');
-    b.textContent = new Date(x.startedAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    b.textContent = new Date(x.startedAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const sp = document.createElement('span');
     sp.append(b, ' · ' + [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · '));
     const view = document.createElement('button'); view.type = 'button'; view.className = 'primary'; view.textContent = 'View';
