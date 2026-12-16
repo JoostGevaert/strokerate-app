@@ -1,11 +1,20 @@
 # strokerate-app
 Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split and more
 
-## Design mock-ups
+## The app
 
-`site/` holds a static mock-up of the on-water screen: five layouts and six colour themes with simulated numbers. Open `site/index.html` in a browser, or see it at https://strokerate.app once GitHub Pages is set up. Link to a specific combination with a hash, e.g. `#four-daylight` or `#classic-night-orange`.
+`site/` is the app, served at https://strokerate.app. Mount the phone firmly in the boat at any angle and tap Start: stroke rate comes from the accelerometer, split, speed and distance from GPS. Hold the button for a second to stop. Every session keeps all raw sensor samples on the phone; export them as CSV from the settings panel.
 
-Pushes to `main` that touch `site/` deploy it via `.github/workflows/pages.yml`. Installed copies update themselves: the service worker (`site/sw.js`) loads the page from the network whenever the phone is online, so the first launch after a deploy shows the new version, and falls back to its cached copy when offline. Nothing needs bumping for a release.
+- `site/js/stroke.js`: stroke detection (finds the boat's fore-aft axis, counts one peak per stroke, rate from the last stroke).
+- `site/js/speed.js`: GPS speed averaged over 5 s, distance, and the 5 s dropout rule.
+- `site/js/recorder.js`: raw samples to IndexedDB, CSV export.
+- `site/js/app.js`: wires them to the display.
+- `site/mockup/`: the design mock-up with simulated numbers, five layouts and nine colour skins.
+- `site/record/`: a bare raw-data recorder.
+
+Run the tests with `node --test test/*.mjs`.
+
+Pushes to `main` that touch `site/` deploy it via `.github/workflows/pages.yml`. Installed copies update themselves: the service worker (`site/sw.js`) loads the page and its scripts from the network whenever the phone is online, and falls back to its cached copy when offline. Nothing needs bumping for a release.
 
 ## Working with Claude Code
 

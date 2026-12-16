@@ -1,0 +1,166 @@
+// Wires the sensors to the display: a session starts on a tap of Start and
+// stops on a one-second hold. During a session every raw sample is recorded,
+// strokes are detected from the accelerometer and speed comes from GPS.
+import { StrokeDetector } from './stroke.js';
+import { SpeedTracker, splitSeconds } from './speed.js';
+import { clock, split } from './format.js';
+import { Recorder, num, listSessions, deleteSession, sessionFiles, share, download } from './recorder.js';
+
+const $ = (id) => document.getElementById(id);
+const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
+const ORIGIN = performance.timeOrigin || (Date.now() - performance.now());
+const now = () => ORIGIN + performance.now();
+const HOLD_MS = 1000;
+
+const recorder = new Recorder((e) => toast('Could not save data: ' + e.message + '. Is the phone full?'));
+let detector = null, tracker = null, startedAt = null, watchId = null, wake = null, ticker = null;
+let strokes = 0, gotMotion = false;
+
+function toast(text, ms = 7000) {
+  const t = $('toast');
+  t.textContent = text; t.hidden = !text;
+  clearTimeout(toast.timer);
+  if (text && ms) toast.timer = setTimeout(() => { t.hidden = true; }, ms);
+}
+
+function onMotion(e) {
+  const t = ORIGIN + e.timeStamp;
+  const a = e.acceleration || {}, g = e.accelerationIncludingGravity || {}, r = e.rotationRate || {};
+  gotMotion = true;
+  recorder.motion([num(t, 1), num(e.interval, 2), num(a.x, 4), num(a.y, 4), num(a.z, 4), num(g.x, 4), num(g.y, 4), num(g.z, 4), num(r.alpha, 3), num(r.beta, 3), num(r.gamma, 3)].join(','));
+  if (g.x === null || g.x === undefined) return;
+  const s = { t, ax: g.x, ay: g.y, az: g.z };
+  if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
+  if (detector.push(s) !== null) {
+    strokes++;
+    $('v-strokes').textContent = strokes;
+    const c = $('catch');
+    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  }
+}
+
+function onGps(p) {
+  const c = p.coords;
+  recorder.gps([num(p.timestamp, 0), num(now(), 0), num(c.latitude, 7), num(c.longitude, 7), num(c.accuracy, 1), num(c.altitude, 1), num(c.altitudeAccuracy, 1), num(c.speed, 3), num(c.heading, 1)].join(','));
+  tracker.push({ t: p.timestamp, lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, speed: c.speed });
+}
+
+function onGpsErr(err) {
+  if (err.code === 1) toast('Location is blocked, so split and distance stay empty. Allow location for strokerate.app in your browser settings.', 0);
+}
+
+function render() {
+  const t = now();
+  $('v-time').innerHTML = P(clock((t - startedAt) / 1000));
+  const r = detector.rate(t);
+  $('v-rate').textContent = r === null ? '--' : Math.round(r);
+  const v = tracker.speed(Date.now());
+  $('v-speed').innerHTML = P(v === null ? '-.--' : v.toFixed(2));
+  $('v-split').innerHTML = P(split(splitSeconds(v)));
+  $('v-dist').textContent = Math.floor(tracker.distance);
+}
+
+async function keepAwake() {
+  try { if ('wakeLock' in navigator) { wake = await navigator.wakeLock.request('screen'); return true; } } catch (e) {}
+  return false;
+}
+
+async function start() {
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    let res = 'denied';
+    try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
+    if (res !== 'granted') toast('Motion access was not allowed, so there is no stroke rate. On iPhone: close the app, reopen it and tap Allow.', 0);
+  }
+  detector = new StrokeDetector();
+  tracker = new SpeedTracker(); tracker.counting = true;
+  strokes = 0; gotMotion = false;
+  $('v-strokes').textContent = '0';
+  startedAt = now();
+  try { await recorder.start({ source: 'app' }); }
+  catch (e) { toast('This browser blocks storage here, so the session will not be saved.', 0); }
+  window.addEventListener('devicemotion', onMotion);
+  if ('geolocation' in navigator) watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  if (!(await keepAwake())) toast('This phone may lock the screen during the session. Set auto-lock to Never for the outing.');
+  ticker = setInterval(render, 250);
+  render();
+  setBtn(true);
+  setTimeout(() => { if (startedAt && !gotMotion) toast('No motion data is arriving, so there is no stroke rate. Check motion access for this site.', 0); }, 3000);
+}
+
+async function stop() {
+  window.removeEventListener('devicemotion', onMotion);
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  clearInterval(ticker);
+  render();
+  const summary = { strokes, distance_m: Math.round(tracker.distance) };
+  startedAt = null;
+  try { if (wake) await wake.release(); } catch (e) {}
+  wake = null;
+  setBtn(false);
+  try { await recorder.stop(summary); toast('Session saved. Export it from the settings panel.'); }
+  catch (e) { toast('Could not save the session: ' + e.message, 0); }
+  renderSessions();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!startedAt) return;
+  if (document.visibilityState === 'visible') keepAwake();
+  else recorder.flush();
+});
+window.addEventListener('pagehide', () => { if (startedAt) recorder.flush(); });
+
+// ---------- the button: tap to start, hold to stop ----------
+const go = $('go');
+let holdT = null, holdStart = 0, raf = 0;
+function setBtn(on) {
+  go.classList.toggle('on', on);
+  $('go-t').textContent = on ? 'Hold to stop' : 'Start';
+  $('go-fill').style.width = '0';
+}
+function holdAnim() {
+  $('go-fill').style.width = Math.min(100, (performance.now() - holdStart) / HOLD_MS * 100) + '%';
+  if (holdT) raf = requestAnimationFrame(holdAnim);
+}
+function cancelHold() { clearTimeout(holdT); holdT = null; cancelAnimationFrame(raf); $('go-fill').style.width = '0'; }
+go.addEventListener('pointerdown', () => {
+  if (!startedAt) return;
+  holdStart = performance.now();
+  holdT = setTimeout(() => { holdT = null; cancelAnimationFrame(raf); stop(); }, HOLD_MS);
+  raf = requestAnimationFrame(holdAnim);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => go.addEventListener(ev, cancelHold));
+go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start(); });
+go.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- sessions in the settings sheet ----------
+let armed = null;
+async function renderSessions() {
+  let list = [];
+  try { list = await listSessions(); } catch (e) { return; }
+  const ul = $('sessions'); ul.textContent = '';
+  $('no-sessions').hidden = list.length > 0;
+  for (const x of list) {
+    const li = document.createElement('li');
+    const head = document.createElement('div');
+    const b = document.createElement('b');
+    const st = new Date(x.startedAt);
+    b.textContent = st.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const dur = x.endedAt ? clock((Date.parse(x.endedAt) - st) / 1000) : (startedAt ? 'recording' : 'interrupted');
+    meta.textContent = [dur, x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, x.motion.toLocaleString('en') + ' motion samples', x.gps + ' GPS fixes'].filter(Boolean).join(' · ');
+    head.append(b, meta);
+    const row = document.createElement('div'); row.className = 'actions';
+    const mk = (label, fn) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = label; btn.onclick = fn; row.append(btn); return btn; };
+    if (!(startedAt && !x.endedAt)) {
+      mk('Export CSV', () => sessionFiles(x).then((f) => share(f, 'strokerate.app ' + x.id)).catch((e) => toast('Export failed: ' + e.message)));
+      mk('Download', () => sessionFiles(x).then(download).catch((e) => toast('Download failed: ' + e.message)));
+      mk(armed === x.id ? 'Tap again to delete' : 'Delete', async () => {
+        if (armed !== x.id) { armed = x.id; renderSessions(); return; }
+        armed = null; await deleteSession(x.id); renderSessions();
+      });
+    }
+    li.append(head, row); ul.append(li);
+  }
+}
+renderSessions();
