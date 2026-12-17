@@ -265,6 +265,15 @@ main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 #key-ramp { display: inline-block; width: clamp(36px, 10vw, 90px); height: 8px; border-radius: 4px; }
 #key-lo, #key-hi { color: var(--text); font-variant-numeric: tabular-nums; }
 .maplibregl-ctrl-attrib { font: 11px/20px var(--ui); } /* 20px = the pill's inner height, so the text sits in its middle */
+/* the map's own controls, dark like the rest of the page instead of the library's white */
+.maplibregl-ctrl-group:not(:empty) { background: rgba(0, 0, 0, .8); border: 1px solid var(--line); border-radius: 10px; box-shadow: none; overflow: hidden; }
+.maplibregl-ctrl-group button { border: 0; border-radius: 0; background: transparent; }
+.maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
+.maplibregl-ctrl-group button:not(:disabled):hover { background: var(--panel); }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); opacity: .8; }
+.maplibregl-ctrl-attrib.maplibregl-compact, .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(0, 0, 0, .8); color: var(--dim); border: 1px solid var(--line); }
+.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button, .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background: transparent url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa080' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5.5'/%3E%3Ccircle cx='12' cy='7.6' r='1.2' fill='%239aa080' stroke='none'/%3E%3C/svg%3E") center / 16px no-repeat; } /* the same (i) as the cards */
+.maplibregl-ctrl-attrib a { color: var(--text); }
 .plot-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .plot-head h2 { margin: 0; }
 .plot-head .grow { flex: 1; }
