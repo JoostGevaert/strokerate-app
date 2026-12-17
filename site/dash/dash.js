@@ -57,7 +57,7 @@ const K = () => KINDS[S.kind];
 
 // Settings this browser remembers. Never throws: where storage is blocked the
 // dashboard still works, it only forgets. Strings are stored as they are.
-const KEYS = { params: 'strokerate-dash-params', table: 'strokerate-dash-table', orient: 'strokerate-dash-orient', sizes: 'strokerate-dash-sizes', panels: 'strokerate-dash-panels' };
+const KEYS = { params: 'strokerate-dash-params', table: 'strokerate-dash-table', orient: 'strokerate-dash-orient', sizes: 'strokerate-dash-sizes', panels: 'strokerate-dash-panels', cycle: 'strokerate-dash-cycle' };
 function stored(key, fallback) {
   let raw = null;
   try { raw = localStorage.getItem(key); } catch (e) {}
@@ -1220,31 +1220,40 @@ function fitPlots() {
   }
   if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
 }
-// The stroke card, on a one-screen layout: when its plot would get too short to
-// read, it drops the bottom row of numbers, then the plot. JS, not a container
-// query, because the numbers' height depends on how their labels wrap.
-const CYCLE_PLOT_MIN = 170, CYCLE_SLACK = 20; // px; the slack stops it flipping back and forth at the edge
+// The stroke card, on a one-screen layout, in four steps by height (joost):
+// 0: four numbers and the plot; 1: the top two numbers (m/stroke, drive : recovery)
+// and the plot; 2: the plot or the numbers, with a Plot | Numbers switch; 3: too
+// short for a plot that reads: numbers only (four if they fit, else the top two).
+// JS, not a container query, because the numbers' height depends on how their labels wrap.
+const CYCLE_PLOT_MIN = 170, CYCLE_ALONE_MIN = 110, CYCLE_SLACK = 20; // px; the slack stops it flipping back and forth at the edge
+let cycleView = stored(KEYS.cycle, 'plot') === 'numbers' ? 'numbers' : 'plot'; // the switch's choice, remembered
 function fitCycle() {
   const card = document.querySelector('.c-cycle'); if (!card || !card.offsetParent) return;
-  // level 0: all four numbers and the plot; 1: only the top row of numbers (m/stroke,
-  // drive : recovery) and the plot; 2: no room for a plot: only numbers, all four
-  // if they fit, else the top row
-  const was = card.classList.contains('tight') ? 2 : card.classList.contains('one-row') ? 1 : 0;
+  const was = card.classList.contains('tight') ? 3 : card.classList.contains('pick') ? 2 : card.classList.contains('one-row') ? 1 : 0;
   const cs = getComputedStyle(card);
   const inner = () => card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const used = (skip) => [...card.children].filter((c) => !skip(c)).reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
-  // the plot's height at a level, measured without painting in between
-  const plotH = (lvl) => {
-    card.classList.remove('tight'); card.classList.toggle('one-row', lvl === 1);
-    return FILL.matches ? inner() - used((c) => c.id === 'cycle') : Infinity;
+  const set = (lvl, view) => {
+    card.classList.toggle('tight', lvl === 3); card.classList.toggle('pick', lvl === 2);
+    card.classList.toggle('one-row', lvl === 1);
+    card.classList.toggle('show-plot', view === 'plot'); card.classList.toggle('show-numbers', view === 'numbers');
+    $('cycle-view').hidden = lvl !== 2;
   };
+  // the plot's height at a level (2: the plot alone), measured without painting in between
+  const plotH = (lvl) => { set(lvl, lvl === 2 ? 'plot' : null); return FILL.matches ? inner() - used((c) => c.id === 'cycle') : Infinity; };
   // only height decides: a narrow card has room for the numbers above the plot
-  const fits = (lvl) => plotH(lvl) >= CYCLE_PLOT_MIN + (was > lvl ? CYCLE_SLACK : 0);
-  const lvl = fits(0) ? 0 : fits(1) ? 1 : 2;
-  card.classList.toggle('tight', lvl === 2);
-  card.classList.toggle('one-row', lvl === 1);
-  if (lvl === 2 && used(() => false) > inner()) card.classList.add('one-row');
+  const slack = (lvl) => (was > lvl ? CYCLE_SLACK : 0);
+  const lvl = plotH(0) >= CYCLE_PLOT_MIN + slack(0) ? 0 : plotH(1) >= CYCLE_PLOT_MIN + slack(1) ? 1 : plotH(2) >= CYCLE_ALONE_MIN + slack(2) ? 2 : 3;
+  set(lvl, lvl === 2 ? cycleView : null);
+  for (const b of $('cycle-view').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === cycleView));
+  // numbers only: all four if they fit, else the top two
+  if ((lvl === 3 || (lvl === 2 && cycleView === 'numbers')) && used(() => false) > inner()) card.classList.add('one-row');
 }
+$('cycle-view').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  cycleView = b.dataset.v; store(KEYS.cycle, cycleView);
+  fitCycle(); fitPlots();
+});
 new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
 const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(fitPlots, 100); });
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
