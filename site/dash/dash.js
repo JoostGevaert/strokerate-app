@@ -715,7 +715,10 @@ function sizeFrame() {
   if (FILL.matches && card.closest('#tab-session')) {
     const pad = parseFloat(getComputedStyle(card).paddingBottom) + parseFloat(getComputedStyle(card).borderBottomWidth);
     const room = card.getBoundingClientRect().bottom - pad - f.getBoundingClientRect().top - 6; // 6: the frame's borders
-    const fw = Math.max(120, f.dataset.orient === 'landscape' ? Math.min(innerWidth * 0.44, room * w / h) : room * w / h) + 6;
+    // once the app column has been given a width, the phone also fits that width
+    const cs = getComputedStyle(card), across = $('tab-session').style.getPropertyValue('--rw')
+      ? card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6 : Infinity;
+    const fw = Math.max(120, Math.min(across, f.dataset.orient === 'landscape' ? Math.min(innerWidth * 0.44, room * w / h) : room * w / h)) + 6;
     if (Math.abs(parseFloat(f.style.width || 0) - fw) > 0.5) f.style.width = fw + 'px';
   } else if (f.style.width) f.style.width = '';
   const k = f.clientWidth / w;
@@ -984,6 +987,54 @@ for (const b of document.querySelectorAll('#view button')) b.addEventListener('c
   $('map-wrap').hidden = b.dataset.v !== 'map';
   $('pieces-card').hidden = b.dataset.v !== 'pieces';
 });
+
+// Drag the gutters to resize the session tab's columns and the timeline; remembered here.
+// Double-click (or Escape while focused) resets one. Arrow keys move a focused gutter.
+const SIZES_KEY = 'strokerate-dash-sizes';
+const sizes = (() => { try { return JSON.parse(localStorage.getItem(SIZES_KEY)) || {}; } catch (e) { return {}; } })();
+function applySizes() {
+  const tab = $('tab-session');
+  for (const k of ['lw', 'rw', 'dock']) {
+    if (Number.isFinite(sizes[k])) tab.style.setProperty('--' + k, sizes[k] + 'px'); else tab.style.removeProperty('--' + k);
+  }
+  sizeFrame();
+}
+function saveSizes() { try { localStorage.setItem(SIZES_KEY, JSON.stringify(sizes)); } catch (e) {} }
+const GUTTERS = {
+  'g-left': { key: 'lw', size: (r, e) => e.clientX - r.left - 12, min: 220, max: (r) => r.width * 0.45 },
+  'g-right': { key: 'rw', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: (r) => r.width * 0.5 },
+  'g-dock': { key: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => r.height * 0.7 },
+};
+const current = { lw: () => document.querySelector('#tab-session .right').offsetWidth, rw: () => $('tab-session').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
+function setSize(key, v, r) {
+  const g = Object.values(GUTTERS).find((x) => x.key === key);
+  sizes[key] = Math.round(Math.max(g.min, Math.min(g.max(r), v)));
+  applySizes();
+}
+for (const [id, g] of Object.entries(GUTTERS)) {
+  const el = $(id);
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on');
+    const r = $('tab-session').getBoundingClientRect();
+    const move = (ev) => setSize(g.key, g.size(r, ev), r);
+    const up = () => { el.classList.remove('on'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); saveSizes(); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  });
+  const reset = () => { delete sizes[g.key]; applySizes(); saveSizes(); };
+  el.addEventListener('dblclick', reset);
+  el.addEventListener('keydown', (e) => {
+    const r = $('tab-session').getBoundingClientRect();
+    const step = e.shiftKey ? 40 : 10, sign = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (e.key === 'Escape') reset();
+    else if (sign) {
+      e.preventDefault(); e.stopPropagation();
+      // left grows to the right; the app column and the timeline grow towards the left and up
+      const dir = g.key === 'lw' ? sign : -sign;
+      setSize(g.key, current[g.key]() + dir * step, r); saveSizes();
+    }
+  });
+}
+applySizes();
 
 loadParams();
 buildParams();

@@ -30,6 +30,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.gutter { display: none; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 var(--ui); }
 a { color: var(--fg); }
 button, select, input { font: inherit; color: inherit; }
@@ -143,11 +144,20 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-over { min-width: 0; }
 .player .transport { margin-top: 0; }
 @media (min-width: 901px) {
-  #tab-session { --dock: clamp(190px, 28vh, 280px); grid-template-columns: clamp(290px, 23vw, 420px) minmax(0, 1fr) auto; }
+  /* column widths and the timeline's height can be dragged (the .gutter handles); dash.js sets --lw, --rw and --dock */
+  #tab-session { --dock: clamp(190px, 28vh, 280px); grid-template-columns: var(--lw, clamp(290px, 23vw, 420px)) 12px minmax(0, 1fr) 12px var(--rw, auto); column-gap: 0; }
   /* playback and the stroke on the left, the map in the middle, the app on the right */
-  #tab-session .right { grid-column: 1; grid-row: 1; } #tab-session .center { grid-column: 2; grid-row: 1; } #tab-session aside { grid-column: 3; grid-row: 1; }
+  #tab-session .right { grid-column: 1; grid-row: 1; } #tab-session .center { grid-column: 3; grid-row: 1; } #tab-session aside { grid-column: 5; grid-row: 1; }
+  #g-left { grid-column: 2; grid-row: 1; } #g-right { grid-column: 4; grid-row: 1; }
+  .gutter { display: block; position: relative; z-index: 4; touch-action: none; }
+  .gutter::after { content: ""; position: absolute; border-radius: 2px; background: transparent; transition: background .15s; }
+  .gutter.col { cursor: col-resize; } .gutter.col::after { left: 5px; width: 2px; top: 20%; bottom: 20%; }
+  .gutter.row { cursor: row-resize; } .gutter.row::after { top: 5px; height: 2px; left: 20%; right: 20%; }
+  .gutter:hover::after, .gutter.on::after { background: var(--fg); }
+  .gutter:focus-visible { outline: none; } .gutter:focus-visible::after { background: var(--fg); }
   #tab-session .c-display { display: flex; flex-direction: column; }
   .dock { grid-column: 1 / -1; }
+  #g-dock { display: none; }
   #tab-session .map-wrap { display: flex; flex: 1; } #tab-session #map { flex: 1; height: auto; min-height: 300px; }
   .c-pieces .table-wrap { max-height: 60vh; overflow: auto; }
 }
@@ -161,10 +171,12 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #tab-strokes { overflow: auto; }
   #tab-strokes .c-display { --fh: calc(100svh - 52px - 24px - 74px - 96px); }
   #tab-strokes .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); margin: 0 auto; }
-  #tab-session { grid-template-rows: minmax(0, 1fr) var(--dock); }
+  #dash > #tab-session { grid-template-rows: minmax(0, 1fr) 12px var(--dock); gap: 0; } /* the gutters are the gaps */
+  #g-dock { display: block; grid-column: 1 / -1; grid-row: 2; } .dock { grid-row: 3; }
   /* the phone is as tall as its card's row allows: dash.js sizes it from the card (sizeFrame) */
   #tab-session aside { height: 100%; overflow: hidden; }
   #tab-session .c-display { height: 100%; }
+  #tab-session .frame { margin-inline: auto; }
   #tab-session aside, .center, .right, .c-cycle { min-height: 0; }
   .right .c-cycle { flex: 1 1 0; height: auto; }
   #tab-session #map { min-height: 0; }
@@ -352,6 +364,9 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <div id="cycle"></div>
     </div>
     </div>
+    <div class="gutter col" id="g-left" role="separator" aria-orientation="vertical" aria-label="Resize the left column" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <div class="gutter col" id="g-right" role="separator" aria-orientation="vertical" aria-label="Resize the app column" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <div class="gutter row" id="g-dock" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" tabindex="0" title="Drag to resize · double-click to reset"></div>
     <div class="card dock">
       <div class="c-over" data-fill>
         <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span></div>
