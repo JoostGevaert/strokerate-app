@@ -47,9 +47,12 @@ self.addEventListener('activate', (e) => {
 
 const fromCache = (req) => caches.match(req, { ignoreSearch: true });
 
-// Fetch, and keep a copy in the cache when it succeeds.
-async function fetchAndCache(req) {
-  const res = await fetch(req);
+// Fetch, and keep a copy in the cache when it succeeds. fresh: ask the server
+// whether the file changed (a quick 304 when it didn't), instead of taking the
+// browser's HTTP cache copy: GitHub Pages lets browsers keep files for 10 minutes,
+// so without this a new version could take that long to show.
+async function fetchAndCache(req, fresh = false) {
+  const res = await fetch(fresh ? new Request(req, { cache: 'no-cache' }) : req);
   if (res.ok || res.type === 'opaque') {
     const c = await caches.open(CACHE);
     c.put(req, res.clone());
@@ -68,7 +71,7 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate' || isScript) {
     // The page: network first, cache after a failure or NETWORK_TIMEOUT. A slow
     // fetch carries on in the background and still refreshes the cache.
-    const network = fetchAndCache(req).catch(() => undefined);
+    const network = fetchAndCache(req, true).catch(() => undefined);
     e.waitUntil(network);
     e.respondWith((async () => {
       const timeout = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT, undefined));
