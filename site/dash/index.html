@@ -296,7 +296,7 @@ pre#copied { white-space: pre-wrap; font-size: 11.5px; color: var(--dim); margin
 
 main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 #map { height: clamp(240px, 34vw, 380px); overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #111; }
-.map-wrap { position: relative; container-type: inline-size; }
+.map-wrap { position: relative; }
 .map-key { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 6px;
   background: rgba(0,0,0,.75); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; font-size: 12px; color: var(--dim); flex-wrap: nowrap; white-space: nowrap; }
 .map-key label { display: flex; align-items: center; gap: 6px; }
@@ -307,12 +307,13 @@ main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   /* the zoom buttons sit under the floating Map | Tables switch */
   .map-wrap .maplibregl-ctrl-top-right { top: 47.6px; } /* + its 11 px margin: 12 px under the switch (12 px from the top, 34.6 px tall) */
 } 
-@media (min-width: 901px) and (min-height: 560px) { @container (max-width: 520px) {
-  .map-key { display: grid; grid-template-columns: auto auto; gap: 5px 12px; width: max-content; max-width: none; }
-  .map-key label { grid-column: 1 / -1; }
-  #key-ramp { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-  #key-lo, #key-hi { grid-row: 3; font-size: 11px; } #key-lo { justify-self: start; } #key-hi { justify-self: end; }
-} }
+/* the key as a small legend once it no longer fits on one line 12 px left of the switch (dash.js fitKey) */
+@media (min-width: 901px) and (min-height: 560px) {
+  .map-key.legend { display: grid; grid-template-columns: auto auto; gap: 5px 12px; width: max-content; max-width: none; }
+  .map-key.legend label { grid-column: 1 / -1; }
+  .map-key.legend #key-ramp { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .map-key.legend #key-lo, .map-key.legend #key-hi { grid-row: 3; font-size: 11px; } .map-key.legend #key-lo { justify-self: start; } .map-key.legend #key-hi { justify-self: end; }
+}
 #key-ramp { display: inline-block; width: clamp(36px, 10vw, 90px); height: 8px; border-radius: 4px; }
 #key-lo, #key-hi { color: var(--text); font-variant-numeric: tabular-nums; }
 .maplibregl-ctrl-attrib { font: 11px/20px var(--ui); } /* 20px = the pill's inner height, so the text sits in its middle */

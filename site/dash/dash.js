@@ -956,6 +956,7 @@ function renderKey() {
   $('key-ramp').style.background = `linear-gradient(90deg in oklab, ${st.filter((_, i) => i % 2).join(', ')})`;
   $('key-lo').textContent = ramp.label(st[0]);
   $('key-hi').textContent = ramp.label(st[st.length - 2]);
+  fitKey(); // its width changed
 }
 $('color-by').addEventListener('change', () => {
   renderKey();
@@ -1219,6 +1220,14 @@ function fitPlots() {
     if (p && (p.width !== w || p.height !== ht)) p.setSize({ width: w, height: ht });
   }
   if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
+  fitKey();
+}
+// The map's color key on one line while it fits 12 px left of the Map | Tables switch,
+// else as a small legend (picker, ramp, its ends under it). Only where the switch floats over the map.
+function fitKey() {
+  const key = document.querySelector('.map-key');
+  key.classList.remove('legend');
+  if (FILL.matches && key.getBoundingClientRect().right + 12 > $('view').getBoundingClientRect().left) key.classList.add('legend');
 }
 // The stroke card, on a one-screen layout, in four steps by height (joost):
 // 0: four numbers and the plot; 1: the top two numbers (m/stroke, drive : recovery)
@@ -1494,20 +1503,29 @@ function saveSizes() { store(KEYS.sizes, S.sizes); }
 const GUTTERS = {
   'g-left': { key: 'lw', panel: 'left', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: () => current.lw() + mapSpare() },
   'g-right': { key: 'rw', panel: 'right', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: () => current.rw() + mapSpare() },
-  'g-dock': { key: 'dock', panel: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => Math.max(190, r.height - 12 - topMin()) },
+  'g-dock': { key: 'dock', panel: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => Math.max(190, r.height - 36 - topMin()) }, // 36: the tab's top and bottom padding and the gutter, 12 px each
 };
 // The timeline grows only until the top row is as short as the stroke card's last step
 // (its title and two numbers) under the playback card; past that the map and the app's
 // phone get too small as well.
-const STROKE_CARD_MIN = 120; // px
+// the stroke card at its last step: its title and one row of numbers
+const strokeCardMin = () => {
+  const c = document.querySelector('.c-cycle'), st = c.querySelector('#rhythm .stat');
+  if (!st || !st.offsetParent) return 90; // numbers hidden (the switch is on Plot)
+  return st.getBoundingClientRect().bottom - c.getBoundingClientRect().top + parseFloat(getComputedStyle(c).paddingBottom);
+};
 // The side columns grow only while the map stays wide enough for the color key (as the
 // small legend) and the Map | Tables switch side by side, 12 px apart and from its edges.
 const mapSpare = () => {
   const key = document.querySelector('.map-key'), view = $('view');
-  const legend = key.offsetHeight > 50 ? key.offsetWidth : 110; // the key as the small legend (two rows), else that legend's usual width
+  const was = key.classList.contains('legend'); key.classList.add('legend');
+  const legend = key.offsetWidth; key.classList.toggle('legend', was); // the key as the small legend
   return $('map').offsetWidth - (12 + legend + 12 + view.offsetWidth + 12);
 };
-const topMin = () => Math.max(300, document.querySelector('#tab-session .c-play').offsetHeight + 14 + STROKE_CARD_MIN); // 300: with the left column hidden, for the map and the app
+const topMin = () => {
+  const play = document.querySelector('#tab-session .c-play');
+  return play.offsetParent ? play.offsetHeight + 12 + strokeCardMin() : 300; // 300 with the left column hidden, for the map and the app
+};
 const current = { lw: () => document.querySelector('#tab-session .right').offsetWidth, rw: () => $('tab-session').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
 function setSize(key, v, r) {
   const g = Object.values(GUTTERS).find((x) => x.key === key);
