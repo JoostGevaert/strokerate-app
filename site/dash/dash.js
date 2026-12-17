@@ -126,7 +126,7 @@ async function open(sess) {
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
   strokeSplits();
   S.cyc = strokePhases(m, S.tuned);
-  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false;
+  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false; $('panels').hidden = false;
   showMeta();
   buildPlots();
   buildMap();
@@ -1022,6 +1022,7 @@ function showTab() {
     $('tab-' + t).hidden = t !== name;
     $('t-' + t).setAttribute('aria-selected', String(t === name));
   }
+  $('panels').classList.toggle('off', name !== 'session'); // the panel toggles are for the session tab
   // the app's display and the playhead controls go with you
   const aside = $('tab-' + name).querySelector('aside');
   const disp = document.querySelector('.c-display');
@@ -1116,7 +1117,7 @@ const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeou
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('empty').hidden = false; setPlay(false); fitHeader(); } else $('file').click(); });
+$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('panels').hidden = true; $('empty').hidden = false; setPlay(false); fitHeader(); } else $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) openFile($('file').files); $('file').value = ''; });
@@ -1231,8 +1232,15 @@ for (const [id, g] of Object.entries(GUTTERS)) {
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on');
     const r = $('tab-session').getBoundingClientRect();
-    const move = (ev) => setSize(g.key, g.size(r, ev), r);
-    const up = () => { el.classList.remove('on'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); saveSizes(); };
+    // dragged well past its smallest size, towards the edge: the panel hides
+    const panel = { lw: 'left', rw: 'right', dock: 'dock' }[g.key];
+    let raw = Infinity;
+    const move = (ev) => { raw = g.size(r, ev); el.classList.toggle('closing', raw < g.min * 0.5); setSize(g.key, raw, r); };
+    const up = () => {
+      el.classList.remove('on', 'closing'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
+      if (raw < g.min * 0.5) { delete sizes[g.key]; applySizes(); togglePanel(panel, true); }
+      saveSizes();
+    };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
   });
   const reset = () => { delete sizes[g.key]; applySizes(); saveSizes(); };
@@ -1297,3 +1305,30 @@ for (const b of document.querySelectorAll('.info')) {
 document.addEventListener('click', (e) => { if (tipFor && !tip.contains(e.target)) hideTip(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipFor) hideTip(); });
 addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);
+
+// Hide or show the three panels around the map (top-bar toggles, or [ \\ ] keys).
+// A hidden panel's column or row takes no room, so the map grows. Remembered here.
+const PANELS_KEY = 'strokerate-dash-panels';
+let hiddenPanels = {};
+try { hiddenPanels = JSON.parse(localStorage.getItem(PANELS_KEY)) || {}; } catch (e) {}
+function applyPanels() {
+  const tab = $('tab-session');
+  for (const p of ['left', 'right', 'dock']) {
+    tab.classList.toggle('no-' + p, !!hiddenPanels[p]);
+    document.querySelector(`#panels [data-p="${p}"]`).setAttribute('aria-pressed', String(!hiddenPanels[p]));
+  }
+  sizeFrame();
+  requestAnimationFrame(() => { fitPlots(); S.map?.resize(); });
+}
+function togglePanel(p, hide = !hiddenPanels[p]) {
+  if (hide) hiddenPanels[p] = true; else delete hiddenPanels[p];
+  try { localStorage.setItem(PANELS_KEY, JSON.stringify(hiddenPanels)); } catch (e) {}
+  applyPanels();
+}
+for (const b of document.querySelectorAll('#panels button')) b.addEventListener('click', () => togglePanel(b.dataset.p));
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea') || $('tab-session').hidden || !S.sess) return;
+  const p = { '[': 'left', ']': 'right', '\\': 'dock' }[e.key];
+  if (p) { e.preventDefault(); togglePanel(p); }
+});
+applyPanels();

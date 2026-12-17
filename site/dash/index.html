@@ -82,6 +82,14 @@ header.stacked #stats { grid-column: 1 / -1; grid-row: 2; border-left: 0; paddin
 button.icon { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--dim); background: none; border-color: transparent; }
 button.icon:hover { color: var(--fg); border-color: var(--line); }
 button.icon svg { width: 19px; height: 19px; }
+.panels { display: flex; gap: 2px; } .panels.off { display: none; }
+.gutter.closing::after { background: var(--dim) !important; }
+.panels .icon { width: 30px; height: 30px; }
+.panels .icon svg { width: 18px; height: 18px; }
+.panels .fill { fill: currentColor; stroke: none; opacity: 0; }
+.panels .icon[aria-pressed="true"] .fill { opacity: .55; }
+.panels .icon[aria-pressed="true"] { color: var(--text); }
+@media (max-width: 900px), (max-height: 559px) { .panels { display: none !important; } }
 #status { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--fg); font-size: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); transition: opacity .4s; }
 #status.out { opacity: 0; }
 #status:empty { display: none; }
@@ -160,7 +168,10 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .player .transport { margin-top: 0; }
 @media (min-width: 901px) {
   /* column widths and the timeline's height can be dragged (the .gutter handles); dash.js sets --lw, --rw and --dock */
-  #tab-session { --dock: clamp(190px, 28vh, 280px); grid-template-columns: var(--lw, clamp(290px, 23vw, 420px)) 12px minmax(0, 1fr) 12px var(--rw, auto); column-gap: 0; }
+  #tab-session { --dock: clamp(190px, 28vh, 280px); --g1: 12px; --g2: 12px; --gd: 12px; grid-template-columns: var(--c1, var(--lw, clamp(290px, 23vw, 420px))) var(--g1) minmax(0, 1fr) var(--g2) var(--c2, var(--rw, auto)); column-gap: 0; }
+  /* panels hidden with the top bar's toggles: their tracks and gutters take no room */
+  #tab-session.no-left { --c1: 0px; --g1: 0px; } #tab-session.no-left .right, #tab-session.no-left #g-left { display: none; }
+  #tab-session.no-right { --c2: 0px; --g2: 0px; } #tab-session.no-right aside, #tab-session.no-right #g-right { display: none; }
   /* playback and the stroke on the left, the map in the middle, the app on the right */
   #tab-session .right { grid-column: 1; grid-row: 1; } #tab-session .center { grid-column: 3; grid-row: 1; } #tab-session aside { grid-column: 5; grid-row: 1; }
   #g-left { grid-column: 2; grid-row: 1; } #g-right { grid-column: 4; grid-row: 1; }
@@ -186,7 +197,8 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #tab-strokes { overflow: auto; }
   #tab-strokes .c-display { --fh: calc(100svh - 52px - 24px - 74px - 96px); }
   #tab-strokes .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); margin: 0 auto; }
-  #dash > #tab-session { grid-template-rows: minmax(0, 1fr) 12px var(--dock); gap: 0; } /* the gutters are the gaps */
+  #dash > #tab-session { grid-template-rows: minmax(0, 1fr) var(--gd) var(--dock); gap: 0; } /* the gutters are the gaps */
+  #dash > #tab-session.no-dock { --gd: 0px; --dock: 0px; } #tab-session.no-dock .dock, #tab-session.no-dock #g-dock { display: none; }
   #g-dock { display: block; grid-column: 1 / -1; grid-row: 2; } .dock { grid-row: 3; }
   /* the phone is as tall as its card's row allows: dash.js sizes it from the card (sizeFrame) */
   #tab-session aside { height: 100%; overflow: hidden; }
@@ -319,6 +331,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <a class="mi" href="../">Open the app</a>
     </div>
   </div>
+  <div class="panels" id="panels" role="group" aria-label="Panels" hidden><button type="button" class="icon" data-p="left" aria-pressed="true" title="Playback and the stroke ( [ )" aria-label="Show playback and the stroke"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.2"/><path class="fill" d="M4 5.5h5v13H4z"/><path d="M9 4.5v15"/></svg></button><button type="button" class="icon" data-p="dock" aria-pressed="true" title="Stroke rate and split ( \ )" aria-label="Show stroke rate and split"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.2"/><path class="fill" d="M4 14h16v4.5H4z"/><path d="M3 14h18"/></svg></button><button type="button" class="icon" data-p="right" aria-pressed="true" title="The app ( ] )" aria-label="Show the app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.2"/><path class="fill" d="M15 5.5h5v13h-5z"/><path d="M15 4.5v15"/></svg></button></div>
   <div class="summary">
     <button id="open" type="button" title="Open another session"><span id="meta"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="stats" id="stats" hidden></div>
