@@ -385,6 +385,30 @@ export function rhythm(phases) {
 
 // The average stroke of `phases` (complete ones): acceleration from catch to
 // next catch on `pts` points, in seconds from the catch, with the median release.
+// The spread of several strokes on a seconds axis xs: each stroke is stretched to
+// their median length T (catch at 0, next catch at T), and at every point the
+// 10th to 90th percentile across the strokes is kept, with the median.
+export function cycleBand(cyc, phases, xs) {
+  const ok = phases.filter((p) => Number.isFinite(p.next));
+  if (!ok.length) return null;
+  const T = median(ok.map((p) => (p.next - p.catch) / 1000)), rel = median(ok.map((p) => (p.release - p.catch) / (p.next - p.catch)));
+  const q = (v, f) => v[Math.min(v.length - 1, Math.max(0, Math.round(f * (v.length - 1))))];
+  const lo = [], hi = [], mid = [];
+  for (const x of xs) {
+    const f = x / T, v = [];
+    if (f <= 1.0001) for (const p of ok) { const a = cyc.a[cyc.at(p.catch + (p.next - p.catch) * f)] * p.o; if (Number.isFinite(a)) v.push(a); }
+    v.sort((a, b) => a - b);
+    lo.push(v.length ? q(v, 0.1) : null); hi.push(v.length ? q(v, 0.9) : null); mid.push(v.length ? q(v, 0.5) : null);
+  }
+  return { lo, hi, mid, T, release: rel * T, strokes: ok.length };
+}
+
+// One stroke as it happened, on a seconds axis xs from its catch (null after its next catch).
+export function strokeTrace(cyc, p, xs) {
+  const dur = (p.next - p.catch) / 1000;
+  return xs.map((x) => { if (x > dur + 1e-6) return null; const a = cyc.a[cyc.at(p.catch + x * 1000)] * p.o; return Number.isFinite(a) ? a : null; });
+}
+
 export function cycleProfile(m, cyc, phases, pts = 120) {
   const ok = phases.filter((p) => Number.isFinite(p.next));
   if (!ok.length) return null;

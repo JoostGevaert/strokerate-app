@@ -9,7 +9,7 @@ import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
 import { listSessions, sessionFiles, download } from '../js/recorder.js';
-import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleProfile } from './session.js';
+import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleBand, strokeTrace } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 // vendored as plain .js files so any static host serves them with the right type
@@ -355,10 +355,11 @@ function buildPlots() {
     legend: { show: false },
     cursor: { show: false },
     scales: { x: { time: false }, y: { range: (u, lo, hi) => { const a = Math.max(2, Math.ceil(Math.max(-lo, hi))); return [-a, a]; } } },
-    series: [{}, { stroke: C.fg, width: 2.5 }],
+    series: [{}, { stroke: 'rgba(244,247,224,.35)', width: 1 }, { stroke: 'rgba(244,247,224,.35)', width: 1 }, { stroke: C.fg, width: 2.5 }],
+    bands: [{ series: [1, 2], fill: 'rgba(244,247,224,.13)' }],
     axes: [axis({ values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
     hooks: { drawAxes: [drawCycleBands] },
-  }, [[0], [null]], cy);
+  }, [[0], [null], [null], [null]], cy);
   cycleKey = null;
 
   // Stroke detection tab: the detectors' rate against an independent reference
@@ -468,37 +469,49 @@ function drawPhases(u) {
   c.restore();
 }
 
-// The average stroke of the 20 strokes around the playhead: boat acceleration
-// from catch to catch, drive shaded, with drive and recovery times.
+// The stroke at the playhead (yellow), only when the detector counted one there,
+// against a band of the 20 strokes around it (10th to 90th percentile, each
+// stretched to their median length). Drive shading and the numbers: the band's.
 let cycleKey = null;
 function renderCycle() {
   if (!S.cyc || !S.plots.cycle) return;
   const ph = S.cyc.phases, t = S.t0 + S.at;
-  let k = 0; while (k < ph.length - 1 && ph[k].catch < t) k++;
-  const lo = Math.max(0, k - 10), hi = Math.min(ph.length, lo + 20);
-  const key = lo + ':' + hi;
-  if (key === cycleKey) return;
-  cycleKey = key;
-  const sel = ph.slice(lo, hi).filter((p) => Math.abs(p.catch - t) < 90000);
-  const prof = cycleProfile(S.sess.motion, S.cyc, sel);
-  const r = rhythm(sel);
-  S.cycle = prof;
+  // the stroke under the playhead: catch at or before it, next catch after it
+  let k = 0; while (k < ph.length - 1 && ph[k + 1].catch <= t) k++;
+  const cur = ph.length && ph[k].catch <= t && Number.isFinite(ph[k].next) && t < ph[k].next ? ph[k] : null;
+  const lo = Math.max(0, k - 10), hi = Math.min(ph.length, lo + 21);
+  const key = lo + ':' + hi + ':' + (cur ? k : -1);
   const u = S.plots.cycle;
-  if (!prof) { u.setData([[0], [null]]); $('rhythm').textContent = 'No rowing around here.'; return; }
-  u.setData([prof.x, prof.y], false);
-  u.setScale('x', { min: 0, max: prof.T });
-  const f = (v) => (Number.isFinite(v) ? v.toFixed(2) + ' s' : '–');
-  $('rhythm').textContent = '';
-  for (const [v, l] of [[f(r.drive), 'drive'], [f(r.recovery), 'recovery'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [Number.isFinite(prof.T) ? (60 / prof.T).toFixed(1) : '–', 'rate spm']]) {
-    const d = document.createElement('div'); d.className = 'stat';
-    const b = document.createElement('b'); b.textContent = v;
-    const sp = document.createElement('span'); sp.textContent = l;
-    d.append(b, sp); $('rhythm').append(d);
+  if (key !== cycleKey) {
+    cycleKey = key;
+    const sel = ph.slice(lo, hi).filter((p) => p !== cur && Math.abs(p.catch - t) < 90000);
+    const r = rhythm(sel);
+    const first = cycleBand(S.cyc, sel, [0]);
+    const dur = cur ? (cur.next - cur.catch) / 1000 : 0;
+    const X = Math.max(first ? first.T : 0, dur) || 1, N = 160;
+    const xs = Array.from({ length: N }, (_, j) => X * j / (N - 1));
+    const band = first ? cycleBand(S.cyc, sel, xs) : null;
+    S.cycle = band && { T: band.T, release: band.release, cur: cur && { T: dur, release: (cur.release - cur.catch) / 1000 } };
+    if (!band && !cur) { u.setData([[0], [null], [null], [null]]); $('rhythm').textContent = 'No rowing around here.'; S.cycleAt = null; return; }
+    u.setData([xs, band ? band.hi : xs.map(() => null), band ? band.lo : xs.map(() => null), cur ? strokeTrace(S.cyc, cur, xs) : xs.map(() => null)], false);
+    u.setScale('x', { min: 0, max: X });
+    const f = (v) => (Number.isFinite(v) ? v.toFixed(2) + ' s' : '–');
+    $('rhythm').textContent = '';
+    for (const [v, l] of [[f(r.drive), 'drive'], [f(r.recovery), 'recovery'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–', 'rate spm']]) {
+      const d = document.createElement('div'); d.className = 'stat';
+      const b = document.createElement('b'); b.textContent = v;
+      const sp = document.createElement('span'); sp.textContent = l;
+      d.append(b, sp); $('rhythm').append(d);
+    }
   }
+  // where the playhead is in this stroke
+  const at = cur ? (t - cur.catch) / 1000 : null;
+  if (at !== S.cycleAt) { S.cycleAt = at; u.redraw(false, false); }
 }
 
 function drawCycleBands(u) {
-  const p = S.cycle; if (!p) return;
+  if (!S.cycle) return;
+  const p = S.cycle.cur || S.cycle; // the stroke at the playhead, else the band's typical stroke
   const c = u.ctx, dpr = devicePixelRatio, top = u.bbox.top, h = u.bbox.height;
   const x0 = u.valToPos(0, 'x', true), xr = u.valToPos(p.release, 'x', true), x1 = u.valToPos(p.T, 'x', true);
   c.save();
@@ -511,6 +524,11 @@ function drawCycleBands(u) {
   c.textAlign = 'left'; c.fillText('RELEASE', xr + 4 * dpr, top + 3 * dpr);
   c.fillStyle = '#9aa080'; c.textAlign = 'center'; c.fillText('RECOVERY', (xr + x1) / 2, top + 18 * dpr);
   c.fillStyle = '#3cc8ff'; c.textAlign = 'right'; c.fillText('NEXT CATCH', x1 - 4 * dpr, top + 3 * dpr);
+  if (Number.isFinite(S.cycleAt)) { // the playhead
+    const xp = u.valToPos(S.cycleAt, 'x', true);
+    c.strokeStyle = '#f4f7e0'; c.lineWidth = dpr; c.setLineDash([3 * dpr, 3 * dpr]);
+    c.beginPath(); c.moveTo(xp, top); c.lineTo(xp, top + h); c.stroke();
+  }
   c.restore();
 }
 
