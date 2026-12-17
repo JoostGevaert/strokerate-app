@@ -71,13 +71,14 @@ header svg { width: 16px; height: 16px; flex: none; }
 #stats .stat { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
 #stats .stat b { display: inline; font-size: 22px; }
 #stats .stat span { font-size: 10.5px; }
-/* When the bar doesn't fit on one line (set in dash.js): the date and Save join the
-   menu on the first line, and the totals get the full second line. */
-header.stacked { padding-block: 6px; }
-header.stacked .summary { display: contents; }
-header.stacked #open { margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--line); border-radius: 0; }
-header.stacked #parquet { order: 2; }
-header.stacked #stats { order: 3; flex-basis: 100%; justify-content: flex-end; border-left: 0; padding-left: 0; gap: 2px 16px; }
+/* When the bar doesn't fit on one line (set in dash.js), the summary block on the
+   right gets two lines: date and Save above, the totals below, left-aligned. */
+header.stacked { padding-block: 6px; align-items: flex-start; }
+header.stacked .dd { margin-top: 2px; }
+header.stacked .summary { display: grid; grid-template-columns: max-content 1fr; justify-content: start; align-items: center; gap: 0 8px; }
+header.stacked #open { margin-left: -8px; }
+header.stacked #parquet { justify-self: start; }
+header.stacked #stats { grid-column: 1 / -1; grid-row: 2; border-left: 0; padding-left: 0; gap: 2px 16px; }
 button.icon { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--dim); background: none; border-color: transparent; }
 button.icon:hover { color: var(--fg); border-color: var(--line); }
 button.icon svg { width: 19px; height: 19px; }
