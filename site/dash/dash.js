@@ -1133,6 +1133,28 @@ function fitPlots() {
   }
   if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
 }
+// The stroke card: when the plot would get too small to read beside the numbers,
+// it shows one of the two, with a Plot | Numbers switch in its head.
+const CYCLE_VIEW = 'strokerate-dash-cycle'; let cycleView = localStorage.getItem(CYCLE_VIEW) === 'numbers' ? 'numbers' : 'plot';
+function fitCycle() {
+  const card = document.querySelector('.c-cycle'); if (!card || !card.offsetParent) return;
+  const was = card.classList.contains('tight');
+  card.classList.remove('tight'); // measure as if both showed (no paint in between)
+  const cs = getComputedStyle(card), inner = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const used = [...card.children].filter((c) => c.id !== 'cycle').reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
+  const plotH = FILL.matches ? inner - used : Infinity, plotW = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  // a little slack either way so it doesn't flip back and forth at the edge
+  const tight = was ? plotH < 190 || plotW < 230 : plotH < 170 || plotW < 210;
+  card.classList.toggle('tight', tight);
+  card.classList.toggle('show-plot', cycleView === 'plot'); card.classList.toggle('show-numbers', cycleView === 'numbers');
+  $('cycle-view').hidden = !tight;
+  for (const b of $('cycle-view').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === cycleView));
+}
+$('cycle-view').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  cycleView = b.dataset.v; localStorage.setItem(CYCLE_VIEW, cycleView); fitCycle(); fitPlots();
+});
+new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
 const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(fitPlots, 100); });
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
