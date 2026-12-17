@@ -95,7 +95,7 @@ async function open(sess) {
   S.at = 0;
   if (innerWidth < 600 && S.win === 30) { S.win = 10; $('win').value = '10'; }
   $('scrub').max = (S.t1 - S.t0) / 1000;
-  status('Running detectors…'); await tick();
+  status('Running stroke detectors…'); await tick();
   S.old = runDetector(OldDetector, m);
   S.speed = replaySpeed(sess.gps, S.t0, S.t1);
   const base = runDetector(StrokeDetector, m, DEFAULTS, { linear: true });
