@@ -89,6 +89,7 @@ export async function readFiles(files) {
     if (!s.name) s.name = name.replace(/-(motion|gps)\.csv$/i, '');
   }
   if (!s.motion) throw new Error('No motion.csv found');
+  if (s.motion.n < 2) throw new Error('This session has no motion data to show');
   if (!s.gps) s.gps = [];
   return s;
 }
@@ -413,3 +414,20 @@ export function strokeTrace(cyc, p, xs) {
   return xs.map((x) => { if (x > dur + 1e-6) return null; const a = cyc.a[cyc.at(p.catch + x * 1000)] * p.o; return Number.isFinite(a) ? a : null; });
 }
 
+
+// ---------------- CSV for spreadsheets ----------------
+// One header line and one line per row. cols: [header, (row) => value]. Numbers
+// are written with `digits` decimals (a plain dot, whatever the locale); anything
+// unknown (NaN, null, ±Infinity) is an empty cell. Text with a comma, quote or
+// line break is quoted.
+export function toCsv(cols, rows) {
+  const val = (v, digits) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? (digits === undefined ? String(v) : v.toFixed(digits)) : '';
+    if (v === null || v === undefined) return '';
+    const s = String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const lines = [cols.map(([h]) => val(h)).join(',')];
+  for (const r of rows) lines.push(cols.map(([, f, digits]) => val(f(r), digits)).join(','));
+  return lines.join('\n') + '\n';
+}

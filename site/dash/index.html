@@ -59,6 +59,18 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu a:hover { background: var(--panel); }
 .menu a:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .menu .mi { font-weight: 500; color: var(--dim); }
+.menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; font-weight: 600; }
+.menu button small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
+.menu button:hover { background: var(--panel); color: var(--fg); }
+.menu button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.pick-menu { max-height: min(70vh, 520px); overflow: auto; max-width: calc(100vw - 16px); }
+.pick-menu #open-list:not(:empty) { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.pick-menu #open-example:not(:empty) { padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); }
+.pick-menu h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.menu button[aria-current="true"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
+.menu button.mi { font-weight: 500; }
+@media (pointer: coarse) { #open-file small { display: none; } } /* no dropping on a phone */
+.save .menu { left: auto; right: 0; min-width: 0; max-width: calc(100vw - 16px); }
 .summary { margin-left: auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
 #open { display: flex; align-items: center; gap: 6px; background: none; border-color: transparent; padding: 6px 8px; font: 600 17px var(--ui); white-space: nowrap; }
 #open:hover { border-color: var(--line); background: var(--panel); }
@@ -80,7 +92,7 @@ header.stacked.wrapped #stats { display: flex; flex-wrap: wrap; }
 header.stacked .dd { margin-top: 2px; }
 header.stacked .summary { display: grid; grid-template-columns: max-content 1fr; justify-content: start; align-items: center; gap: 0 8px; }
 header.stacked #open { margin-left: -8px; }
-header.stacked #parquet { justify-self: start; }
+header.stacked .save { justify-self: start; }
 header.stacked #stats { grid-column: 1 / -1; grid-row: 2; border-left: 0; padding-left: 0; gap: 2px 16px; }
 button.icon { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--dim); background: none; border-color: transparent; }
 button.icon:hover { color: var(--fg); border-color: var(--line); }
@@ -103,10 +115,10 @@ h2:has(.info) { display: inline-flex; align-items: center; gap: 4px; }
   margin-top: 22px; border: 2px dashed var(--line); border-radius: 18px; padding: 44px 20px; cursor: pointer;
 }
 body.dragging .drop { border-color: var(--fg); color: var(--fg); }
-#device-list { list-style: none; padding: 0; margin: 18px 0 0; text-align: left; }
-#device-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-#device-list li span { flex: 1; color: var(--dim); }
-#device-list li b { color: var(--text); }
+.sessions-list { list-style: none; padding: 0; margin: 18px 0 0; text-align: left; }
+.sessions-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sessions-list li span { flex: 1; color: var(--dim); }
+.sessions-list li b { color: var(--text); }
 
 /* ---------- dashboard ---------- */
 .tab { display: grid; grid-template-columns: clamp(280px, 26vw, 340px) minmax(0, 1fr); gap: 14px; padding: 14px clamp(10px, 2vw, 18px) 30px; }
@@ -354,20 +366,34 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 <body>
 <header>
   <div class="dd">
-    <a class="logo" href="../" title="Open the app"><img src="../icons/icon.svg" alt="strokerate.app"></a>
+    <a class="logo" href="../" title="Go to strokerate.app"><img src="../icons/icon.svg" alt="strokerate.app"></a>
     <button type="button" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">strokerate.app <span>/ dash</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="menu" id="menu" hidden>
       <nav class="tabs" id="tabs" role="tablist" hidden>
         <a role="tab" id="t-session" href="#session" aria-controls="tab-session" aria-selected="true">Session<small>Map, timeline and what the app showed</small></a>
         <a role="tab" id="t-strokes" href="#strokes" aria-controls="tab-strokes" aria-selected="false">Stroke detection<small>Tune the detector against a reference</small></a>
       </nav>
-      <a class="mi" href="../">Open the app</a>
+      <a class="mi" href="../">Go to strokerate.app</a>
     </div>
   </div>
   <div class="summary">
-    <button id="open" type="button" title="Open another session"><span id="meta"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="dd pick" id="pick" hidden>
+      <button id="open" type="button" title="Open another session" aria-haspopup="true" aria-expanded="false" aria-controls="open-menu"><span id="meta"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="menu pick-menu" id="open-menu" hidden>
+        <div id="open-list"></div>
+        <button type="button" class="mi" id="open-file">Open a session .parquet…<small>Or drop one anywhere on this page</small></button>
+        <div id="open-example"></div>
+      </div>
+    </div>
     <div class="stats" id="stats" hidden></div>
-    <button id="parquet" type="button" class="icon" title="Save this session as one GeoParquet file" aria-label="Save .parquet" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
+    <div class="dd save" id="save" hidden>
+      <button id="parquet" type="button" class="icon" title="Download this session" aria-label="Download" aria-haspopup="true" aria-expanded="false" aria-controls="save-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
+      <div class="menu" id="save-menu" hidden>
+        <button type="button" data-get="parquet">Session .parquet<small>Every sample and GPS fix, one GeoParquet file</small></button>
+        <button type="button" data-get="strokes">Per stroke (.csv)<small>One row per stroke, for a spreadsheet</small></button>
+        <button type="button" data-get="pieces">Per 500 m (.csv)<small>One row per 500 m, for a spreadsheet</small></button>
+      </div>
+    </div>
   </div>
   <input id="file" type="file" accept=".parquet" hidden>
   <div id="status" role="status"></div>
@@ -376,12 +402,13 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 
 <section id="empty">
   <h1>Session dashboard</h1>
-  <p>Look at a recorded session: the GPS track, the accelerometer, what the app showed, and how the stroke detector reads it. Everything stays in this browser.</p>
+  <p>Look at a recorded session: the GPS track, the accelerometer, what strokerate.app showed, and how the stroke detector reads it. Everything stays in this browser.</p>
   <div class="drop" id="drop" tabindex="0">
-    <b>Drop a session file here</b><br>
-    <span class="hint">The .parquet from strokerate.app's Save button</span>
+    <b>Open a session .parquet</b><br>
+    <span class="hint">Tap to choose one, or drop it here</span>
   </div>
-  <ul id="device-list"></ul>
+  <ul id="example-list" class="sessions-list"><li id="example" hidden><span><b>Example session</b> · a real outing on the water, to try the dashboard</span><button type="button" class="primary" id="example-view">View</button></li></ul>
+  <ul id="device-list" class="sessions-list"></ul>
 </section>
 
 <div id="dash" hidden>

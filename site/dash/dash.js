@@ -1,6 +1,6 @@
 // Session dashboard: map, accelerometer plots, a replay of the app's display
 // and live tuning of the stroke detector, for one recorded session.
-// Sessions come from a dropped .parquet file (the app's Save), or from this browser's own
+// Sessions come from a dropped .parquet file, the published example, or from this browser's own
 // recordings when the page runs on the same site as the app.
 import uPlot from './vendor/uplot/uPlot.esm.js';
 import { Map as MLMap, NavigationControl, AttributionControl, setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
@@ -10,7 +10,7 @@ import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
 import { splitSeconds } from '../js/speed.js';
 import { listSessions, sessionFiles, download } from '../js/recorder.js';
-import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleBand, strokeTrace } from './session.js';
+import { toCsv, readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleBand, strokeTrace } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 // vendored as plain .js files so any static host serves them with the right type
@@ -56,6 +56,7 @@ const K = () => KINDS[S.kind];
 
 const S = {
   sess: null,          // { motion, gps, meta, name }
+  key: null,           // which session is open: its id in this browser, "example", or null for a file
   t0: 0, t1: 0,        // ms
   xs: null,            // motion time in s from start
   kind: 'catch', saved: { catch: { ...CATCH_DEFAULTS }, peak: { ...DEFAULTS } }, linear: true,
@@ -77,14 +78,14 @@ const toast = (t, ms = 4000) => {
 };
 const tick = () => new Promise((r) => setTimeout(r, 30));
 
-// A session file from the app's Save button: one .parquet.
-async function openFile(list) {
+// A session file downloaded from here (or from the app's old Save button): one .parquet.
+async function openFile(list, opts = {}) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
-  if (!f) { toast('That is not a session file. Drop the .parquet from strokerate.app\'s Save button.'); return; }
+  if (!f) { toast('That is not a session .parquet. Open one downloaded from this dashboard.'); return; }
   try {
     status('Reading…'); await tick();
     const { parquetSessionFiles } = await import('../js/parquet.js');
-    await loadFiles(await parquetSessionFiles(f));
+    await loadFiles(await parquetSessionFiles(f), opts);
   } catch (e) {
     console.error(e);
     toast('Could not open that: ' + e.message, 8000);
@@ -92,11 +93,16 @@ async function openFile(list) {
 }
 
 // The session's tables (from a .parquet, or from this browser's own recordings).
-async function loadFiles(files) {
+// opts.query is what the address bar gets (?session=… or ?example), so a reload
+// or a shared link opens the same session; a dropped file gets none.
+async function loadFiles(files, opts = {}) {
   try {
     status('Reading…'); await tick();
     const sess = await readFiles(files);
+    if (opts.example || sess.meta?.source === 'example' || sess.meta?.id === 'example') sess.example = true;
+    S.key = opts.key || (sess.example ? 'example' : null);
     S.files = files;
+    history.replaceState(null, '', location.pathname + (opts.query || '') + location.hash);
     await open(sess);
   } catch (e) {
     console.error(e);
@@ -125,7 +131,7 @@ async function open(sess) {
   S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
   S.cyc = strokePhases(m, S.tuned);
-  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false;
+  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('save').hidden = false; $('pick').hidden = false; $('stats').hidden = false;
   showMeta();
   buildPlots();
   buildMap();
@@ -140,7 +146,7 @@ function showMeta() {
   const start = meta.startedAt ? new Date(meta.startedAt) : new Date(S.t0);
   const el = $('meta'); el.textContent = '';
   const b = document.createElement('b');
-  b.textContent = when(start, { year: true }) || name;
+  b.textContent = S.sess.example ? 'Example session' : when(start, { year: true }) || name;
   const sec = (S.t1 - S.t0) / 1000;
   el.append(b);
   // the technical details stay one hover away
@@ -194,6 +200,18 @@ function refreshTuned() {
   renderDisplay();
 }
 
+// Every 500 m, with when it started (s since Start) and the median rhythm of its strokes.
+function pieceRows() {
+  let at = 0;
+  return pieces(S.tuned.strokes, S.speed, S.t0, S.t1, 500).map((r) => {
+    const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
+    const rh = rhythm(S.cyc.phases.filter((p) => p.catch >= pa && p.catch < pb));
+    const row = { ...r, start: at, drive: rh.drive, recovery: rh.recovery, ratio: rh.ratio };
+    at += r.sec;
+    return row;
+  });
+}
+
 // The rower's numbers: session summary and every 500 m, from the detector's strokes and the GPS.
 function renderRower() {
   const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
@@ -213,21 +231,17 @@ function renderRower() {
     d.append(b, sp); box.append(d);
   }
   fitHeader();
-  const rows = pieces(S.tuned.strokes, S.speed, S.t0, S.t1, 500);
+  const rows = pieceRows();
   const full = rows.filter((r) => r.to - r.from >= 499);
   const best = full.length ? Math.min(...full.map((r) => r.split)) : NaN;
   const tb = $('pieces'); tb.textContent = '';
-  let at = 0;
   for (const r of rows) {
     const tr = document.createElement('tr');
-    const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
-    const rh = rhythm(S.cyc.phases.filter((p) => p.catch >= pa && p.catch < pb));
-    tr.append(cell(`${Math.round(r.from)}–${Math.round(r.to)} m`), cell(clock(at + r.sec)), cell(split(r.split), r.split === best ? 'best' : ''),
-      cell(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), cell(String(r.strokes)), cell(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'),
-      cell(Number.isFinite(rh.drive) ? rh.drive.toFixed(2) : '–'), cell(Number.isFinite(rh.ratio) ? '1 : ' + rh.ratio.toFixed(1) : '–'));
-    const start = at; tr.onclick = () => seek(start * 1000, true);
+    tr.append(cell(`${Math.round(r.from)}–${Math.round(r.to)} m`), cell(clock(r.start + r.sec)), cell(split(r.split), r.split === best ? 'best' : ''),
+      cell(fix(r.rate, 1)), cell(String(r.strokes)), cell(fix(r.mPerStroke, 1)), cell(fix(r.drive, 2)), cell(Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–'));
+    tr.onclick = () => seek(r.start * 1000, true);
     tr.dataset.sec = r.sec;
-    at += r.sec; tb.append(tr);
+    tb.append(tr);
   }
   renderStrokeTable();
   nowRow = null; rawKey = ''; renderTables();
@@ -251,12 +265,10 @@ const fix = (v, n) => (Number.isFinite(v) ? v.toFixed(n) : '–');
 
 // One row per counted stroke: the rate and split the app showed with it, and
 // drive and recovery from the stroke's phases where they could be told apart.
-function renderStrokeTable() {
-  const run = S.tuned, P = run.strokes, ph = S.cyc.phases, tb = $('stroke-rows');
-  tb.textContent = '';
+function strokeRows() {
+  const run = S.tuned, P = run.strokes, ph = S.cyc.phases, rows = [];
   const at = (t) => S.speed.dist[stepAt(t)];
   const sp = (t) => S.speed.speed[stepAt(t)];
-  const frag = document.createDocumentFragment();
   let j = 0;
   for (let i = 0; i < P.length; i++) {
     const t = P[i];
@@ -265,10 +277,18 @@ function renderStrokeTable() {
     const drive = p ? (p.release - p.catch) / 1000 : NaN, rec = p && Number.isFinite(p.next) ? (p.next - p.release) / 1000 : NaN;
     const r = rateAt(run, t), v = sp(t), d = at(t);
     const prev = i && t - P[i - 1] <= run.maxGap * 1000 ? at(P[i - 1]) : NaN;
+    rows.push({ n: i + 1, t, sec: (t - S.t0) / 1000, rate: r === null ? NaN : r, split: splitSeconds(Number.isFinite(v) ? v : null) ?? NaN, dist: d, mPerStroke: d - prev, drive, rec, ratio: rec / drive });
+  }
+  return rows;
+}
+function renderStrokeTable() {
+  const tb = $('stroke-rows'), frag = document.createDocumentFragment();
+  tb.textContent = '';
+  for (const r of strokeRows()) {
     const tr = document.createElement('tr');
-    tr.append(cell(String(i + 1)), cell(clock((t - S.t0) / 1000)), cell(r === null ? '–' : r.toFixed(1)), cell(split(splitSeconds(Number.isFinite(v) ? v : null))),
-      cell(fix(d, 0)), cell(fix(d - prev, 1)), cell(fix(drive, 2)), cell(fix(rec, 2)), cell(Number.isFinite(rec / drive) ? '1 : ' + (rec / drive).toFixed(1) : '–'));
-    tr.onclick = () => seek(t - S.t0, true);
+    tr.append(cell(String(r.n)), cell(clock(r.sec)), cell(fix(r.rate, 1)), cell(split(Number.isFinite(r.split) ? r.split : null)),
+      cell(fix(r.dist, 0)), cell(fix(r.mPerStroke, 1)), cell(fix(r.drive, 2)), cell(fix(r.rec, 2)), cell(Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–'));
+    tr.onclick = () => seek(r.t - S.t0, true);
     frag.append(tr);
   }
   tb.append(frag);
@@ -1170,7 +1190,34 @@ const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeou
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('empty').hidden = false; setPlay(false); fitHeader(); } else $('file').click(); });
+// The date in the top bar is a menu of sessions: this browser's, newest first, then
+// the example, then a file. A file can also be dropped anywhere on the page.
+const openMenu = $('open-menu');
+function setOpenMenu(open) {
+  openMenu.hidden = !open; $('open').setAttribute('aria-expanded', String(open));
+  if (open) fillOpenMenu();
+}
+async function fillOpenMenu() {
+  let list = [];
+  try { list = await listSessions(); } catch (e) {}
+  const box = $('open-list'), ex = $('open-example'); box.textContent = ''; ex.textContent = '';
+  const item = (title, sub, current, fn, to = box) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.append(title);
+    if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.append(sm); }
+    if (current) b.setAttribute('aria-current', 'true');
+    b.onclick = () => { setOpenMenu(false); fn(); };
+    to.append(b);
+  };
+  const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
+  if (list.length) head('In this browser');
+  for (const x of list) item(when(new Date(x.startedAt)), sessionLine(x), S.key === x.id, () => openDevice(x));
+  if (!$('example').hidden) item('Example session', null, S.key === 'example', openExample, ex);
+}
+$('open').addEventListener('click', (e) => { e.stopPropagation(); setSaveMenu(false); setOpenMenu(openMenu.hidden); });
+$('open-file').addEventListener('click', () => { setOpenMenu(false); $('file').click(); });
+document.addEventListener('click', (e) => { if (!openMenu.hidden && !openMenu.contains(e.target)) setOpenMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !openMenu.hidden) { setOpenMenu(false); $('open').focus(); } });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) openFile($('file').files); $('file').value = ''; });
@@ -1215,9 +1262,55 @@ async function saveParquet(files) {
     toast('Saving failed: ' + e.message, 8000);
   }
 }
-$('parquet').addEventListener('click', () => { if (S.files) saveParquet(S.files); });
+
+// The two summary tables as CSV, with the numbers the tables show (the detector
+// as tuned on the Stroke detection tab). Plain numbers in their units, so a
+// spreadsheet can work with them; splits also as m:ss.s to read.
+// Slower than 10:00 /500 m the app shows -:--.-, so the CSV leaves those empty too.
+const splitSec = (v) => (Number.isFinite(v) && v < 600 ? v : NaN);
+const splitText = (v) => (Number.isFinite(splitSec(v)) ? split(v) : '');
+const STROKE_CSV = [
+  ['stroke', (r) => r.n], ['time_s', (r) => r.sec, 2], ['rate_spm', (r) => r.rate, 1],
+  ['split_s_per_500m', (r) => splitSec(r.split), 1], ['split', (r) => splitText(r.split)],
+  ['distance_m', (r) => r.dist, 1], ['m_per_stroke', (r) => r.mPerStroke, 2],
+  ['drive_s', (r) => r.drive, 2], ['recovery_s', (r) => r.rec, 2], ['recovery_per_drive', (r) => r.ratio, 2],
+];
+const PIECE_CSV = [
+  ['from_m', (r) => r.from, 0], ['to_m', (r) => r.to, 0], ['start_s', (r) => r.start, 2], ['elapsed_s', (r) => r.sec, 2],
+  ['split_s_per_500m', (r) => splitSec(r.split), 1], ['split', (r) => splitText(r.split)], ['rate_spm', (r) => r.rate, 1],
+  ['strokes', (r) => r.strokes], ['m_per_stroke', (r) => r.mPerStroke, 2],
+  ['drive_s', (r) => r.drive, 2], ['recovery_s', (r) => r.recovery, 2], ['recovery_per_drive', (r) => r.ratio, 2],
+];
+function saveCsv(kind) {
+  const base = S.sess.example ? 'strokerate-example' : (S.sess.name || 'strokerate-session').replace(/\.parquet$/i, '');
+  const name = base + (kind === 'strokes' ? '-per-stroke.csv' : '-per-500m.csv');
+  const text = kind === 'strokes' ? toCsv(STROKE_CSV, strokeRows()) : toCsv(PIECE_CSV, pieceRows());
+  download([new File([text], name, { type: 'text/csv' })]);
+  toast('Saved ' + name + ' to your downloads');
+}
+const saveMenu = $('save-menu');
+function setSaveMenu(open) {
+  saveMenu.hidden = !open; $('parquet').setAttribute('aria-expanded', String(open));
+  // It hangs from the button's right edge; on a phone, where the button sits further
+  // left, it moves right just enough to stay on screen.
+  saveMenu.style.right = '';
+  if (open) { const r = saveMenu.getBoundingClientRect(); if (r.left < 8) saveMenu.style.right = (r.left - 8) + 'px'; }
+}
+$('parquet').addEventListener('click', (e) => { e.stopPropagation(); setSaveMenu(saveMenu.hidden); });
+document.addEventListener('click', (e) => { if (!saveMenu.hidden && !saveMenu.contains(e.target)) setSaveMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !saveMenu.hidden) { setSaveMenu(false); $('parquet').focus(); } });
+for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click', () => {
+  setSaveMenu(false);
+  if (!S.sess) return;
+  if (b.dataset.get === 'parquet') saveParquet(S.files); else saveCsv(b.dataset.get);
+});
 
 // sessions recorded in this browser (on strokerate.app itself)
+const sessionLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · ');
+async function openDevice(x) {
+  setPlay(false);
+  loadFiles(await sessionFiles(x), { query: '?session=' + encodeURIComponent(x.id), key: x.id });
+}
 async function listDevice() {
   let list = [];
   try { list = await listSessions(); } catch (e) { return; }
@@ -1230,14 +1323,42 @@ async function listDevice() {
     const b = document.createElement('b');
     b.textContent = when(new Date(x.startedAt));
     const sp = document.createElement('span');
-    sp.append(b, ' · ' + [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · '));
+    sp.append(b, ' · ' + sessionLine(x));
     const view = document.createElement('button'); view.type = 'button'; view.className = 'primary'; view.textContent = 'View';
-    view.onclick = async () => loadFiles(await sessionFiles(x));
-    const pq = document.createElement('button'); pq.type = 'button'; pq.textContent = 'Save .parquet';
-    pq.title = 'One file: every sample, GPS as GeoParquet points, session info in the metadata';
-    pq.onclick = async () => saveParquet(await sessionFiles(x));
-    li.append(sp, view, pq); ul.append(li);
+    view.onclick = () => openDevice(x);
+    li.append(sp, view); ul.append(li);
   }
+  return list;
+}
+
+// The example session, published with the site: always on offer, also offline
+// once fetched (the browser's cache). Its row hides if the file isn't there.
+const EXAMPLE_URL = '../public/example-session.parquet';
+async function openExample() {
+  setPlay(false);
+  try {
+    status('Fetching the example…'); await tick();
+    const res = await fetch(EXAMPLE_URL);
+    if (!res.ok) throw new Error('the example is not available (' + res.status + ')');
+    await openFile([new File([await res.blob()], 'strokerate-example.parquet')], { query: '?example', example: true });
+  } catch (e) {
+    console.error(e);
+    toast('Could not open the example: ' + e.message, 8000);
+  }
+}
+$('example-view').addEventListener('click', openExample);
+fetch(EXAMPLE_URL, { method: 'HEAD' }).then((r) => { $('example').hidden = !r.ok; }, () => {});
+
+// Opened from the app's View button (?session=<id>), or a reload of an example (?example).
+async function openFromAddress() {
+  const q = new URLSearchParams(location.search);
+  if (q.has('example')) { $('example').hidden = false; return openExample(); }
+  const id = q.get('session');
+  const list = await listDevice();
+  if (id === null) return;
+  const x = (list || []).find((s) => s.id === id);
+  if (x) openDevice(x);
+  else toast('That session is not in this browser. Sessions stay on the phone they were rowed with.', 8000);
 }
 
 // the menu under strokerate.app / dash: the views and the way back to the app
@@ -1326,7 +1447,7 @@ applySizes();
 loadParams();
 buildParams();
 showTab();
-listDevice();
+openFromAddress();
 
 // The top bar is one line when everything fits. If it doesn't, it stacks: menu,
 // date and Save on the first line, the totals on the second (header.stacked).

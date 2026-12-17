@@ -184,22 +184,31 @@ const MOTION_COLS = ['t_ms', ...MOTION];
 const GPS_COLS = ['t_ms', 'recv_ms', 'lat', 'lon', ...GPS];
 export async function parquetSessionFiles(file) {
   const buf = await file.arrayBuffer();
-  const md = parquetMetadata(buf);
+  // The messages are for people: they name what is wrong with the file, not the reader's internals.
+  let md;
+  try { md = parquetMetadata(buf); }
+  catch (e) { throw new Error('This file is not a readable .parquet. It may be damaged, or cut off in the download'); }
   let info = {};
   for (const kv of md.key_value_metadata || []) {
     if (kv.key === 'strokerate') { try { info = JSON.parse(kv.value); } catch (e) { info = {}; } }
   }
-  if (info.format !== 'strokerate-session') throw new Error('This .parquet is not a strokerate session');
-  const rows = await parquetReadObjects({
+  if (info.format !== 'strokerate-session') throw new Error('This is not a session .parquet from strokerate.app');
+  if (info.format_version > FORMAT_VERSION) throw new Error('This session was saved by a newer strokerate.app. Reload the page to update it, then try again');
+  const have = new Set((md.schema || []).map((c) => c.name));
+  const missing = ['time', 'gx', 'gy', 'gz'].filter((c) => !have.has(c));
+  if (missing.length) throw new Error('This strokerate session is missing the ' + missing.join(', ') + ' column' + (missing.length > 1 ? 's' : '') + ', so it cannot be shown');
+  let rows;
+  try { rows = await parquetReadObjects({
     file: buf,
-    columns: ['time', 'interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'rot_alpha', 'rot_beta', 'rot_gamma', 'gps_time', 'gps_fix_time', 'lat', 'lon', ...GPS],
+    columns: ['time', 'interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'rot_alpha', 'rot_beta', 'rot_gamma', 'gps_time', 'gps_fix_time', 'lat', 'lon', ...GPS].filter((c) => have.has(c)),
     parsers: { timestampFromMicroseconds: (us) => Number(us) / 1000, timestampFromMilliseconds: (ms) => Number(ms) },
-  });
+  }); }
+  catch (e) { throw new Error('This strokerate session could not be read. Part of the file may be damaged'); }
   const v = (x, n) => (x === null || x === undefined || !Number.isFinite(x) ? '' : n === undefined ? String(Math.round(x * 1e4) / 1e4) : x.toFixed(n));
   const m = [MOTION_COLS.join(',')], g = [GPS_COLS.join(',')];
   for (const r of rows) {
-    if (r.gx !== null || r.ax !== null || r.interval_ms !== null) m.push([v(r.time, 1), ...MOTION.map((c) => v(r[c]))].join(','));
-    if (r.gps_time !== null) g.push([v(r.gps_fix_time, 0), v(r.gps_time, 0), v(r.lat, 7), v(r.lon, 7), ...GPS.map((c) => v(r[c]))].join(','));
+    if (r.gx != null || r.ax != null || r.interval_ms != null) m.push([v(r.time, 1), ...MOTION.map((c) => v(r[c]))].join(','));
+    if (r.gps_time != null) g.push([v(r.gps_fix_time, 0), v(r.gps_time, 0), v(r.lat, 7), v(r.lon, 7), ...GPS.map((c) => v(r[c]))].join(','));
   }
   const base = (file.name || 'strokerate-session.parquet').replace(/\.parquet$/i, '');
   const text = (t) => async () => t;
