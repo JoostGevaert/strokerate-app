@@ -689,7 +689,11 @@ function renderCycle() {
     u.setScale('x', { min: 0, max: X });
     const f = (v) => (Number.isFinite(v) ? v.toFixed(2) + ' s' : '–');
     $('rhythm').textContent = '';
-    for (const [v, l] of [[f(r.drive), 'drive'], [f(r.recovery), 'recovery'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–', 'rate spm']]) {
+    // metres per stroke: GPS distance from catch to next catch, median over the same strokes
+    const D = S.speed.dist, dAt = (t) => D[Math.min(D.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)))];
+    const per = sel.filter((p) => Number.isFinite(p.next)).map((p) => dAt(p.next) - dAt(p.catch)).filter((d) => Number.isFinite(d) && d > 0).sort((a, b) => a - b);
+    const mps = per.length ? per[per.length >> 1] : NaN;
+    for (const [v, l] of [[f(r.drive), 'drive'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [Number.isFinite(mps) ? mps.toFixed(1) : '–', 'm/stroke'], [band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–', 'rate spm']]) {
       const d = document.createElement('div'); d.className = 'stat';
       const b = document.createElement('b'); b.textContent = v;
       const sp = document.createElement('span'); sp.textContent = l;
