@@ -883,7 +883,9 @@ async function buildMap() {
   if (S.sess !== sess) return; // another session was opened, or the list, while the style loaded
   const map = S.map = new MLMap({ container: 'map', style, center: pts.length ? [pts[0].lon, pts[0].lat] : [5, 52], zoom: pts.length ? 13 : 6, attributionControl: false });
   map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
-  map.addControl(new AttributionControl({ compact: true, customAttribution: style === BLANK ? 'No background map here' : 'OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors' }));
+  // OpenStreetMap's credit comes with the style itself (not repeated here). Compact: it shows
+  // when the map opens and folds into the (i) once the map is touched, as OSM's guidelines allow.
+  map.addControl(new AttributionControl({ compact: true, customAttribution: style === BLANK ? 'No background map here' : undefined }));
   if (!pts.length) return;
   let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
   for (const f of pts) { w = Math.min(w, f.lon); e = Math.max(e, f.lon); so = Math.min(so, f.lat); n = Math.max(n, f.lat); }
