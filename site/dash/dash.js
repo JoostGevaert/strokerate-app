@@ -660,7 +660,8 @@ function renderCycle() {
     const r = rhythm(sel);
     const first = cycleBand(S.cyc, sel, [0]);
     const dur = cur ? (cur.next - cur.catch) / 1000 : 0;
-    const X = Math.max(first ? first.T : 0, dur) || 1, N = 160;
+    // the axis ends at the next catch: this stroke's when there is one, else the band's typical one
+    const X = (cur ? dur : first ? first.T : 0) || 1, N = 160;
     const xs = Array.from({ length: N }, (_, j) => X * j / (N - 1));
     const band = first ? cycleBand(S.cyc, sel, xs) : null;
     S.cycle = band && { T: band.T, release: band.release, cur: cur && { T: dur, release: (cur.release - cur.catch) / 1000 } };
@@ -690,19 +691,25 @@ function drawCycleBands(u) {
   c.fillStyle = 'rgba(60,200,255,.13)'; c.fillRect(x0, top, xr - x0, h);
   c.fillStyle = '#3cc8ff'; c.fillRect(x0, top, 1.5 * dpr, h); c.fillRect(x1 - 1.5 * dpr, top, 1.5 * dpr, h);
   c.fillStyle = 'rgba(60,200,255,.6)'; c.fillRect(xr - 0.5 * dpr, top, dpr, h);
-  c.font = `600 ${11 * dpr}px Barlow, system-ui`; c.textBaseline = 'top';
-  c.fillStyle = '#3cc8ff'; c.textAlign = 'left'; c.fillText('CATCH', x0 + 4 * dpr, top + 3 * dpr);
-  c.textAlign = 'left'; c.fillText('RELEASE', xr + 4 * dpr, top + 3 * dpr);
-  c.textAlign = 'right'; c.fillText('NEXT', x1 - 4 * dpr, top + 3 * dpr); c.fillText('CATCH', x1 - 4 * dpr, top + 17 * dpr);
-  // the phases along the bottom, clear of the labels of the lines
-  c.textBaseline = 'bottom'; c.textAlign = 'center';
-  c.fillText('DRIVE', (x0 + xr) / 2, top + h - 4 * dpr);
-  c.fillStyle = '#9aa080'; c.fillText('RECOVERY', (xr + x1) / 2, top + h - 4 * dpr);
-  if (Number.isFinite(S.cycleAt)) { // the playhead
+  if (Number.isFinite(S.cycleAt)) { // the playhead, under the labels
     const xp = u.valToPos(S.cycleAt, 'x', true);
-    c.strokeStyle = '#f4f7e0'; c.lineWidth = dpr; c.setLineDash([3 * dpr, 3 * dpr]);
-    c.beginPath(); c.moveTo(xp, top); c.lineTo(xp, top + h); c.stroke();
+    c.strokeStyle = 'rgba(244,247,224,.7)'; c.lineWidth = dpr; c.setLineDash([3 * dpr, 3 * dpr]);
+    c.beginPath(); c.moveTo(xp, top); c.lineTo(xp, top + h); c.stroke(); c.setLineDash([]);
   }
+  // labels on a dark backing, so lines and curves never run through the text
+  c.font = `600 ${11 * dpr}px Barlow, system-ui`; c.textBaseline = 'middle';
+  const label = (t, x, y, align, color) => {
+    const w = c.measureText(t).width, pad = 3 * dpr, lh = 14 * dpr;
+    const left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+    c.fillStyle = 'rgba(16,17,8,.85)'; c.fillRect(left - pad, y - lh / 2, w + 2 * pad, lh);
+    c.fillStyle = color; c.textAlign = align; c.fillText(t, x, y);
+  };
+  const blue = '#3cc8ff', y1 = top + 10 * dpr, y2 = top + 24 * dpr, yb = top + h - 10 * dpr;
+  label('CATCH', x0 + 5 * dpr, y1, 'left', blue);
+  label('RELEASE', xr + 5 * dpr, y1, 'left', blue);
+  label('NEXT', x1 - 5 * dpr, y1, 'right', blue); label('CATCH', x1 - 5 * dpr, y2, 'right', blue);
+  label('DRIVE', (x0 + xr) / 2, yb, 'center', blue);
+  label('RECOVERY', (xr + x1) / 2, yb, 'center', '#9aa080');
   c.restore();
 }
 
