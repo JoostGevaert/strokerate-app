@@ -939,6 +939,8 @@ function sizeFrame() {
     if (Math.abs(parseFloat(f.style.width || 0) - fw) > 0.5) f.style.width = fw + 'px';
   } else if (f.style.width) f.style.width = '';
   const k = f.clientWidth / w;
+  // the corners scale with the phone, like a real one (about 9% of its short side)
+  f.style.borderRadius = Math.max(8, Math.round(Math.min(w, h) * k * 0.09)) + 'px';
   Object.assign($('appframe').style, { width: w + 'px', height: h + 'px', transform: `scale(${k})` });
 }
 new ResizeObserver(sizeFrame).observe($('frame'));
