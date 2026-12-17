@@ -16,9 +16,10 @@
 //    forward, dip -> hump is quicker than hump -> next dip. Each stroke casts a
 //    vote; the phone doesn't move in the boat, so the direction only changes
 //    on a strong majority;
-// 6. every dip, seen the forward way round, is a catch, and counts as a stroke.
-//    It is known about 0.3 s after it happens (once the signal has risen the
-//    swing above it). The heavy smoothing runs about 0.2 s behind the boat, so
+// 6. a dip, seen the forward way round, followed within MAX_DRIVE by a push
+//    at least MIN_STROKE higher is a catch and its drive: one stroke. It is
+//    known once the push is over, about a second after the catch, and counted
+//    at the catch. The heavy smoothing runs about 0.2 s behind the boat, so
 //    the catch's time is then taken from a lightly smoothed copy of the signal:
 //    its lowest point in the CATCH_LOOKBACK before the smoothed dip.
 // 7. at the start, the strokes rowed before the forward direction was known
@@ -40,6 +41,8 @@ export const DEFAULTS = Object.freeze({
   SWING_FRACTION: 0.5,   // ... or this fraction of the recent top-to-bottom height
   SWING_HALF_LIFE: 4,    // s, how fast that height forgets a big stroke
   ORIENT_VOTES: 30,      // votes kept for the forward direction; it flips at half this
+  MIN_STROKE: 1.5,       // m/s² from the catch's dip up to the drive's push
+  MAX_DRIVE: 2.0,        // s from the catch's dip to the push, at most
   RATE_STROKES: 3,       // the rate is the average over this many strokes (rate.js)
   TAU_FAST: 0.05,        // s, light low-pass used only to time the catch
   CATCH_LOOKBACK: 0.5,   // s before the smoothed dip searched for the actual catch
@@ -139,11 +142,21 @@ export class CatchDetector {
       while (this.early.length && this.early[0].t < turn.t - 3000 * this.p.MAX_GAP) this.early.shift();
       return null;
     }
-    // just found which way is forward: the catches seen so far count too
-    const turns = before === 0 ? [...this.early, turn] : [turn];
+    // just found which way is forward: the strokes seen so far count too
+    const turns = before === 0 ? [...this.early, turn] : this.turns.slice(-2);
     this.early = [];
-    for (const tp of turns) if (tp.kind === -this.orient) this.count1(tp.t);
+    for (let i = 1; i < turns.length; i++) this.stroke(turns[i - 1], turns[i]);
     return this.added.length ? this.added[this.added.length - 1] : null;
+  }
+
+  // A stroke is a catch (a dip, seen forward) followed by the drive's push (a
+  // top) soon after and clearly higher. Light dips while paddling or drifting,
+  // with no drive behind them, don't count.
+  stroke(dip, top) {
+    const o = this.orient;
+    if (dip.kind !== -o || top.kind !== o) return;
+    if (top.t - dip.t > 1000 * this.p.MAX_DRIVE || o * (top.v - dip.v) < this.p.MIN_STROKE) return;
+    this.count1(dip.t);
   }
 
   count1(dipAt) {

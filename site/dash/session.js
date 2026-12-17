@@ -308,7 +308,7 @@ export function pieces(strokes, sp, t0, t1, every = 500) {
 // stroke: the catch dip comes shortly before the drive's push, so going forward
 // the lowest point is followed quickly by the highest, and the other way round slowly.
 // Estimates from one accelerometer, not oar angles: expect a few tenths of a second.
-export function strokePhases(m, run, { tau = 0.06, maxGap = 6000, minSwing = 2.5 } = {}) {
+export function strokePhases(m, run, { tau = 0.06, maxGap = 6000, minSwing = 1.0 } = {}) {
   const n = m.n, a = new Float32Array(n);
   let s = 0;
   for (let i = 0; i < n; i++) {
@@ -330,8 +330,11 @@ export function strokePhases(m, run, { tau = 0.06, maxGap = 6000, minSwing = 2.5
     vote[k] = lead < 0.5 * T ? 1 : -1;
   }
   const out = [];
-  for (let k = 1; k + 1 < K; k++) {
-    const T = Math.min(P[k] - P[k - 1], P[k + 1] - P[k]); if (T > maxGap) continue;
+  for (let k = 0; k < K; k++) {
+    // the stroke's length from its neighbours in the same piece; a stroke on its
+    // own (the first after a pause) is taken as 3 s
+    const gaps = [k > 0 ? P[k] - P[k - 1] : Infinity, k + 1 < K ? P[k + 1] - P[k] : Infinity].filter((g) => g <= maxGap);
+    const T = gaps.length ? Math.min(...gaps) : 3000;
     let v = 0;
     for (let j = Math.max(0, k - 4); j <= Math.min(K - 1, k + 4); j++) if (Number.isFinite(vote[j])) v += vote[j];
     const o = v >= 0 ? 1 : -1, g = (i) => a[i] * o;

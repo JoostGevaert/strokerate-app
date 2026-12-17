@@ -23,6 +23,8 @@ const CATCH_PARAMS = [
   ['SWING_FRACTION', 'Swing fraction', '... or this × the recent top-to-bottom height, if more.', 0.1, 0.9, 0.05],
   ['SWING_HALF_LIFE', 'Height half-life', 's. How fast that height forgets a big stroke.', 0.5, 15, 0.5],
   ['MIN_GAP', 'Minimum gap', 's between catches (1.0 = 60 spm max).', 0.5, 3, 0.05],
+  ['MIN_STROKE', 'Minimum stroke', 'm/s² from the catch dip up to the drive push. Lighter dips, with no drive behind them, are not strokes.', 0, 5, 0.1],
+  ['MAX_DRIVE', 'Longest drive', 's from the catch dip to the push.', 0.8, 3, 0.1],
   ['RATE_STROKES', 'Rate over', 'strokes. The rate shown is the average over this many strokes.', 1, 8, 1],
   ['TAU_SMOOTH', 'Smoothing', 's, each of the two low-pass stages. Higher = calmer, later.', 0.02, 0.5, 0.01],
   ['ORIENT_VOTES', 'Direction votes', 'Strokes of evidence kept for which way is forward; it flips at half.', 2, 60, 1],
