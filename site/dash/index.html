@@ -435,7 +435,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
     <div class="gutter g-row" id="g-dock" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" tabindex="0" title="Drag to resize · double-click to reset"></div>
     <div class="card dock">
       <div class="c-over" data-fill>
-        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag to move the playhead · Ctrl + scroll to zoom</span><span class="touch">Tap or drag to move the playhead · pinch to zoom</span></span><button type="button" id="ov-reset" hidden>Whole session</button></div>
+        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag to move the playhead · Ctrl + scroll to zoom · <kbd>←</kbd> <kbd>→</kbd> 1 s, with Shift 10 s · <kbd>[</kbd> <kbd>]</kbd> previous / next stroke · <kbd>Space</kbd> play</span><span class="touch">Tap or drag to move the playhead · pinch to zoom</span></span><button type="button" id="ov-reset" hidden>Whole session</button></div>
         <div id="overview"></div>
         <div class="ov-read"><button type="button" class="k-rate" id="ov-k-rate" aria-pressed="true" title="Hide or show the line">Stroke rate: <b id="ov-rate">--</b> spm</button><button type="button" class="k-split" id="ov-k-split" aria-pressed="true" title="Hide or show the line">Split: <b id="ov-split">-:--.-</b> /500m</button></div>
       </div>
