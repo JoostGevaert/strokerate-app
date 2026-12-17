@@ -222,6 +222,9 @@ body {
   background: var(--sheet); color: var(--sheet-fg); border: 1px solid var(--sheet-accent);
   border-radius: 12px; font: 500 14px/1.4 var(--ui);
 }
+.sessions-block { display: grid; gap: 10px; }
+.sheet .sessions-block h2 { margin: 0; }
+.sessions:empty { display: none; }
 .sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sessions li { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sheet-line); border-radius: 10px; }
 .sessions .meta { color: var(--sheet-dim); font-size: 13px; }
