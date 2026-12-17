@@ -40,6 +40,7 @@ export const DEFAULTS = Object.freeze({
   SWING_FRACTION: 0.5,   // ... or this fraction of the recent top-to-bottom height
   SWING_HALF_LIFE: 4,    // s, how fast that height forgets a big stroke
   ORIENT_VOTES: 30,      // votes kept for the forward direction; it flips at half this
+  RATE_STROKES: 3,       // the rate is the average over this many strokes (rate.js)
   TAU_FAST: 0.05,        // s, light low-pass used only to time the catch
   CATCH_LOOKBACK: 0.5,   // s before the smoothed dip searched for the actual catch
 });
@@ -78,7 +79,7 @@ export class CatchDetector {
     this.strokes = [];         // catch times, ms
     this.dips = [];            // the smoothed dips behind them, ms: steadier, so the rate uses these
     this.added = [];           // catch times counted by the last push (usually none or one)
-    this.rater = new StrokeRate({ maxGap: this.p.MAX_GAP });
+    this.rater = new StrokeRate({ maxGap: this.p.MAX_GAP, strokes: this.p.RATE_STROKES });
     this.lastStrokeAt = null;
     this.count = 0;
   }

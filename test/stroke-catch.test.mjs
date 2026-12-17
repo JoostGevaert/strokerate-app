@@ -68,10 +68,20 @@ test('catch detector: a clean synthetic stroke pattern', () => {
 
 test('stroke rate: no rate across a pause or for the first stroke after it', async () => {
   const { StrokeRate } = await import('../site/js/rate.js');
-  const r = new StrokeRate({ maxGap: 6 });
+  const r = new StrokeRate({ maxGap: 6, strokes: 1 });
   r.stroke(0); assert.equal(r.rate(100), null);
   r.stroke(2500); assert.equal(r.rate(2600), 24);
   assert.equal(r.rate(2500 + 6100), null);        // nothing for over 6 s
   r.stroke(10500); assert.equal(r.rate(10600), null);  // 8 s since the last: a pause, not 7.5 spm
   r.stroke(13000); assert.equal(r.rate(13100), 24);
+});
+
+test('stroke rate: averaged over the last 3 strokes, starting afresh after a pause', async () => {
+  const { StrokeRate } = await import('../site/js/rate.js');
+  const r = new StrokeRate({ maxGap: 6, strokes: 3 });
+  for (const t of [0, 3000, 5500]) r.stroke(t);         // 20 then 24 spm
+  assert.equal(r.rate(5600), 60000 * 2 / 5500);          // only two intervals so far
+  r.stroke(8000); r.stroke(10500);                       // 24, 24
+  assert.equal(r.rate(10600), 24);                       // the last three intervals
+  r.stroke(20000); assert.equal(r.rate(20100), null);   // after a pause
 });
