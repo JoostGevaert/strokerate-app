@@ -293,7 +293,7 @@ function playheadHook(u) {
 function clickToSeek(u, scrub = false) {
   let down = null, dragging = false, raf = 0, last = null;
   const at = (e) => u.posToVal(e.clientX - u.over.getBoundingClientRect().left, 'x');
-  const go = (e) => { const v = at(e); if (Number.isFinite(v)) seek(Math.max(0, v) * 1000, true); };
+  const go = (e) => { if (u.pinching) return; const v = at(e); if (Number.isFinite(v)) seek(Math.max(0, v) * 1000, true); };
   u.over.addEventListener('pointerdown', (e) => {
     down = e.clientX; dragging = false;
     if (scrub) { u.over.setPointerCapture(e.pointerId); go(e); }
@@ -310,6 +310,73 @@ function clickToSeek(u, scrub = false) {
   });
   u.over.addEventListener('pointercancel', () => { down = null; dragging = false; });
   if (scrub) u.over.style.cursor = 'ew-resize';
+}
+
+// Horizontal zoom on the stroke rate and split plot (S.ovView = [from, to] s, or
+// null for the whole session). Ctrl + scroll zooms around the pointer (a touchpad
+// pinch arrives as Ctrl + scroll too), two fingers pinch on a touch screen,
+// Shift + scroll or a sideways scroll pans. Double-click or "Whole session" resets.
+const MIN_VIEW = 30; // s
+function setOvView(v, end) {
+  if (v) {
+    let [a, b] = v; const w = Math.min(end, Math.max(MIN_VIEW, b - a));
+    if (w >= end) v = null;
+    else { a = Math.max(0, Math.min(end - w, a)); v = [a, a + w]; }
+  }
+  S.ovView = v;
+  $('ov-reset').hidden = !v;
+  S.plots.overview.setScale('x', v ? { min: v[0], max: v[1] } : { min: 0, max: end });
+}
+function zoomable(u, end) {
+  const view = () => S.ovView || [0, end];
+  const xAt = (clientX) => u.posToVal(clientX - u.over.getBoundingClientRect().left, 'x');
+  const zoomAt = (x, f) => { const [a, b] = view(); setOvView([x - (x - a) * f, x + (b - x) * f], end); };
+  const pan = (ds) => { const [a, b] = view(); if (S.ovView) setOvView([a + ds, b + ds], end); };
+  u.over.addEventListener('wheel', (e) => {
+    const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      zoomAt(xAt(e.clientX), Math.exp(e.deltaY * px * 0.002));
+    } else if (S.ovView && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) {
+      e.preventDefault();
+      const [a, b] = view(), d = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+      pan(d * px * (b - a) / u.over.clientWidth);
+    }
+  }, { passive: false });
+  // two-finger pinch (and pan) on touch screens
+  const pts = new Map(); let pinch = null;
+  u.over.style.touchAction = 'pan-y';
+  u.over.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    pts.set(e.pointerId, e.clientX);
+    if (pts.size === 2) {
+      const [x1, x2] = [...pts.values()];
+      u.pinching = true;
+      pinch = { d: Math.max(20, Math.abs(x2 - x1)), x: xAt((x1 + x2) / 2), view: view() };
+    }
+  });
+  u.over.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, e.clientX);
+    if (!pinch || pts.size !== 2) return;
+    const [x1, x2] = [...pts.values()];
+    const f = pinch.d / Math.max(20, Math.abs(x2 - x1));
+    const [a, b] = pinch.view, w = (b - a) * f;
+    // keep the point between the fingers under the fingers
+    const r = u.over.getBoundingClientRect(), frac = ((x1 + x2) / 2 - r.left) / r.width;
+    setOvView([pinch.x - frac * w, pinch.x - frac * w + w], end);
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) u.pinching = false; };
+  u.over.addEventListener('pointerup', up);
+  u.over.addEventListener('pointercancel', up);
+  u.over.addEventListener('dblclick', () => setOvView(null, end));
+  $('ov-reset').onclick = () => setOvView(null, end);
+}
+// While playing, a zoomed view moves along so the playhead stays in sight.
+function followOverview() {
+  const v = S.ovView; if (!v) return;
+  const t = S.at / 1000, w = v[1] - v[0];
+  if (t < v[0] || t > v[1]) setOvView([t - w * 0.1, t + w * 0.9], S.plots.overview.data[0].length - 1);
 }
 
 function buildPlots() {
@@ -338,7 +405,7 @@ function buildPlots() {
     width: width(ov), height: plotHeight(ov, 'overview'),
     legend: { live: false },
     cursor: { drag: { x: false, y: false }, points: { show: false } },
-    scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
+    scales: { x: { time: false, range: () => S.ovView || [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
     series: [
       {},
       { label: 'Stroke rate (spm, left)', stroke: C.fg, width: 1.25 },
@@ -347,7 +414,9 @@ function buildPlots() {
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), splitAxis],
     hooks: { draw: [playheadHook] },
   }, [sec, tunedGrid, splitGrid], ov);
+  S.ovView = null; $('ov-reset').hidden = true;
   clickToSeek(S.plots.overview, true);
+  zoomable(S.plots.overview, n - 1);
 
   // Session tab: the average stroke around the playhead
   const cy = $('cycle');
@@ -707,6 +776,7 @@ function seek(ms, fromClick) {
 }
 
 function follow(fromClick) {
+  followOverview();
   const d = S.plots.detail, r = S.plots.raw;
   const cur = d.scales.x;
   // keep the window still for clicks inside it; otherwise centre it on the playhead

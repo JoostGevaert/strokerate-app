@@ -258,6 +258,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 .u-legend .u-value { color: var(--text); font-variant-numeric: tabular-nums; display: inline-block; min-width: 7.5ch; text-align: right; white-space: pre; }
 .u-legend .u-series:first-child .u-value { min-width: 9ch; }
 .u-select { background: rgba(234, 255, 0, .12); }
+#ov-reset { padding: 3px 10px; font-size: 12px; margin-left: 10px; }
 .touch { display: none; }
 @media (hover: none) { .mouse { display: none; } .touch { display: inline; } }
 #params { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); column-gap: 18px; }
@@ -375,7 +376,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
     <div class="gutter g-row" id="g-dock" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" tabindex="0" title="Drag to resize · double-click to reset"></div>
     <div class="card dock">
       <div class="c-over" data-fill>
-        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span></div>
+        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag to move the playhead · Ctrl + scroll to zoom</span><span class="touch">Tap or drag to move the playhead · pinch to zoom</span></span><button type="button" id="ov-reset" class="mini" hidden>Whole session</button></div>
         <div id="overview"></div>
       </div>
     </div>
