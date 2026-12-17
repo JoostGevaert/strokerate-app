@@ -87,3 +87,10 @@ test('stroke cycle: catch, drive, release, recovery on real data', async () => {
     for (const p of phases) assert.ok(p.catch < p.peak && p.peak <= p.release, 'phases in order');
   }
 });
+
+test('summary CSV: numbers with a dot, unknowns empty, text quoted', async () => {
+  const { toCsv } = await import('../site/dash/session.js');
+  const out = toCsv([['n', (r) => r.n], ['rate_spm', (r) => r.rate, 1], ['note', (r) => r.note]],
+    [{ n: 1, rate: 18.25, note: 'ok' }, { n: 2, rate: NaN, note: 'a, "b"' }, { n: 3, rate: null, note: null }]);
+  assert.equal(out, 'n,rate_spm,note\n1,18.3,ok\n2,,"a, ""b"""\n3,,\n');
+});
