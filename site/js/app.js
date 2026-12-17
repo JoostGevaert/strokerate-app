@@ -75,14 +75,34 @@ function fitVal(el) {
 }
 function setStrokes(n) { const el = $('v-strokes'); el.textContent = n; fitVal(el); }
 
+// The two splits change a tenth with nearly every GPS fix, which is too busy to
+// read on the water, so they refresh once a second (wall clock, so a fast replay
+// is calm too). Losing or regaining GPS, or a jump in time (a seek), shows at once,
+// and the newest values always land within a second.
+const SPLIT_EVERY = 1000;
+let splitShown = 0, splitElapsed = -1, splitKnown = null, splitTimer = 0, splitLatest = null;
+function showSplits() {
+  const { elapsed, speed, dist } = splitLatest;
+  clearTimeout(splitTimer); splitTimer = 0;
+  splitShown = performance.now(); splitElapsed = elapsed; splitKnown = speed !== null;
+  $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
+  $('v-split').innerHTML = P(split(splitSeconds(speed)));
+  for (const id of ['v-speed', 'v-split']) fitVal($(id));
+}
+function updateSplits(v) {
+  splitLatest = v;
+  const jumped = v.elapsed < splitElapsed || v.elapsed - splitElapsed > 5;
+  if (jumped || (v.speed !== null) !== splitKnown || performance.now() - splitShown >= SPLIT_EVERY) showSplits();
+  else if (!splitTimer) splitTimer = setTimeout(showSplits, SPLIT_EVERY - (performance.now() - splitShown));
+}
+
 // The numbers on screen. rate and speed are null when unknown.
 function show({ elapsed, rate, speed, dist }) {
   $('v-time').innerHTML = P(clock(elapsed));
   $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
-  $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
-  $('v-split').innerHTML = P(split(splitSeconds(speed)));
+  updateSplits({ elapsed, speed, dist });
   $('v-dist').textContent = Math.floor(dist);
-  for (const id of ['v-time', 'v-speed', 'v-split', 'v-dist']) fitVal($(id));
+  for (const id of ['v-time', 'v-dist']) fitVal($(id));
 }
 
 function flashCatch() {
