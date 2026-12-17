@@ -65,6 +65,7 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .pick-menu { max-height: min(70vh, 520px); overflow: auto; max-width: calc(100vw - 16px); }
 .pick-menu #open-list:not(:empty) { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.pick-menu #open-example:not(:empty) { padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); }
 .pick-menu h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .menu button[aria-current="true"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
 .menu button.mi { font-weight: 500; }
@@ -376,6 +377,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <div class="menu pick-menu" id="open-menu" hidden>
         <div id="open-list"></div>
         <button type="button" class="mi" id="open-file">Open a session .parquet…<small>Or drop one anywhere on this page</small></button>
+        <div id="open-example"></div>
       </div>
     </div>
     <div class="stats" id="stats" hidden></div>
