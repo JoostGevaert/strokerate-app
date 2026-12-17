@@ -71,9 +71,12 @@ header svg { width: 16px; height: 16px; flex: none; }
 #stats .stat { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
 #stats .stat b { display: inline; font-size: 22px; }
 #stats .stat span { font-size: 10.5px; }
-/* When the bar doesn't fit on one line (set in dash.js), the summary block on the
-   right gets two lines: date and Save above, the totals below, left-aligned. */
-header.stacked { padding-block: 6px; align-items: flex-start; }
+/* When the bar doesn't fit on one line (set in dash.js), the summary block stays
+   right of the menu: date and Save on the menu's line, the totals below in rows of
+   three, left-aligned. Only if that is still too wide does the block drop below the menu. */
+header.stacked { padding-block: 6px; align-items: flex-start; flex-wrap: nowrap; }
+header.stacked.wrapped { flex-wrap: wrap; }
+header.stacked:not(.wrapped) #stats { display: grid; grid-template-columns: repeat(3, max-content); }
 header.stacked .dd { margin-top: 2px; }
 header.stacked .summary { display: grid; grid-template-columns: max-content 1fr; justify-content: start; align-items: center; gap: 0 8px; }
 header.stacked #open { margin-left: -8px; }
