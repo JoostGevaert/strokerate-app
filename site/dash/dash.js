@@ -7,9 +7,9 @@ import { Map as MLMap, NavigationControl, AttributionControl, setWorkerUrl } fro
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
-import { clock, split, when } from '../js/format.js';
+import { clock, split, when, totals } from '../js/format.js';
 import { splitSeconds } from '../js/speed.js';
-import { listSessions, sessionFiles, download } from '../js/recorder.js';
+import { listSessions, sessionFiles, deleteSession, download } from '../js/recorder.js';
 import { fileId, keepFile, listFiles, getFile, forgetFile } from './files.js';
 import { toCsv, readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleBand, strokeTrace } from './session.js';
 
@@ -116,14 +116,16 @@ async function openFile(list, opts = {}) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
   if (!f) { toast('That is not a session .parquet. Open one downloaded from this dashboard.'); return; }
   try {
+    const n = navSeq;
     status('Reading…'); await tick();
     const { parquetSessionFiles } = await import('../js/parquet.js');
     const files = await parquetSessionFiles(f);
+    if (n !== navSeq) return; // Back while this was read
     if (opts.example) { await loadFiles(files, opts); return; }
     const id = fileId(f);
     if (!(await loadFiles(files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
     const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-    keepFile(f, { startedAt: S.sess.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), strokes: st.strokes, motion: S.sess.motion.n })
+    keepFile(f, { startedAt: S.sess.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, strokes: st.strokes, motion: S.sess.motion.n })
       .catch((e) => console.warn('Could not keep the file in this browser', e));
   } catch (e) {
     console.error(e);
@@ -135,10 +137,13 @@ async function openFile(list, opts = {}) {
 // opts.query is what the address bar gets (?session=…, ?file=… or ?example), so a
 // reload opens the same session, and the browser's Back returns to the list.
 // opts.fromAddress: opened because of the address (a reload, Back), so no new history entry.
+let navSeq = 0; // counts openings and returns to the list, so a slow read that was left behind stops
 async function loadFiles(files, opts = {}) {
+  const n = ++navSeq;
   try {
     status('Reading…'); await tick();
     const sess = await readFiles(files);
+    if (n !== navSeq) return false; // Back (or another session) while this was read
     if (opts.example || sess.meta?.source === 'example' || sess.meta?.id === 'example') sess.example = true;
     S.key = opts.key || (sess.example ? 'example' : null);
     S.files = files;
@@ -155,6 +160,8 @@ async function loadFiles(files, opts = {}) {
 
 // Back to the list of sessions (the browser's Back, from a session).
 function showHome() {
+  navSeq++;
+  status('');
   setPlay(false);
   S.sess = null; S.key = null; S.files = null;
   if (S.map) { S.map.remove(); S.map = null; S.mapReady = false; }
@@ -876,7 +883,9 @@ async function buildMap() {
   if (S.sess !== sess) return; // another session was opened, or the list, while the style loaded
   const map = S.map = new MLMap({ container: 'map', style, center: pts.length ? [pts[0].lon, pts[0].lat] : [5, 52], zoom: pts.length ? 13 : 6, attributionControl: false });
   map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
-  map.addControl(new AttributionControl({ compact: true, customAttribution: style === BLANK ? 'No background map here' : 'OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors' }));
+  // OpenStreetMap's credit comes with the style itself (not repeated here). Compact: it shows
+  // when the map opens and folds into the (i) once the map is touched, as OSM's guidelines allow.
+  map.addControl(new AttributionControl({ compact: true, customAttribution: style === BLANK ? 'No background map here' : undefined }));
   if (!pts.length) return;
   let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
   for (const f of pts) { w = Math.min(w, f.lon); e = Math.max(e, f.lon); so = Math.min(so, f.lat); n = Math.max(n, f.lat); }
@@ -1356,9 +1365,9 @@ for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click',
 
 // Sessions in this browser: recorded with strokerate.app on this device, and
 // .parquet files opened here before. The home screen lists them, then the example.
-const sessionLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · ');
+const sessionLine = (x) => (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000 }) : 'not finished') || '0:00';
 const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
-const keptLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null].filter(Boolean).join(' · ');
+const keptLine = (x) => totals({ distance_m: x.distance_m, sec: x.sec });
 async function sessionsHere() {
   let rec = [], kept = [];
   try { rec = await listSessions(); } catch (e) {}
@@ -1367,7 +1376,11 @@ async function sessionsHere() {
 }
 async function openDevice(x, opts = {}) {
   setPlay(false);
-  loadFiles(await sessionFiles(x), { ...opts, query: '?session=' + encodeURIComponent(x.id), key: x.id });
+  const n = navSeq;
+  status('Reading…');
+  const files = await sessionFiles(x);
+  if (n !== navSeq) return;
+  loadFiles(files, { ...opts, query: '?session=' + encodeURIComponent(x.id), key: x.id });
 }
 async function openKept(id, opts = {}) {
   setPlay(false);
@@ -1385,7 +1398,7 @@ async function renderHome() {
     const li = document.createElement('li');
     const sp = document.createElement('span');
     const b = document.createElement('b'); b.textContent = title;
-    sp.append(b, sub ? ' · ' + sub : '');
+    sp.append(b, sub || ''); // the date over its totals
     if (file) { const f = document.createElement('small'); f.className = 'file'; f.textContent = file; sp.append(f); }
     li.append(sp);
     if (del) {
@@ -1401,9 +1414,9 @@ async function renderHome() {
     v.onclick = () => view();
     li.append(v); ul.append(li);
   };
-  for (const x of rec) row(when(new Date(x.startedAt)), sessionLine(x), () => openDevice(x));
+  for (const x of rec) row(when(new Date(x.startedAt)), sessionLine(x), () => openDevice(x), { id: x.id, fn: () => deleteSession(x.id) });
   for (const x of kept) row(keptTitle(x), keptLine(x), () => openKept(x.id), { id: x.id, fn: () => forgetFile(x.id) }, x.name);
-  if (exampleOk) row('Example session', 'a real outing on the water, to try the dashboard', openExample);
+  if (exampleOk) row('Example session', '11.88 km · 1:11:10 · 2:59.8 /500m', openExample, null, 'A real outing on the water, to try the dashboard');
 }
 
 // The example session, published with the site: always on offer, also offline

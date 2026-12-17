@@ -142,7 +142,7 @@ body {
 }
 .catch.on { animation: catch .45s ease-out; }
 /* replay: the dashboard shows a recorded session in this screen; no Start, no sessions */
-.replay .go, .replay .actions, .replay .sessions-block { display: none !important; }
+.replay .go, .replay .actions.ends, .replay .sessions-block { display: none !important; }
 @keyframes catch { from { opacity: 1; transform: scale(1.25); } to { opacity: .18; transform: scale(1); } }
 
 /* ---------- layouts (portrait first, landscape overrides) ---------- */
@@ -222,6 +222,10 @@ body {
   background: var(--sheet); color: var(--sheet-fg); border: 1px solid var(--sheet-accent);
   border-radius: 12px; font: 500 14px/1.4 var(--ui);
 }
+.sessions-block { display: grid; gap: 10px; }
+.sheet .sessions-block h2 { margin: 0; }
+.sessions:empty { display: none; }
+#hint:empty { display: none; } /* only for a message from the buttons above */
 .sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sessions li { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sheet-line); border-radius: 10px; }
 .sessions .meta { color: var(--sheet-dim); font-size: 13px; }
@@ -306,6 +310,7 @@ body {
   text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 }
+.btn[hidden] { display: none; }
 .btn:hover { border-color: var(--sheet-dim); }
 .btn:focus-visible, .sw:focus-visible { outline: 2px solid var(--sheet-accent); outline-offset: 2px; }
 .btn[aria-pressed="true"] { background: var(--sheet-fg); color: var(--sheet); border-color: var(--sheet-fg); }
@@ -342,10 +347,9 @@ body {
 .sw span { padding: 0 9px; }
 .sw[aria-pressed="true"] { border-color: var(--sheet-fg); box-shadow: inset 0 0 0 1px var(--sheet-fg); }
 
-.note { margin: 8px 0 0; color: var(--sheet-dim); line-height: 1.45; max-width: 62ch; }
-.note strong { color: var(--sheet-fg); font-weight: 600; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.actions.ends { justify-content: space-between; } /* Install on the left, Give feedback on the right */
 .hint { margin: 0; color: var(--sheet-dim); font-size: 12.5px; }
 
 @media (max-width: 420px) {
@@ -411,8 +415,8 @@ body {
     </div>
     <p class="fix" id="fix" role="status" hidden></p>
     <div class="sheet-hd">
-      <div class="brand">strokerate.app<small>Rowing computer. Mount the phone firmly, then tap Start.</small></div>
-      <button class="btn" id="close" type="button">Hide</button>
+      <div class="brand">strokerate.app<small>Mount the phone firmly, then tap Start.</small></div>
+      
     </div>
 
     <div>
@@ -447,7 +451,6 @@ body {
         <button class="sw" type="button" id="sk-hi-vis" data-skin="hi-vis"><b style="background:#ffd60a;color:#000">24</b><span>Hi-vis</span></button>
         <button class="sw" type="button" id="sk-lcd" data-skin="lcd"><b style="background:#c3cbb8;color:#121611">24</b><span>LCD</span></button>
       </div>
-      <p class="note" id="skin-note"></p>
     </div>
 
     <div class="sessions-block">
@@ -455,17 +458,15 @@ body {
       <ul class="sessions" id="sessions"></ul>
       <p class="hint" id="no-sessions">Sessions you row are kept on this phone with all their raw sensor data. Tap View to see one on the dashboard, where you can also download it.</p>
       <ul class="sessions">
-        <li><div><b>Example session</b><div class="meta">A real outing on the water, to try the dashboard</div></div><div class="actions"><a class="btn" href="dash/?example">View</a></div></li>
+        <li><div><b>Example session</b><div class="meta">11.88 km · 1:11:10 · 2:59.8 /500m<br>A real outing on the water, to try the dashboard</div></div><div class="actions"><a class="btn" href="dash/?example">View</a></div></li>
       </ul>
     </div>
 
-    <div class="actions">
-      <button class="btn" type="button" id="fs">Full screen</button>
-      <button class="btn" type="button" id="wake" aria-pressed="false">Keep screen on</button>
-      <a class="btn" href="dash/">Dashboard</a>
+    <div class="actions ends">
+      <button class="btn" type="button" id="install">Install app</button>
       <a class="btn" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a>
     </div>
-    <p class="hint" id="hint">Tap the numbers to hide or show this panel. Turn your phone to see the landscape layout.</p>
+    <p class="hint" id="hint" role="status"></p>
   </aside>
 </div>
 
@@ -476,26 +477,15 @@ body {
 
   const LAYOUTS = ['classic', 'split', 'four', 'duo', 'full'];
   const SKINS = {
-    'night-orange': { bg: '#000000', fg: '#ff8a1f', note: 'Dark with orange digits. Easy on the eyes at dawn, dusk and under cloud, and saves battery on OLED screens. In direct sun the glare on the glass washes it out sooner than a light screen.' },
-    'night-white':  { bg: '#000000', fg: '#ffffff', note: 'Dark with white digits. The most contrast a dark screen can give, still at its best out of direct sun.' },
-    'dawn-red':     { bg: '#000000', fg: '#ff3b2f', note: 'Red on black keeps your night vision for pre-dawn outings. The dimmest option, too dim for daylight.' },
-    'fluo-yellow':  { bg: '#000000', fg: '#eaff00', note: 'Highlighter yellow on black. The brightest colour after white: your eye is most sensitive to yellow-green, so it holds up best of the colours in sun.' },
-    'fluo-green':   { bg: '#000000', fg: '#39ff14', note: 'Highlighter green on black. Very bright and sits near the peak of what the eye sees best, a close second to yellow.' },
-    'fluo-pink':    { bg: '#000000', fg: '#ff40c8', note: 'Highlighter pink on black. Eye-catching, but dark for its look; one of the first to wash out in sun.' },
-    'daylight':     { bg: '#ffffff', fg: '#000000', note: 'Black on white at full brightness. The best choice in bright sun: reflections on the glass matter much less on a light screen.' },
-    'lcd':          { bg: '#c3cbb8', fg: '#121611', note: 'Looks like the reflective LCD on a classic rowing computer. Softer than Daylight, with less glare off a wet screen.' },
-    'hi-vis':       { bg: '#ffd60a', fg: '#000000', note: 'Black on yellow. Very bright and stands out in sun, like a safety vest.' },
-  };
-
-  // WCAG contrast ratio
-  const lum = (hex) => {
-    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  };
-  const contrast = (a, b) => {
-    const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
-    return (l1 + 0.05) / (l2 + 0.05);
+    'night-orange': { bg: '#000000', fg: '#ff8a1f' },
+    'night-white':  { bg: '#000000', fg: '#ffffff' },
+    'dawn-red':     { bg: '#000000', fg: '#ff3b2f' },
+    'fluo-yellow':  { bg: '#000000', fg: '#eaff00' },
+    'fluo-green':   { bg: '#000000', fg: '#39ff14' },
+    'fluo-pink':    { bg: '#000000', fg: '#ff40c8' },
+    'daylight':     { bg: '#ffffff', fg: '#000000' },
+    'lcd':          { bg: '#c3cbb8', fg: '#121611' },
+    'hi-vis':       { bg: '#ffd60a', fg: '#000000' },
   };
 
   const store = {
@@ -509,7 +499,6 @@ body {
     document.querySelectorAll('[data-layout].btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === layout)));
     document.querySelectorAll('.sw').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.skin === skin)));
     const s = SKINS[skin];
-    $('skin-note').innerHTML = `${s.note} <strong>Contrast ${contrast(s.bg, s.fg).toFixed(1)}:1.</strong>`;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = s.bg;
     store.set('sr-layout', layout);
@@ -545,39 +534,31 @@ body {
   const sheet = $('sheet'), gear = $('gear');
   const showSheet = (on) => { sheet.hidden = !on; gear.hidden = on; };
   $('screen').addEventListener('click', () => showSheet(sheet.hidden));
-  $('close').addEventListener('click', () => showSheet(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) showSheet(false); });
   gear.addEventListener('click', () => showSheet(true));
 
-  // full screen (not available on iPhone Safari)
-  $('fs').addEventListener('click', async () => {
-    const el = document.documentElement;
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (el.requestFullscreen) { await el.requestFullscreen({ navigationUI: 'hide' }); showSheet(false); }
-      else throw new Error('unsupported');
-    } catch {
-      $('hint').textContent = 'Full screen is not available here. On iPhone, use Share, then Add to Home Screen.';
+  // Install: the browser's own install prompt where it has one (Chrome, Edge,
+  // Samsung Internet); elsewhere, the steps. Gone once it runs as the installed app,
+  // which is full screen by itself.
+  let installEvt = null;
+  const inst = $('install');
+  if (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone) inst.hidden = true;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+  addEventListener('appinstalled', () => { inst.hidden = true; installEvt = null; });
+  inst.addEventListener('click', async () => {
+    if (installEvt) {
+      installEvt.prompt();
+      const { outcome } = await installEvt.userChoice;
+      installEvt = null;
+      if (outcome === 'accepted') inst.hidden = true;
+      return;
     }
-  });
-
-  // keep screen on
-  let lock = null;
-  const wakeBtn = $('wake');
-  async function setWake(on) {
-    try {
-      if (on) {
-        lock = await navigator.wakeLock.request('screen');
-        lock.addEventListener('release', () => { if (!document.hidden) wakeBtn.setAttribute('aria-pressed', 'false'); });
-      } else if (lock) { await lock.release(); lock = null; }
-      wakeBtn.setAttribute('aria-pressed', String(on));
-    } catch {
-      wakeBtn.setAttribute('aria-pressed', 'false');
-      $('hint').textContent = 'This browser would not keep the screen on.';
-    }
-  }
-  wakeBtn.addEventListener('click', () => setWake(wakeBtn.getAttribute('aria-pressed') !== 'true'));
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && wakeBtn.getAttribute('aria-pressed') === 'true') setWake(true);
+    const ua = navigator.userAgent;
+    $('hint').textContent = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document)
+      ? 'To install: tap Share, then Add to Home Screen. It then opens full screen, without the browser around it.'
+      : /Android/.test(ua)
+        ? 'To install: open the browser menu (⋮), then Install app or Add to Home screen.'
+        : 'To install: use Install in the browser menu or the address bar. Not every browser can install web apps.';
   });
 
 })();

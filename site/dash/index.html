@@ -122,7 +122,7 @@ body.dragging .drop { border-color: var(--fg); color: var(--fg); }
 .sessions-list { list-style: none; padding: 0; margin: 18px 0 0; text-align: left; }
 .sessions-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .sessions-list li span { flex: 1; color: var(--dim); }
-.sessions-list li b { color: var(--text); }
+.sessions-list li b { color: var(--text); display: block; }
 .sessions-list li .file { display: block; font-size: 12px; overflow-wrap: anywhere; }
 .list-head { margin: 22px 0 -10px; text-align: left; }
 
@@ -357,6 +357,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 }
 /* a phone on its side: too short to keep the playback bar on screen */
 @media (max-width: 900px) and (max-height: 500px) { .c-play { position: static; box-shadow: none; } }
+/* Phones: the stroke right under the map, then the timeline */
+@media (max-width: 599px) { #tab-session .c-cycle { order: 2; } #tab-session .dock { order: 3; } }
 @media (max-width: 480px) {
   .card { padding: 10px; border-radius: 12px; }
   #empty { margin-top: 4vh; }

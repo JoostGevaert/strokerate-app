@@ -3,7 +3,7 @@
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { CatchDetector } from './stroke-catch.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
-import { clock, split, when } from './format.js';
+import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listSessions, deleteSession } from './recorder.js';
 
@@ -30,7 +30,7 @@ function toast(text, ms = 7000) {
 const warnings = {};
 function warn(problem, kind) {
   const fix = $('fix');
-  warnings[kind] = problem + ' ' + howToAllow(kind);
+  warnings[kind] = problem + '\n' + howToAllow(kind); // the problem on its own line
   fix.textContent = Object.values(warnings).join('\n\n');
   fix.hidden = false;
   toast(problem + ' Tap here for how to fix it.', 10000);
@@ -225,8 +225,7 @@ async function renderSessions() {
     const st = new Date(x.startedAt);
     b.textContent = when(st);
     const meta = document.createElement('div'); meta.className = 'meta';
-    const dur = x.endedAt ? clock((Date.parse(x.endedAt) - st) / 1000) : (startedAt ? 'recording' : 'interrupted');
-    meta.textContent = [dur, x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, x.motion.toLocaleString('en') + ' motion samples', x.gps + ' GPS fixes'].filter(Boolean).join(' · ');
+    meta.textContent = x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00' : (startedAt ? 'recording' : 'interrupted');
     head.append(b, meta);
     const row = document.createElement('div'); row.className = 'actions';
     const mk = (label, fn) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = label; btn.onclick = fn; row.append(btn); return btn; };
