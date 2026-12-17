@@ -269,7 +269,8 @@ export function pieces(strokes, sp, t0, t1, every = 500) {
 // the boat decelerates hard at the catch, accelerates through the drive, and
 // the push ends at the release; the recovery runs to the next catch.
 // - catch: the deepest deceleration around each detected stroke;
-// - drive: from the catch until the boat stops accelerating (the signal drops below 0);
+// - drive: from the catch until the push is over: the acceleration has fallen back
+//   to a quarter of its peak above the stroke's mean (the mean takes out any offset);
 // - release: that moment; recovery: from there to the next catch.
 // The detector's axis sign is arbitrary, so which way is forward is decided per
 // stroke: the catch dip comes shortly before the drive's push, so in a cycle
@@ -303,8 +304,17 @@ export function strokePhases(m, run, { tau = 0.06, maxGap = 6000 } = {}) {
     for (let i = c; i < ce; i++) if (g(i) < g(c)) c = i;
     let pk = c; const pe = idx(m.t[c] + 0.6 * T);
     for (let i = c; i < pe; i++) if (g(i) > g(pk)) pk = i;
+    // the acceleration averages to zero over a stroke; the phone's signal can
+    // carry a small offset, so "stops accelerating" is measured from this stroke's mean
+    let sum = 0, cnt = 0; const ee = idx(m.t[c] + T);
+    for (let i = c; i < ee; i++) { sum += g(i); cnt++; }
+    const zero = cnt ? sum / cnt : 0;
+    // the push is over once the acceleration has fallen most of the way back:
+    // early in the recovery the boat often still gains a little speed as the
+    // rower slides forward, so waiting for it to cross zero overshoots
+    const endAt = zero + 0.25 * (g(pk) - zero);
     let r = pk; const re = idx(m.t[pk] + 0.5 * T);
-    while (r < re && g(r) >= 0) r++;
+    while (r < re && g(r) >= endAt) r++;
     out.push({ catch: m.t[c], peak: m.t[pk], release: m.t[r], next: NaN, o, catchAcc: g(c), peakAcc: g(pk) });
   }
   for (let i = 0; i + 1 < out.length; i++) {
