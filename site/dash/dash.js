@@ -202,7 +202,7 @@ function renderRower() {
     [fmtSplit(st.split), 'avg split /500m'],
     [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm'],
     [st.strokes.toLocaleString('en'), 'strokes'],
-    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'm/stroke'],
+    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke'],
   ];
   const box = $('stats'); box.textContent = '';
   for (const [v, l] of tiles) {
