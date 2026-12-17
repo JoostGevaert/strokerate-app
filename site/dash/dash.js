@@ -1179,3 +1179,33 @@ function fitHeader() {
 }
 let headerW = 0;
 new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; fitHeader(); } }).observe(document.body);
+
+// The (i) buttons: their note shows on hover and on click or tap (which keeps it
+// open until a click elsewhere, Escape, or another click on the same button).
+const tip = $('tip');
+let tipFor = null, tipPinned = false;
+function showTip(btn, pin) {
+  tipFor?.setAttribute('aria-expanded', 'false');
+  tipFor = btn; tipPinned = pin;
+  btn.setAttribute('aria-expanded', 'true');
+  tip.textContent = btn.dataset.tip; tip.hidden = false;
+  const r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+  const below = r.bottom + 8 + h <= innerHeight - 12;
+  tip.style.left = left + 'px';
+  tip.style.top = (below ? r.bottom + 8 : Math.max(12, r.top - 8 - h)) + 'px';
+}
+function hideTip() {
+  tipFor?.setAttribute('aria-expanded', 'false');
+  tipFor = null; tipPinned = false; tip.hidden = true;
+}
+for (const b of document.querySelectorAll('.info')) {
+  b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !tipPinned) showTip(b, false); });
+  b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !tipPinned && tipFor === b) hideTip(); });
+  b.addEventListener('click', (e) => { e.stopPropagation(); if (tipFor === b && tipPinned) hideTip(); else showTip(b, true); });
+  b.addEventListener('focus', () => { if (!tipFor) showTip(b, false); });
+  b.addEventListener('blur', () => { if (tipFor === b && !tipPinned) hideTip(); });
+}
+document.addEventListener('click', (e) => { if (tipFor && !tip.contains(e.target)) hideTip(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipFor) hideTip(); });
+addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);

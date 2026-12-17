@@ -85,7 +85,11 @@ button.icon svg { width: 19px; height: 19px; }
 #status { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--fg); font-size: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); transition: opacity .4s; }
 #status.out { opacity: 0; }
 #status:empty { display: none; }
-.info { display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1px solid var(--line); border-radius: 50%; font: 600 10px var(--ui); color: var(--dim); text-transform: none; letter-spacing: 0; margin-left: 4px; cursor: help; vertical-align: 1px; }
+.info { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; margin: -4px 0 -4px 2px; border: 0; border-radius: 50%; background: none; color: var(--dim); cursor: pointer; vertical-align: middle; }
+.info svg { width: 17px; height: 17px; }
+.info:hover, .info[aria-expanded="true"] { color: var(--fg); background: var(--panel); }
+.info:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+#tip { position: fixed; z-index: 60; max-width: min(340px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--text); font: 400 13px/1.45 var(--ui); text-transform: none; letter-spacing: 0; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); }
 
 /* ---------- empty state ---------- */
 #empty { max-width: 640px; margin: 8vh auto; padding: 0 20px; text-align: center; }
@@ -314,6 +318,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   </div>
   <input id="file" type="file" accept=".parquet" hidden>
   <div id="status" role="status"></div>
+  <div id="tip" role="tooltip" hidden></div>
 </header>
 
 <section id="empty">
@@ -330,7 +335,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   <section class="tab" id="tab-session" aria-labelledby="t-session">
     <aside>
     <div class="card c-display">
-      <div class="card-head"><h2>The app <span class="info" tabindex="0" title="The real app, fed with this session. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colours." aria-label="The real app, fed with this session. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colours.">i</span></h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
+      <div class="card-head"><h2>The app <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="The real app, fed with this session. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colours."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
       <div class="frame" id="frame" data-orient="portrait">
         <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this session" tabindex="-1"></iframe>
       </div>
@@ -348,7 +353,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
         </div>
       </div>
       <div class="card c-pieces" id="pieces-card" hidden>
-        <div class="plot-head"><h2>Every 500 m <span class="info" tabindex="0" title="Rate leaves out rests (gaps over 6 s). Strokes from the stroke detector; distance from the GPS." aria-label="Rate leaves out rests (gaps over 6 s). Strokes from the stroke detector; distance from the GPS.">i</span></h2><span class="grow"></span><span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> a row to jump there</span></div>
+        <div class="plot-head"><h2>Every 500 m <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="Rate leaves out rests (gaps over 6 s). Strokes from the stroke detector; distance from the GPS."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><span class="grow"></span><span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> a row to jump there</span></div>
         <div class="table-wrap"><table class="sum pieces"><thead><tr><th>Distance</th><th>Elapsed</th><th>Split</th><th>Rate</th><th>Strokes</th><th>m/stroke</th><th>Drive s</th><th>Drive : recovery</th></tr></thead><tbody id="pieces"></tbody></table></div>
       </div>
     </div>
@@ -367,7 +372,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       </div></div>
     </div>
     <div class="card c-cycle" data-fill>
-      <div class="plot-head"><h2>The stroke <span class="info" tabindex="0" title="Yellow: the stroke at the playhead, shown only when the stroke detector counted one there; the dashed line is the playhead. Band: the 20 strokes around it, 10th to 90th percentile, each stretched to their typical length; the numbers above come from these. Boat acceleration along the boat (m/s²), from catch to the next catch. The boat slows down hard at the catch as the blade goes in, speeds up through the drive, and the push ends at the release. The recovery runs to the next catch. Worked out from the phone's acceleration, so the moments are estimates to within a few tenths of a second." aria-label="Yellow: the stroke at the playhead, shown only when the stroke detector counted one there; the dashed line is the playhead. Band: the 20 strokes around it, 10th to 90th percentile, each stretched to their typical length; the numbers above come from these. Boat acceleration along the boat (m/s²), from catch to the next catch. The boat slows down hard at the catch as the blade goes in, speeds up through the drive, and the push ends at the release. The recovery runs to the next catch. Worked out from the phone's acceleration, so the moments are estimates to within a few tenths of a second.">i</span></h2><span class="grow"></span><span class="hint">Yellow: this stroke · band: the 20 around it</span></div>
+      <div class="plot-head"><h2>The stroke <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="Yellow: the stroke at the playhead, shown only when the stroke detector counted one there; the dashed line is the playhead. Band: the 20 strokes around it, 10th to 90th percentile, each stretched to their typical length; the numbers above come from these. Boat acceleration along the boat (m/s²), from catch to the next catch. The boat slows down hard at the catch as the blade goes in, speeds up through the drive, and the push ends at the release. The recovery runs to the next catch. Worked out from the phone's acceleration, so the moments are estimates to within a few tenths of a second."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><span class="grow"></span><span class="hint">Yellow: this stroke · band: the 20 around it</span></div>
       <div class="stats" id="rhythm"></div>
       <div class="caption">Boat acceleration along the boat (m/s²)</div>
       <div id="cycle"></div>
