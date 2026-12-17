@@ -362,11 +362,11 @@ function buildPlots() {
     legend: { live: true },
     series: [
       { label: 'time', value: timeVal },
-      { value: accVal, label: 'raw', stroke: C.raw, width: 1, show: $('show-raw').checked },
+      { value: accVal, label: 'raw', stroke: C.raw, width: 1, show: true },
       { value: accVal, label: 'smoothed', stroke: C.fg, width: 2 },
       { value: accVal, label: 'threshold +', stroke: 'rgba(234,255,0,.55)', width: 1, dash: [5, 4] },
       { value: accVal, label: 'threshold −', stroke: 'rgba(234,255,0,.55)', width: 1, dash: [5, 4] },
-      { value: accVal, label: 'old signal', stroke: C.old, width: 1, show: $('show-old').checked },
+      { value: accVal, label: 'old signal', stroke: C.old, width: 1, show: false },
     ],
     axes: [xAxis(), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
     hooks: {
@@ -842,8 +842,6 @@ $('fwd').addEventListener('click', () => seek(S.at + 10000));
 $('pace').addEventListener('change', () => { S.pace = +$('pace').value; });
 $('scrub').addEventListener('input', () => seek(+$('scrub').value * 1000));
 $('win').addEventListener('change', () => { S.win = +$('win').value; follow(); });
-$('show-raw').addEventListener('change', () => S.plots.detail && S.plots.detail.setSeries(1, { show: $('show-raw').checked }));
-$('show-old').addEventListener('change', () => S.plots.detail && S.plots.detail.setSeries(5, { show: $('show-old').checked }));
 document.addEventListener('keydown', (e) => {
   if (!S.sess || e.target.closest('input, select, textarea')) return;
   if (e.code === 'Space') { e.preventDefault(); setPlay(!S.play); }
