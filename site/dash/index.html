@@ -119,7 +119,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 @media (min-width: 901px) { #tab-strokes .frame[data-orient="portrait"] { width: 100%; } }
 
 /* ---------- session tab ----------
-   The phone | the map (or every 500 m) | playback and the stroke, with the timeline docked along the bottom.
+   Playback and the stroke | the map (or every 500 m) | the phone, with the timeline docked along the bottom.
    On a desktop-sized window it fills the screen and the page doesn't scroll. */
 .center { display: flex; flex-direction: column; min-width: 0; position: relative; }
 .seg2 { position: absolute; right: 10px; top: 10px; z-index: 3; display: flex; gap: 2px; padding: 3px; background: rgba(0, 0, 0, .8); border: 1px solid var(--line); border-radius: 10px; }
@@ -143,13 +143,13 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .player .transport { margin-top: 0; }
 #tab-session #clock { font: 600 30px/1 var(--num); color: var(--fg); margin: 0; }
 @media (min-width: 901px) {
-  #tab-session { --dock: clamp(190px, 28vh, 280px); grid-template-columns: auto minmax(0, 1fr) clamp(290px, 23vw, 420px); }
+  #tab-session { --dock: clamp(190px, 28vh, 280px); grid-template-columns: clamp(290px, 23vw, 420px) minmax(0, 1fr) auto; }
+  /* playback and the stroke on the left, the map in the middle, the app on the right */
+  #tab-session .right { grid-column: 1; grid-row: 1; } #tab-session .center { grid-column: 2; grid-row: 1; } #tab-session aside { grid-column: 3; grid-row: 1; }
   #tab-session .c-display { display: flex; flex-direction: column; }
   .dock { grid-column: 1 / -1; }
   /* playback below the stroke (default), above it, or the right column runs the full height */
   #tab-session[data-play="above"] .c-play { order: -1; }
-  #tab-session[data-play="tall"] .right { grid-row: 1 / 3; grid-column: 3; }
-  #tab-session[data-play="tall"] .dock { grid-column: 1 / 3; }
   #tab-session .map-wrap { display: flex; flex: 1; } #tab-session #map { flex: 1; height: auto; min-height: 300px; }
   .c-pieces .table-wrap { max-height: 60vh; overflow: auto; }
 }
