@@ -43,7 +43,9 @@ export const DEFAULTS = Object.freeze({
   ORIENT_VOTES: 30,      // votes kept for the forward direction; it flips at half this
   MIN_STROKE: 0.8,       // m/s² from the catch's dip up to the drive's push
   MAX_DRIVE: 2.0,        // s from the catch's dip to the push, at most
-  RATE_STROKES: 3,       // the rate is the average over this many strokes (rate.js)
+  RATE_STROKES: 3,
+  MAX_SAMPLE_GAP: 0.5,
+  MAX_TILT: 8,           // degrees the phone may tilt quickly before strokes around it are ignored   // s without samples that breaks off the stroke in progress       // the rate is the average over this many strokes (rate.js)
   TAU_FAST: 0.05,        // s, light low-pass used only to time the catch
   CATCH_LOOKBACK: 0.5,   // s before the smoothed dip searched for the actual catch
 });
@@ -85,6 +87,8 @@ export class CatchDetector {
     this.rater = new StrokeRate({ maxGap: this.p.MAX_GAP, strokes: this.p.RATE_STROKES });
     this.lastStrokeAt = null;
     this.count = 0;
+    this.gSlow = null;         // slow gravity, to notice the phone being moved
+    this.handledUntil = -Infinity;
   }
 
   // The swing a turning point needs, m/s².
@@ -95,12 +99,22 @@ export class CatchDetector {
   // all of them are in this.added, and the latest is returned.
   push(s) {
     this.added = [];
+    // a gap in the samples (the page was in the background, the phone busy):
+    // nothing from before it belongs to a stroke after it
+    if (this.last !== null && s.t - this.last > 1000 * this.p.MAX_SAMPLE_GAP) {
+      this.seek = 1; this.ext = -Infinity; this.turns = []; this.recent = []; this.early = [];
+    }
     const dt = this.last === null ? 0 : Math.min(0.2, Math.max(0, (s.t - this.last) / 1000));
     this.last = s.t;
     const hasLinear = s.lx !== undefined && s.lx !== null && Number.isFinite(s.lx);
     const gNow = hasLinear ? [s.ax - s.lx, s.ay - s.ly, s.az - s.lz] : [s.ax, s.ay, s.az];
     if (this.g === null) { this.g = gNow; return null; }
     this.g = this.g.map((v, i) => ema(v, gNow[i], dt, this.p.TAU_GRAVITY));
+    // the phone tilting (picked up, knocked, remounted) moves the gravity
+    // direction quickly; strokes around that are the hand, not the boat
+    this.gSlow = this.gSlow ? this.gSlow.map((v, i) => ema(v, this.g[i], dt, 5)) : this.g.slice();
+    const cos = (this.g[0] * this.gSlow[0] + this.g[1] * this.gSlow[1] + this.g[2] * this.gSlow[2]) / ((Math.hypot(...this.g) * Math.hypot(...this.gSlow)) || 1);
+    if (cos < Math.cos(this.p.MAX_TILT * Math.PI / 180)) this.handledUntil = s.t + 3000;
 
     // acceleration without gravity, then without its vertical part
     let a = hasLinear ? [s.lx, s.ly, s.lz] : [s.ax - this.g[0], s.ay - this.g[1], s.az - this.g[2]];
@@ -156,6 +170,7 @@ export class CatchDetector {
     const o = this.orient;
     if (dip.kind !== -o || top.kind !== o) return;
     if (top.t - dip.t > 1000 * this.p.MAX_DRIVE || o * (top.v - dip.v) < this.p.MIN_STROKE) return;
+    if (dip.t - 3000 < this.handledUntil) return;     // the phone was being moved
     this.count1(dip.t);
   }
 

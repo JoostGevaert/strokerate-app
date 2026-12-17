@@ -361,6 +361,10 @@ export function strokePhases(m, run, { tau = 0.06, maxGap = 6000, minSwing = 1.0
     while (r < re && g(r) >= endAt) r++;
     // too light to tell the phases apart (paddling, or easing in after a rest)
     if (g(pk) - g(c) < minSwing) continue;
+    // a gap in the samples inside the stroke: no phases to see
+    let gap = false;
+    for (let i = c + 1; i <= r && !gap; i++) gap = m.t[i] - m.t[i - 1] > 500;
+    if (gap) continue;
     out.push({ catch: m.t[c], peak: m.t[pk], release: m.t[r], next: NaN, o, catchAcc: g(c), peakAcc: g(pk) });
   }
   for (let i = 0; i + 1 < out.length; i++) {
