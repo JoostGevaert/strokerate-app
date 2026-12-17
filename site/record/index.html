@@ -303,7 +303,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
   // ---------- sessions list and export ----------
   function say(text, kind) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); }
 
-  // Saving uses the same code as the main app: one compressed .zip in Downloads.
+  // Saving uses the same code as the main app: one .parquet file in Downloads.
   async function save(sess, btn) {
     btn.disabled = true; btn.textContent = 'Saving…';
     try {
@@ -318,6 +318,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
     let list = [];
     try { list = await allSessions(); } catch (e) { say('This browser blocks storage here, so nothing can be saved. Try a normal (not private) tab.', 'bad'); }
     list.sort((a, b) => b.id.localeCompare(a.id));
+    const { when } = await import('../js/format.js');
     const ul = $('list'); ul.textContent = '';
     $('empty').hidden = list.length > 0;
     for (const x of list) {
@@ -326,7 +327,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
       const dur = x.endedAt ? clock((Date.parse(x.endedAt) - start) / 1000) : (s && s.id === x.id ? 'recording' : 'interrupted');
       const t = document.createElement('div');
       t.innerHTML = '<b></b><div class="meta"></div>';
-      t.querySelector('b').textContent = start.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      t.querySelector('b').textContent = when(start);
       t.querySelector('.meta').textContent = dur + ' · ' + x.motion.toLocaleString('en') + ' motion samples · ' + x.gps.toLocaleString('en') + ' GPS fixes';
       const row = document.createElement('div'); row.className = 'row';
       const b1 = document.createElement('button'); b1.className = 'btn primary'; b1.type = 'button'; b1.textContent = 'Save';

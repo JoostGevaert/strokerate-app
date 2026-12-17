@@ -20,20 +20,28 @@
 // Tuned on a real 71-minute single scull session (Android, Chrome, 60 Hz,
 // see test/fixtures/README.md).
 
-const TAU_GRAVITY = 1.0;   // s, gravity estimate
-const TAU_SMOOTH = 0.15;   // s, each of the two low-pass stages on the horizontal signal
-const TAU_BASE = 3.0;      // s, slow baseline removed from the fore-aft signal
-const AXIS_WINDOW = 10000; // ms of horizontal samples used to find the axis
-const MIN_GAP = 1.0;       // s between strokes (60 spm max)
-const MAX_GAP = 6.0;       // s; longer than this and the rate is unknown (10 spm min)
-const MIN_PEAK = 0.6;      // m/s², below this nothing counts as a stroke
-const PEAK_HALF_LIFE = 4;  // s, how fast the adaptive threshold forgets a big stroke
-const SWITCH_VOTES = 4;    // strokes in a row the other sign must win before switching
+// Defaults, tuned on real data. Pass an object with any of these to
+// new StrokeDetector(...) to try other values (the /dash page does).
+export const DEFAULTS = Object.freeze({
+  TAU_GRAVITY: 1.0,     // s, gravity estimate
+  TAU_SMOOTH: 0.15,     // s, each of the two low-pass stages on the horizontal signal
+  TAU_BASE: 3.0,        // s, slow baseline removed from the fore-aft signal
+  AXIS_WINDOW: 10000,   // ms of horizontal samples used to find the axis
+  MIN_GAP: 1.0,         // s between strokes (60 spm max)
+  MAX_GAP: 6.0,         // s; longer than this and the rate is unknown (10 spm min)
+  MIN_PEAK: 0.6,        // m/s², below this nothing counts as a stroke
+  PEAK_HALF_LIFE: 4,    // s, how fast the adaptive threshold forgets a big stroke
+  SWITCH_VOTES: 4,      // strokes in a row the other sign must win before switching
+  THR_FRACTION: 0.5,    // the threshold is this fraction of the running peak height
+});
 
 const ema = (prev, x, dt, tau) => prev + (x - prev) * (dt / (tau + dt));
 
 export class StrokeDetector {
-  constructor() { this.reset(); }
+  constructor(options = {}) {
+    this.p = Object.assign({}, DEFAULTS, options);
+    this.reset();
+  }
 
   reset() {
     this.last = null;          // last sample time, ms
@@ -62,7 +70,7 @@ export class StrokeDetector {
     // With the browser's own gravity-free acceleration, gravity is the difference.
     const gNow = hasLinear ? [s.ax - s.lx, s.ay - s.ly, s.az - s.lz] : [s.ax, s.ay, s.az];
     if (this.g === null) { this.g = gNow; return null; }
-    this.g = this.g.map((v, i) => ema(v, gNow[i], dt, TAU_GRAVITY));
+    this.g = this.g.map((v, i) => ema(v, gNow[i], dt, this.p.TAU_GRAVITY));
 
     // Acceleration without gravity, then without its vertical part.
     let a = hasLinear
@@ -74,17 +82,17 @@ export class StrokeDetector {
     a = a.map((v, i) => v - vert * down[i]);
 
     // Two low-pass stages: keep the stroke, drop the vibration.
-    this.f1 = this.f1 ? this.f1.map((v, i) => ema(v, a[i], dt, TAU_SMOOTH)) : a;
-    this.f2 = this.f2 ? this.f2.map((v, i) => ema(v, this.f1[i], dt, TAU_SMOOTH)) : this.f1;
+    this.f1 = this.f1 ? this.f1.map((v, i) => ema(v, a[i], dt, this.p.TAU_SMOOTH)) : a;
+    this.f2 = this.f2 ? this.f2.map((v, i) => ema(v, this.f1[i], dt, this.p.TAU_SMOOTH)) : this.f1;
     const f = this.f2;
 
     this.buf.push([s.t, f[0], f[1], f[2]]);
-    while (this.buf.length && this.buf[0][0] < s.t - AXIS_WINDOW) this.buf.shift();
+    while (this.buf.length && this.buf[0][0] < s.t - this.p.AXIS_WINDOW) this.buf.shift();
     if (!this.axis || s.t - this.axisAt > 1000) this.findAxis(s.t);
     if (!this.axis) return null;
 
     const along = f[0] * this.axis[0] + f[1] * this.axis[1] + f[2] * this.axis[2];
-    this.base = ema(this.base, along, dt, TAU_BASE);
+    this.base = ema(this.base, along, dt, this.p.TAU_BASE);
     const x = along - this.base;
     const hits = [0, 1].map((k) => {
       this.sig[k] = k === 0 ? x : -x;
@@ -103,7 +111,7 @@ export class StrokeDetector {
         if (hit !== null && this.lastStrokeAt !== null && hit - this.lastStrokeAt < 0.6 * typical) hit = null;
       }
     }
-    if (hit !== null && this.lastStrokeAt !== null && (hit - this.lastStrokeAt) / 1000 < MIN_GAP) hit = null;
+    if (hit !== null && this.lastStrokeAt !== null && (hit - this.lastStrokeAt) / 1000 < this.p.MIN_GAP) hit = null;
     if (hit !== null) {
       this.lastStrokeAt = hit;
       this.count++;
@@ -111,19 +119,22 @@ export class StrokeDetector {
     return hit;
   }
 
+  // Current threshold for one sign of the fore-aft signal, m/s².
+  threshold(k) { return Math.max(this.p.MIN_PEAK, this.peak[k] * this.p.THR_FRACTION); }
+
   // Peak detection with hysteresis on one sign of the fore-aft signal.
   detect(k, t, dt) {
     const v = this.sig[k], st = this.state[k];
-    const thr = Math.max(MIN_PEAK, this.peak[k] * 0.5);
+    const thr = this.threshold(k);
     const prev = this.strokes[k][this.strokes[k].length - 1];
-    this.peak[k] *= Math.pow(0.5, dt / PEAK_HALF_LIFE);
+    this.peak[k] *= Math.pow(0.5, dt / this.p.PEAK_HALF_LIFE);
     if (st.armed) {
       if (v > thr && v > st.max) { st.max = v; st.maxAt = t; }
       // the peak is over once the signal falls back below half of it
       if (st.max > 0 && v < st.max * 0.5) {
         const at = st.maxAt, height = st.max;
         st.max = 0; st.armed = false;
-        if (prev === undefined || (at - prev) / 1000 >= MIN_GAP) {
+        if (prev === undefined || (at - prev) / 1000 >= this.p.MIN_GAP) {
           this.peak[k] = Math.max(this.peak[k], height);
           this.strokes[k].push(at);
           if (this.strokes[k].length > 12) this.strokes[k].shift();
@@ -160,7 +171,7 @@ export class StrokeDetector {
     else if (a.cv < b.cv * 0.5) want = 0;
     if (want === this.sign) { this.votes = 0; return; }
     // Before any stroke is counted there is nothing to lose by switching.
-    if (++this.votes >= SWITCH_VOTES || this.count === 0) { this.sign = want; this.votes = 0; }
+    if (++this.votes >= this.p.SWITCH_VOTES || this.count === 0) { this.sign = want; this.votes = 0; }
   }
 
   // Principal axis of the horizontal acceleration (power iteration on 3x3 covariance).
@@ -189,7 +200,7 @@ export class StrokeDetector {
     const arr = this.strokes[this.sign];
     if (arr.length < 2) return null;
     const a = arr[arr.length - 2], b = arr[arr.length - 1];
-    if ((now - b) / 1000 > MAX_GAP) return null;
+    if ((now - b) / 1000 > this.p.MAX_GAP) return null;
     return 60000 / (b - a);
   }
 }

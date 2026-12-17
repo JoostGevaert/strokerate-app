@@ -51,3 +51,6 @@ export class SpeedTracker {
 
 // 500 m split in seconds, or null when not moving.
 export const splitSeconds = (v) => (v && v > 0.3 ? 500 / v : null);
+
+// Average 500 m split over the session so far (time / distance), or null for the first 10 m.
+export const avgSplitSeconds = (elapsed, dist) => (dist >= 10 && elapsed > 0 ? elapsed * 500 / dist : null);

@@ -75,3 +75,35 @@ export async function zip(files, when = new Date()) {
   e.setUint32(12, size, true); e.setUint32(16, offset, true);
   return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
 }
+
+// Reads a .zip (as made by zip() above, or by most zip tools) and returns
+// its files as [{ name, blob }]. Handles stored and deflated entries; the
+// rest (zip64, encryption, other methods) are skipped. Zip input is untrusted:
+// sizes and offsets are checked against the file before use.
+export async function unzip(file, maxEntries = 64) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let end = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error('Not a zip file');
+  const count = Math.min(dv.getUint16(end + 10, true), maxEntries);
+  let p = dv.getUint32(end + 16, true);
+  const out = [], dec = new TextDecoder();
+  for (let n = 0; n < count && p + 46 <= buf.length && dv.getUint32(p, true) === 0x02014b50; n++) {
+    const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const nameLen = dv.getUint16(p + 28, true), extra = dv.getUint16(p + 30, true), comment = dv.getUint16(p + 32, true);
+    const local = dv.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + nameLen));
+    p += 46 + nameLen + extra + comment;
+    if (flags & 1 || local + 30 > buf.length || dv.getUint32(local, true) !== 0x04034b50) continue;
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    if (start + csize > buf.length || name.endsWith('/')) continue;
+    const raw = new Blob([buf.subarray(start, start + csize)]);
+    if (method === 0) out.push({ name, blob: raw });
+    else if (method === 8) out.push({ name, blob: await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() });
+  }
+  return out;
+}

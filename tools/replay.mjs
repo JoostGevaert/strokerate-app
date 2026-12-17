@@ -1,26 +1,32 @@
 // Replay a recorded session through the stroke detector.
 //
-//   node tools/replay.mjs strokerate-<start>-motion.csv > strokes.csv
+//   node tools/replay.mjs strokerate-<start>.parquet > strokes.csv
 //
-// Reads the motion.csv from a saved session zip (or a test fixture, gzipped or
-// not) and writes one row per counted stroke: seconds from the start and the
+// Reads a saved session .parquet, or a motion.csv (from an older zip or a test
+// fixture, gzipped or not), and writes one row per counted stroke: seconds from the start and the
 // rate the display would show. Pass --no-linear to ignore the browser's
 // gravity-free acceleration, as on phones that don't give it.
 // Handy with DuckDB: SELECT round(t_s / 60) AS minute, count(*) AS strokes,
 // round(median(rate_spm), 1) AS rate FROM 'strokes.csv' GROUP BY ALL ORDER BY 1;
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { StrokeDetector } from '../site/js/stroke.js';
+import { CatchDetector } from '../site/js/stroke-catch.js';
+import { parquetSessionFiles } from '../site/js/parquet.js';
 
 const file = process.argv.find((a, i) => i > 1 && !a.startsWith('--'));
-if (!file) { console.error('usage: node tools/replay.mjs motion.csv [--no-linear]'); process.exit(1); }
+if (!file) { console.error('usage: node tools/replay.mjs session.parquet|motion.csv [--no-linear]'); process.exit(1); }
 const linear = !process.argv.includes('--no-linear');
 let raw = readFileSync(file);
 if (raw[0] === 0x1f && raw[1] === 0x8b) raw = gunzipSync(raw);
-const [head, ...lines] = raw.toString().trim().split('\n');
+let text = raw.toString();
+if (/\.parquet$/i.test(file)) {
+  const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+  text = await (await parquetSessionFiles({ name: file, arrayBuffer: async () => ab }))[0].text();
+}
+const [head, ...lines] = text.trim().split('\n');
 const col = Object.fromEntries(head.split(',').map((h, i) => [h, i]));
 
-const d = new StrokeDetector();
+const d = new CatchDetector();
 let t0 = null;
 const out = ['t_s,rate_spm'];
 for (const line of lines) {
@@ -31,7 +37,7 @@ for (const line of lines) {
   const s = { t, ax: +c[col.gx], ay: +c[col.gy], az: +c[col.gz] };
   if (linear && c[col.ax] !== '') Object.assign(s, { lx: +c[col.ax], ly: +c[col.ay], lz: +c[col.az] });
   const hit = d.push(s);
-  if (hit !== null) out.push(`${((hit - t0) / 1000).toFixed(2)},${d.rate(t)?.toFixed(1) ?? ""}`);
+  if (hit !== null) for (const h of d.added) out.push(`${((h - t0) / 1000).toFixed(2)},${h === hit ? d.rate(t)?.toFixed(1) ?? '' : ''}`);
 }
 console.log(out.join('\n'));
 console.error(`${d.count} strokes`);

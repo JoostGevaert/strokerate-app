@@ -1,9 +1,9 @@
 // Wires the sensors to the display: a session starts on a tap of Start and
 // stops on a one-second hold. During a session every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
-import { StrokeDetector } from './stroke.js';
-import { SpeedTracker, splitSeconds } from './speed.js';
-import { clock, split } from './format.js';
+import { CatchDetector } from './stroke-catch.js';
+import { SpeedTracker, splitSeconds, avgSplitSeconds } from './speed.js';
+import { clock, split, when } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listSessions, deleteSession, saveSession } from './recorder.js';
 
@@ -36,10 +36,9 @@ function onMotion(e) {
   const s = { t, ax: g.x, ay: g.y, az: g.z };
   if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
   if (detector.push(s) !== null) {
-    strokes++;
+    strokes = detector.count;   // the first strokes of a session can arrive together
     $('v-strokes').textContent = strokes;
-    const c = $('catch');
-    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+    flashCatch();
   }
 }
 
@@ -58,13 +57,21 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  $('v-time').innerHTML = P(clock((t - startedAt) / 1000));
-  const r = detector.rate(t);
-  $('v-rate').textContent = r === null ? '--' : Math.round(r);
-  const v = tracker.speed(t);
-  $('v-speed').innerHTML = P(v === null ? '-.--' : v.toFixed(2));
-  $('v-split').innerHTML = P(split(splitSeconds(v)));
-  $('v-dist').textContent = Math.floor(tracker.distance);
+  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: tracker.speed(t), dist: tracker.distance });
+}
+
+// The numbers on screen. rate and speed are null when unknown.
+function show({ elapsed, rate, speed, dist }) {
+  $('v-time').innerHTML = P(clock(elapsed));
+  $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
+  $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
+  $('v-split').innerHTML = P(split(splitSeconds(speed)));
+  $('v-dist').textContent = Math.floor(dist);
+}
+
+function flashCatch() {
+  const c = $('catch');
+  c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
 }
 
 async function keepAwake() {
@@ -78,7 +85,7 @@ async function start() {
     try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
     if (res !== 'granted') toast('Motion access was not allowed, so there is no stroke rate. ' + howToAllow('motion'), 0);
   }
-  detector = new StrokeDetector();
+  detector = new CatchDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
   strokes = 0; gotMotion = false;
   $('v-strokes').textContent = '0';
@@ -118,27 +125,29 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => { if (startedAt) recorder.flush(); });
 
 // ---------- the button: tap to start, hold to stop ----------
-const go = $('go');
+const go = $('go'), stopBtn = $('stop');
 let holdT = null, holdStart = 0, raf = 0;
 function setBtn(on) {
-  go.classList.toggle('on', on);
-  $('go-t').textContent = on ? 'Hold to stop' : 'Start';
-  $('go-fill').style.width = '0';
+  $('app').classList.toggle('recording', on);
+  $('stopbox').hidden = !on;
+  $('stop-fill').style.width = '0';
 }
+// Stop lives in the settings panel, so nothing covers the numbers while rowing,
+// and it takes a one-second hold so a stray tap can't end a session.
 function holdAnim() {
-  $('go-fill').style.width = Math.min(100, (performance.now() - holdStart) / HOLD_MS * 100) + '%';
+  $('stop-fill').style.width = Math.min(100, (performance.now() - holdStart) / HOLD_MS * 100) + '%';
   if (holdT) raf = requestAnimationFrame(holdAnim);
 }
-function cancelHold() { clearTimeout(holdT); holdT = null; cancelAnimationFrame(raf); $('go-fill').style.width = '0'; }
-go.addEventListener('pointerdown', () => {
+function cancelHold() { clearTimeout(holdT); holdT = null; cancelAnimationFrame(raf); $('stop-fill').style.width = '0'; }
+stopBtn.addEventListener('pointerdown', () => {
   if (!startedAt) return;
   holdStart = performance.now();
   holdT = setTimeout(() => { holdT = null; cancelAnimationFrame(raf); stop(); }, HOLD_MS);
   raf = requestAnimationFrame(holdAnim);
 });
-['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => go.addEventListener(ev, cancelHold));
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => stopBtn.addEventListener(ev, cancelHold));
+stopBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start(); });
-go.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- sessions in the settings sheet ----------
 let armed = null;
@@ -152,7 +161,7 @@ async function renderSessions() {
     const head = document.createElement('div');
     const b = document.createElement('b');
     const st = new Date(x.startedAt);
-    b.textContent = st.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    b.textContent = when(st);
     const meta = document.createElement('div'); meta.className = 'meta';
     const dur = x.endedAt ? clock((Date.parse(x.endedAt) - st) / 1000) : (startedAt ? 'recording' : 'interrupted');
     meta.textContent = [dur, x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, x.motion.toLocaleString('en') + ' motion samples', x.gps + ' GPS fixes'].filter(Boolean).join(' · ');
@@ -174,4 +183,21 @@ async function renderSessions() {
     li.append(head, row); ul.append(li);
   }
 }
-renderSessions();
+
+// Replay mode: inside the /dash page, which sends the numbers of a recorded
+// session instead of the sensors. Only numbers are taken from the message.
+const REPLAY = window.parent !== window && new URLSearchParams(location.search).has('replay');
+const finite = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+if (REPLAY) {
+  document.documentElement.classList.add('replay');
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (e.source !== window.parent || !d || d.type !== 'strokerate-replay') return;
+    show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0 });
+    $('v-strokes').textContent = finite(d.strokes) ?? 0;
+    if (d.catch === true) flashCatch();
+  });
+  window.parent.postMessage({ type: 'strokerate-ready' }, '*');
+} else {
+  renderSessions();
+}
