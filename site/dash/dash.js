@@ -486,6 +486,17 @@ function followOverview() {
   if (t < v[0] || t > v[1]) setOvView([t - w * 0.1, t + w * 0.9], S.plots.overview.data[0].length - 1);
 }
 
+// Stroke rate and split above the timeline's axes: at the mouse while it is over
+// the plot, else at the playhead.
+function ovReadout() {
+  const u = S.plots.overview; if (!u) return;
+  const hover = u.cursor.idx !== null && u.cursor.idx !== undefined && u.cursor.left >= 0;
+  const i = hover ? u.cursor.idx : Math.min(u.data[0].length - 1, Math.round(S.at / 1000));
+  const r = u.data[1][i], sp = u.data[2][i];
+  $('ov-rate').textContent = Number.isFinite(r) ? String(Math.round(r)) : '--';
+  $('ov-split').textContent = split(Number.isFinite(sp) ? sp : null);
+}
+
 function buildPlots() {
   for (const p of Object.values(S.plots)) p.destroy();
   S.plots = {};
@@ -505,7 +516,7 @@ function buildPlots() {
   const ov = $('overview');
   S.plots.overview = new uPlot({
     width: width(ov), height: plotHeight(ov, 'overview'),
-    legend: { live: false },
+    legend: { show: false }, // the readout above the plot names the lines (ovReadout)
     cursor: { drag: { x: false, y: false }, points: { show: false } },
     scales: { x: { time: false, range: () => S.ovView || [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
     series: [
@@ -514,7 +525,7 @@ function buildPlots() {
       { label: 'Split (/500m, right)', stroke: C.speed, width: 1, scale: 'split' },
     ],
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), splitAxis],
-    hooks: { draw: [playheadHook] },
+    hooks: { draw: [playheadHook], setCursor: [() => ovReadout()] },
   }, [sec, tunedGrid, splitGrid(n)], ov);
   S.ovView = null; $('ov-reset').hidden = true;
   clickToSeek(S.plots.overview, true);
@@ -944,6 +955,7 @@ try { const o = localStorage.getItem('strokerate-dash-orient'); if (PHONE[o]) $(
 function renderDisplay() {
   if (!S.sess) return;
   renderTables();
+  ovReadout();
   const t = S.t0 + S.at;
   $('clock').textContent = clock(S.at / 1000);
   // the session time sits centred under the slider's dot, kept inside the slider's ends
