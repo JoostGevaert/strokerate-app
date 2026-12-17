@@ -192,7 +192,7 @@ export async function parquetSessionFiles(file) {
   for (const kv of md.key_value_metadata || []) {
     if (kv.key === 'strokerate') { try { info = JSON.parse(kv.value); } catch (e) { info = {}; } }
   }
-  if (info.format !== 'strokerate-session') throw new Error('This .parquet is not a strokerate session');
+  if (info.format !== 'strokerate-session') throw new Error('This is not a session .parquet from strokerate.app');
   if (info.format_version > FORMAT_VERSION) throw new Error('This session was saved by a newer strokerate.app. Reload the page to update it, then try again');
   const have = new Set((md.schema || []).map((c) => c.name));
   const missing = ['time', 'gx', 'gy', 'gz'].filter((c) => !have.has(c));

@@ -81,7 +81,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
 // A session file downloaded from here (or from the app's old Save button): one .parquet.
 async function openFile(list, opts = {}) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
-  if (!f) { toast('That is not a session file. Drop a session .parquet downloaded from this dashboard.'); return; }
+  if (!f) { toast('That is not a session .parquet. Open one downloaded from this dashboard.'); return; }
   try {
     status('Reading…'); await tick();
     const { parquetSessionFiles } = await import('../js/parquet.js');
