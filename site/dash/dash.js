@@ -1403,7 +1403,7 @@ function togglePanel(p, hide = !hiddenPanels[p]) {
   applyPanels();
 }
 
-// The keyboard, in one place. [ ] jump a stroke; Shift + [ ] \ hide or show the panels.
+// The keyboard, in one place. ← → step 1 s (Shift 10 s, Ctrl 1 min); [ ] jump a stroke; Shift + [ ] \ hide or show the panels.
 // e.code for the panels: Shift changes e.key ({ } |), and differs per keyboard layout.
 const PANEL_KEYS = { BracketLeft: 'left', BracketRight: 'right', Backslash: 'dock' };
 document.addEventListener('keydown', (e) => {
@@ -1411,12 +1411,14 @@ document.addEventListener('keydown', (e) => {
     if (!menu.hidden) { setMenu(false); menuBtn.focus(); } else if (tipFor) hideTip();
     return;
   }
-  if (!S.sess || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea')) return;
+  if (!S.sess || e.target.closest('input, select, textarea')) return;
+  // arrows step 1 s, with Shift 10 s, with Ctrl 1 min
+  const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (dir && !e.metaKey && !e.altKey) { e.preventDefault(); seek(S.at + dir * (e.ctrlKey ? 60000 : e.shiftKey ? 10000 : 1000)); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const panel = e.shiftKey && PANEL_KEYS[e.code];
   if (panel) { if (!$('tab-session').hidden) { e.preventDefault(); togglePanel(panel); } }
   else if (e.code === 'Space') { e.preventDefault(); setPlay(!S.play); }
-  else if (e.key === 'ArrowLeft') seek(S.at - (e.shiftKey ? 10000 : 1000));
-  else if (e.key === 'ArrowRight') seek(S.at + (e.shiftKey ? 10000 : 1000));
   else if (e.key === '[') jumpStroke(-1);
   else if (e.key === ']') jumpStroke(1);
   else if (e.key === 'r' || e.key === 'R') $('rotate').click();
