@@ -19,9 +19,9 @@
 // 6. a dip, seen the forward way round, followed within MAX_DRIVE by a push
 //    at least MIN_STROKE higher is a catch and its drive: one stroke. It is
 //    known once the push is over, about a second after the catch, and counted
-//    at the catch. The heavy smoothing runs about 0.2 s behind the boat, so
-//    the catch's time is then taken from a lightly smoothed copy of the signal:
-//    its lowest point in the CATCH_LOOKBACK before the smoothed dip.
+//    at the catch. The smoothing runs a steady CATCH_DELAY behind the boat, so
+//    the catch is the smoothed dip moved back by that. (Looking for the lowest
+//    point in a lightly smoothed copy instead lands on vibration spikes.)
 // 7. at the start, the strokes rowed before the forward direction was known
 //    (the first two or three) are counted as soon as it is.
 // The rate is worked out separately, by StrokeRate (rate.js), from the dips.
@@ -46,8 +46,7 @@ export const DEFAULTS = Object.freeze({
   RATE_STROKES: 3,
   MAX_SAMPLE_GAP: 0.5,
   MAX_TILT: 8,           // degrees the phone may tilt quickly before strokes around it are ignored   // s without samples that breaks off the stroke in progress       // the rate is the average over this many strokes (rate.js)
-  TAU_FAST: 0.05,        // s, light low-pass used only to time the catch
-  CATCH_LOOKBACK: 0.5,   // s before the smoothed dip searched for the actual catch
+  CATCH_DELAY: 0.2,      // s the smoothed dip comes after the catch (measured on 16 Dec: 0.18-0.25 s)
 });
 
 import { StrokeRate } from './rate.js';
@@ -70,8 +69,6 @@ export class CatchDetector {
     this.axisAt = 0;
     this.base = 0;
     this.x = 0;                // fore-aft signal, m/s²
-    this.fast = null;          // lightly smoothed horizontal acceleration
-    this.recent = [];          // [t, lightly smoothed fore-aft] for the last few seconds
     this.early = [];           // turning points seen before the forward direction was known
     this.seek = 1;             // looking for a top (1) or a bottom (-1)
     this.ext = 0;              // the extreme so far, and when
@@ -102,7 +99,7 @@ export class CatchDetector {
     // a gap in the samples (the page was in the background, the phone busy):
     // nothing from before it belongs to a stroke after it
     if (this.last !== null && s.t - this.last > 1000 * this.p.MAX_SAMPLE_GAP) {
-      this.seek = 1; this.ext = -Infinity; this.turns = []; this.recent = []; this.early = [];
+      this.seek = 1; this.ext = -Infinity; this.turns = []; this.early = [];
     }
     const dt = this.last === null ? 0 : Math.min(0.2, Math.max(0, (s.t - this.last) / 1000));
     this.last = s.t;
@@ -123,7 +120,6 @@ export class CatchDetector {
     const vert = a[0] * down[0] + a[1] * down[1] + a[2] * down[2];
     a = a.map((v, i) => v - vert * down[i]);
 
-    this.fast = this.fast ? this.fast.map((v, i) => ema(v, a[i], dt, this.p.TAU_FAST)) : a;
     this.f1 = this.f1 ? this.f1.map((v, i) => ema(v, a[i], dt, this.p.TAU_SMOOTH)) : a;
     this.f2 = this.f2 ? this.f2.map((v, i) => ema(v, this.f1[i], dt, this.p.TAU_SMOOTH)) : this.f1;
     const f = this.f2;
@@ -135,9 +131,6 @@ export class CatchDetector {
     const along = f[0] * this.axis[0] + f[1] * this.axis[1] + f[2] * this.axis[2];
     this.base = ema(this.base, along, dt, this.p.TAU_BASE);
     const x = this.x = along - this.base;
-    const quick = this.fast[0] * this.axis[0] + this.fast[1] * this.axis[1] + this.fast[2] * this.axis[2] - this.base;
-    this.recent.push([s.t, quick]);
-    while (this.recent.length && this.recent[0][0] < s.t - 1000 * (this.p.CATCH_LOOKBACK + this.p.MAX_GAP * 2)) this.recent.shift();
     this.height *= Math.pow(0.5, dt / this.p.SWING_HALF_LIFE);
 
     // zigzag: follow the extreme until the signal turns back by a full swing
@@ -186,16 +179,8 @@ export class CatchDetector {
     this.added.push(at);
   }
 
-  // The catch itself: the lowest point (seen forward) of the lightly smoothed
-  // signal shortly before the heavily smoothed dip at t.
-  catchTime(t) {
-    let best = t, low = Infinity;
-    for (const [tt, v] of this.recent) {
-      if (tt < t - 1000 * this.p.CATCH_LOOKBACK || tt > t) continue;
-      if (this.orient * v < low) { low = this.orient * v; best = tt; }
-    }
-    return best;
-  }
+  // The catch itself: the smoothed dip at t, less the smoothing's delay.
+  catchTime(t) { return t - 1000 * this.p.CATCH_DELAY; }
 
   // One vote per turning point, from the last three: x, y and z. If x and z are
   // bottoms, forward is +x when x -> y (the drive) is quicker than y -> z.
