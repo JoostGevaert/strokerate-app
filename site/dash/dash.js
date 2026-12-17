@@ -1494,8 +1494,13 @@ function saveSizes() { store(KEYS.sizes, S.sizes); }
 const GUTTERS = {
   'g-left': { key: 'lw', panel: 'left', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: (r) => r.width * 0.45 },
   'g-right': { key: 'rw', panel: 'right', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: (r) => r.width * 0.5 },
-  'g-dock': { key: 'dock', panel: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => r.height * 0.7 },
+  'g-dock': { key: 'dock', panel: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => Math.max(190, r.height - 12 - topMin()) },
 };
+// The timeline grows only until the top row is as short as the stroke card's last step
+// (its title and two numbers) under the playback card; past that the map and the app's
+// phone get too small as well.
+const STROKE_CARD_MIN = 120; // px
+const topMin = () => Math.max(300, document.querySelector('#tab-session .c-play').offsetHeight + 14 + STROKE_CARD_MIN); // 300: with the left column hidden, for the map and the app
 const current = { lw: () => document.querySelector('#tab-session .right').offsetWidth, rw: () => $('tab-session').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
 function setSize(key, v, r) {
   const g = Object.values(GUTTERS).find((x) => x.key === key);
