@@ -197,8 +197,8 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #tab-strokes { overflow: auto; }
   #tab-strokes .c-display { --fh: calc(100svh - 52px - 24px - 74px - 96px); }
   #tab-strokes .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); margin: 0 auto; }
-  #dash > #tab-session { grid-template-rows: minmax(0, 1fr) var(--gd) var(--dock); gap: 0; } /* the gutters are the gaps */
-  #dash > #tab-session.no-dock { --gd: 40px; --dock: 0px; } #tab-session.no-dock .dock { display: none; }
+  #dash > #tab-session { grid-template-rows: minmax(0, 1fr) var(--gd) var(--dockh, var(--dock)); gap: 0; } /* the gutters are the gaps */
+  #dash > #tab-session.no-dock { --gd: 40px; --dockh: 0px; } #tab-session.no-dock .dock { display: none; }
   #g-dock { display: block; grid-column: 1 / -1; grid-row: 2; } .dock { grid-row: 3; }
   /* the phone is as tall as its card's row allows: dash.js sizes it from the card (sizeFrame) */
   #tab-session aside { height: 100%; overflow: hidden; }
