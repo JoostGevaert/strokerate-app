@@ -188,6 +188,7 @@ function renderRower() {
     const sp = document.createElement('span'); sp.textContent = l;
     d.append(b, sp); box.append(d);
   }
+  fitHeader();
   const rows = pieces(S.tuned.strokes, S.speed, S.t0, S.t1, 500);
   const full = rows.filter((r) => r.to - r.from >= 499);
   const best = full.length ? Math.min(...full.map((r) => r.split)) : NaN;
@@ -940,7 +941,7 @@ const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeou
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
+$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('empty').hidden = false; setPlay(false); fitHeader(); } else $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) openFile($('file').files); $('file').value = ''; });
@@ -1058,3 +1059,15 @@ loadParams();
 buildParams();
 showTab();
 listDevice();
+
+// The top bar is one line when everything fits. If it doesn't, it stacks: menu,
+// date and Save on the first line, the totals on the second (header.stacked).
+function fitHeader() {
+  const h = document.querySelector('header'), sum = h.querySelector('.summary');
+  h.classList.remove('stacked');
+  const a = h.querySelector('.dd').getBoundingClientRect(), b = sum.getBoundingClientRect();
+  const one = b.top < a.bottom - 4 && b.height <= 52; // same line, and the totals didn't wrap
+  h.classList.toggle('stacked', !one);
+}
+let headerW = 0;
+new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; fitHeader(); } }).observe(document.body);
