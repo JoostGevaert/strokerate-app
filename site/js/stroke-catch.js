@@ -18,7 +18,9 @@
 //    on a strong majority;
 // 6. every dip, seen the forward way round, is a catch, and counts as a stroke.
 //    It is known about 0.3 s after it happens (once the signal has risen the
-//    swing above it).
+//    swing above it). The heavy smoothing runs about 0.2 s behind the boat, so
+//    the catch's time is then taken from a lightly smoothed copy of the signal:
+//    its lowest point in the CATCH_LOOKBACK before the smoothed dip.
 // Rate is 60 / (seconds since the previous catch): the last stroke only.
 //
 // Tuned on the 16 Dec 2026 session (see test/fixtures/README.md): about as
@@ -36,6 +38,8 @@ export const DEFAULTS = Object.freeze({
   SWING_FRACTION: 0.5,   // ... or this fraction of the recent top-to-bottom height
   SWING_HALF_LIFE: 4,    // s, how fast that height forgets a big stroke
   ORIENT_VOTES: 30,      // votes kept for the forward direction; it flips at half this
+  TAU_FAST: 0.05,        // s, light low-pass used only to time the catch
+  CATCH_LOOKBACK: 0.5,   // s before the smoothed dip searched for the actual catch
 });
 
 const ema = (prev, x, dt, tau) => prev + (x - prev) * (dt / (tau + dt));
@@ -56,6 +60,8 @@ export class CatchDetector {
     this.axisAt = 0;
     this.base = 0;
     this.x = 0;                // fore-aft signal, m/s²
+    this.fast = null;          // lightly smoothed horizontal acceleration
+    this.recent = [];          // [t, lightly smoothed fore-aft] for the last couple of seconds
     this.seek = 1;             // looking for a top (1) or a bottom (-1)
     this.ext = 0;              // the extreme so far, and when
     this.extAt = 0;
@@ -65,6 +71,7 @@ export class CatchDetector {
     this.orient = 0;           // +1: forward is +x, -1: forward is -x, 0: not known yet
     this.sign = 0;             // 0 or 1, as in stroke.js: 1 when forward is -x
     this.strokes = [];         // catch times, ms
+    this.dips = [];            // the smoothed dips behind them, ms: steadier, so the rate uses these
     this.lastStrokeAt = null;
     this.count = 0;
   }
@@ -88,6 +95,7 @@ export class CatchDetector {
     const vert = a[0] * down[0] + a[1] * down[1] + a[2] * down[2];
     a = a.map((v, i) => v - vert * down[i]);
 
+    this.fast = this.fast ? this.fast.map((v, i) => ema(v, a[i], dt, this.p.TAU_FAST)) : a;
     this.f1 = this.f1 ? this.f1.map((v, i) => ema(v, a[i], dt, this.p.TAU_SMOOTH)) : a;
     this.f2 = this.f2 ? this.f2.map((v, i) => ema(v, this.f1[i], dt, this.p.TAU_SMOOTH)) : this.f1;
     const f = this.f2;
@@ -99,6 +107,9 @@ export class CatchDetector {
     const along = f[0] * this.axis[0] + f[1] * this.axis[1] + f[2] * this.axis[2];
     this.base = ema(this.base, along, dt, this.p.TAU_BASE);
     const x = this.x = along - this.base;
+    const quick = this.fast[0] * this.axis[0] + this.fast[1] * this.axis[1] + this.fast[2] * this.axis[2] - this.base;
+    this.recent.push([s.t, quick]);
+    while (this.recent.length && this.recent[0][0] < s.t - 1000 * (this.p.CATCH_LOOKBACK + 1.5)) this.recent.shift();
     this.height *= Math.pow(0.5, dt / this.p.SWING_HALF_LIFE);
 
     // zigzag: follow the extreme until the signal turns back by a full swing
@@ -112,12 +123,25 @@ export class CatchDetector {
     this.seek = -this.seek; this.ext = x; this.extAt = s.t;
     this.vote();
     if (this.orient === 0 || turn.kind !== -this.orient) return null;   // not a catch
-    if (this.lastStrokeAt !== null && (turn.t - this.lastStrokeAt) / 1000 < this.p.MIN_GAP) return null;
-    this.strokes.push(turn.t);
-    if (this.strokes.length > 12) this.strokes.shift();
-    this.lastStrokeAt = turn.t;
+    const at = this.catchTime(turn.t);
+    if (this.lastStrokeAt !== null && (at - this.lastStrokeAt) / 1000 < this.p.MIN_GAP) return null;
+    this.strokes.push(at);
+    this.dips.push(turn.t);
+    if (this.strokes.length > 12) { this.strokes.shift(); this.dips.shift(); }
+    this.lastStrokeAt = at;
     this.count++;
-    return turn.t;
+    return at;
+  }
+
+  // The catch itself: the lowest point (seen forward) of the lightly smoothed
+  // signal shortly before the heavily smoothed dip at t.
+  catchTime(t) {
+    let best = t, low = Infinity;
+    for (const [tt, v] of this.recent) {
+      if (tt < t - 1000 * this.p.CATCH_LOOKBACK || tt > t) continue;
+      if (this.orient * v < low) { low = this.orient * v; best = tt; }
+    }
+    return best;
   }
 
   // One vote per turning point, from the last three: x, y and z. If x and z are
@@ -159,8 +183,10 @@ export class CatchDetector {
   }
 
   // Strokes per minute from the last catch-to-catch interval, or null when unknown.
+  // The interval is measured between the smoothed dips: the exact catch times
+  // wobble by a tenth of a second with the hull's vibration, the dips don't.
   rate(now) {
-    const arr = this.strokes;
+    const arr = this.dips;
     if (arr.length < 2) return null;
     const a = arr[arr.length - 2], b = arr[arr.length - 1];
     if ((now - b) / 1000 > this.p.MAX_GAP) return null;

@@ -99,7 +99,7 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
   const n = m.n;
   const x = new Float32Array(n), raw = new Float32Array(n), thrPos = new Float32Array(n), thrNeg = new Float32Array(n);
   const sign = new Uint8Array(n);
-  const strokes = [], rates = [];
+  const strokes = [], rates = [], lags = [];
   const thr = d.threshold ? (k) => d.threshold(k) : (k) => Math.max(oldMinPeak, d.peak[k] * 0.5);
   const hasLin = linear && Number.isFinite(m.lx[0] + m.lx[Math.floor(n / 2)]);
   for (let i = 0; i < n; i++) {
@@ -107,7 +107,10 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     const s = { t: m.t[i], ax: m.gx[i], ay: m.gy[i], az: m.gz[i] };
     if (hasLin && Number.isFinite(m.lx[i])) { s.lx = m.lx[i]; s.ly = m.ly[i]; s.lz = m.lz[i]; }
     const hit = d.push(s);
-    if (hit !== null) { strokes.push(hit); rates.push(d.rate(s.t) ?? NaN); }
+    if (hit !== null) {
+      strokes.push(hit); rates.push(d.rate(s.t) ?? NaN);
+      if (d.dips) lags.push(d.dips[d.dips.length - 1] - hit);
+    }
     if (d.axis) {
       const a = s.lx !== undefined ? [s.lx, s.ly, s.lz] : [s.ax - d.g[0], s.ay - d.g[1], s.az - d.g[2]];
       raw[i] = a[0] * d.axis[0] + a[1] * d.axis[1] + a[2] * d.axis[2];
@@ -125,7 +128,23 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     } else { x[i] = raw[i] = thrPos[i] = thrNeg[i] = NaN; }
     sign[i] = d.sign;
   }
-  return { strokes: Float64Array.from(strokes), rates: Float32Array.from(rates), x, raw, thrPos, thrNeg, sign, maxGap: (d.p && d.p.MAX_GAP) || 6 };
+  // The catch detector times each catch on a lightly smoothed signal, while its
+  // heavily smoothed one runs about 0.2 s behind. Draw that one earlier by its
+  // typical delay, so its dips sit on the catches.
+  let lag = 0;
+  if (lags.length > 10) {
+    lag = lags.sort((p, q) => p - q)[lags.length >> 1];
+    const shift = (arr) => {
+      const out = new Float32Array(n);
+      for (let i = 0, j = 0; i < n; i++) {
+        while (j < n - 1 && m.t[j] < m.t[i] + lag) j++;
+        out[i] = m.t[j] >= m.t[i] + lag ? arr[j] : NaN;
+      }
+      return out;
+    };
+    x.set(shift(x)); thrPos.set(shift(thrPos)); thrNeg.set(shift(thrNeg));
+  }
+  return { strokes: Float64Array.from(strokes), rates: Float32Array.from(rates), x, raw, thrPos, thrNeg, sign, lag, maxGap: (d.p && d.p.MAX_GAP) || 6 };
 }
 
 // The app's speed, split and distance, replayed every stepMs.
@@ -196,6 +215,8 @@ export function lastAtOrBefore(arr, v) {
 export function rateAt(run, t) {
   const i = lastAtOrBefore(run.strokes, t);
   if (i < 1 || (t - run.strokes[i]) / 1000 > run.maxGap) return null;
+  // the rate the detector itself gave with that stroke, as the app shows it
+  if (run.rates && Number.isFinite(run.rates[i])) return run.rates[i];
   return 60000 / (run.strokes[i] - run.strokes[i - 1]);
 }
 
@@ -281,8 +302,8 @@ export function pieces(strokes, sp, t0, t1, every = 500) {
 //   to a quarter of its peak above the stroke's mean (the mean takes out any offset);
 // - release: that moment; recovery: from there to the next catch.
 // The detector's axis sign is arbitrary, so which way is forward is decided per
-// stroke: the catch dip comes shortly before the drive's push, so in a cycle
-// between two drive peaks the lowest point sits late, and between two catch dips early.
+// stroke: the catch dip comes shortly before the drive's push, so going forward
+// the lowest point is followed quickly by the highest, and the other way round slowly.
 // Estimates from one accelerometer, not oar angles: expect a few tenths of a second.
 export function strokePhases(m, run, { tau = 0.06, maxGap = 6000 } = {}) {
   const n = m.n, a = new Float32Array(n);
@@ -298,9 +319,12 @@ export function strokePhases(m, run, { tau = 0.06, maxGap = 6000 } = {}) {
   const vote = new Float32Array(K).fill(NaN);
   for (let k = 0; k + 1 < K; k++) {
     const T = P[k + 1] - P[k]; if (T > maxGap) continue;
-    const i0 = idx(P[k]), i1 = idx(P[k + 1]); let mn = i0;
-    for (let i = i0; i < i1; i++) if (a[i] < a[mn]) mn = i;
-    vote[k] = (m.t[mn] - P[k]) / T >= 0.5 ? 1 : -1;
+    const i0 = idx(P[k]), i1 = idx(P[k + 1]); let mn = i0, mx = i0;
+    for (let i = i0; i < i1; i++) { if (a[i] < a[mn]) mn = i; if (a[i] > a[mx]) mx = i; }
+    // seen forward, the lowest point (catch) is followed quickly by the highest (drive);
+    // this holds wherever in the cycle the detector put its strokes
+    const lead = (((m.t[mx] - m.t[mn]) % T) + T) % T;
+    vote[k] = lead < 0.5 * T ? 1 : -1;
   }
   const out = [];
   for (let k = 1; k + 1 < K; k++) {
