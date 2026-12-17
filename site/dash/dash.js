@@ -1203,8 +1203,8 @@ async function fillOpenMenu() {
   const box = $('open-list'); box.textContent = '';
   const item = (title, sub, current, fn) => {
     const b = document.createElement('button'); b.type = 'button';
-    const sm = document.createElement('small'); sm.textContent = sub;
-    b.append(title, sm);
+    b.append(title);
+    if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.append(sm); }
     if (current) b.setAttribute('aria-current', 'true');
     b.onclick = () => { setOpenMenu(false); fn(); };
     box.append(b);
@@ -1212,7 +1212,7 @@ async function fillOpenMenu() {
   const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
   if (list.length) head('In this browser');
   for (const x of list) item(when(new Date(x.startedAt)), sessionLine(x), S.key === x.id, () => openDevice(x));
-  if (!$('example').hidden) { head('Example'); item('Example session', 'A real outing on the water, to try the dashboard', S.key === 'example', openExample); }
+  if (!$('example').hidden) item('Example session', null, S.key === 'example', openExample);
 }
 $('open').addEventListener('click', (e) => { e.stopPropagation(); setSaveMenu(false); setOpenMenu(openMenu.hidden); });
 $('open-file').addEventListener('click', () => { setOpenMenu(false); $('file').click(); });
