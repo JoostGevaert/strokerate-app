@@ -57,7 +57,7 @@ const K = () => KINDS[S.kind];
 
 // Settings this browser remembers. Never throws: where storage is blocked the
 // dashboard still works, it only forgets. Strings are stored as they are.
-const KEYS = { params: 'strokerate-dash-params', table: 'strokerate-dash-table', orient: 'strokerate-dash-orient', sizes: 'strokerate-dash-sizes', panels: 'strokerate-dash-panels' };
+const KEYS = { params: 'strokerate-dash-params', table: 'strokerate-dash-table', orient: 'strokerate-dash-orient', sizes: 'strokerate-dash-sizes', panels: 'strokerate-dash-panels', cycle: 'strokerate-dash-cycle' };
 function stored(key, fallback) {
   let raw = null;
   try { raw = localStorage.getItem(key); } catch (e) {}
@@ -437,6 +437,7 @@ const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 // Acceleration plots keep 0 m/s² in the vertical middle.
 const zeroMid = (u, lo, hi) => { const a = Math.max(Math.abs(lo || 0), Math.abs(hi || 0)) * 1.05 || 1; return [-a, a]; };
 const xAxis = () => axis({
+  size: 30, ticks: { stroke: C.grid, width: 1, size: 6 }, gap: 4, // labels right under the plot, no empty band below them
   splits: (u, i, min, max) => {
     const px = u.bbox.width / devicePixelRatio || 600;
     const step = STEPS.find((st) => (px / (max - min)) * st >= 80) || 3600;
@@ -599,7 +600,8 @@ function buildPlots() {
     return k >= 0 && Number.isFinite(S.ref.spm[k]) && Math.abs(S.ref.t[k] - t) <= 2500 ? S.ref.spm[k] : null;
   });
   const tunedGrid = rateGrid(S.tuned);
-  const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: () => [90, 120, 150, 180, 210], values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
+  // the split axis: fewer labels on a short plot, so they never run into each other
+  const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: (u) => { const h = u.bbox.height / devicePixelRatio; return h >= 110 ? [90, 120, 150, 180, 210] : h >= 55 ? [90, 150, 210] : [150]; }, values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
 
   // Session tab: what you rowed, stroke rate and split over the whole session
   const ov = $('overview');
@@ -630,7 +632,7 @@ function buildPlots() {
     scales: { x: { time: false }, y: { range: (u, lo, hi) => { const a = Math.max(2, Math.ceil(Math.max(-lo, hi))); return [-a, a]; } } },
     series: [{}, { stroke: 'rgba(244,247,224,.35)', width: 1 }, { stroke: 'rgba(244,247,224,.35)', width: 1 }, { stroke: C.fg, width: 2.5 }],
     bands: [{ series: [1, 2], fill: 'rgba(244,247,224,.13)' }],
-    axes: [axis({ values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ size: 30 })], // the quantity and unit are in the card's caption
+    axes: [axis({ size: 30, ticks: { stroke: C.grid, width: 1, size: 6 }, gap: 4, values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ size: 30 })], // the quantity and unit are in the card's caption
     hooks: { drawAxes: [drawCycleBands] },
   }, [[0], [null], [null], [null]], cy);
   cycleKey = null;
@@ -855,7 +857,7 @@ function drawStrokes(u) {
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 const BLANK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#16180c' } }] };
 // Viridis from 0.3 to 1: perceptually uniform, lightness rising with the value,
-// readable for colour-blind people, and its dark end still shows on a dark map.
+// readable for color-blind people, and its dark end still shows on a dark map.
 const VIRIDIS = ['#355f8d', '#21918c', '#44bf70', '#a0da39', '#fde725'];
 const RAMPS = {
   rate: { key: 'rate', stops: [16, VIRIDIS[0], 20, VIRIDIS[1], 24, VIRIDIS[2], 28, VIRIDIS[3], 32, VIRIDIS[4]], label: (v) => v + ' spm' },
@@ -882,7 +884,7 @@ async function buildMap() {
   const style = await mapStyle();
   if (S.sess !== sess) return; // another session was opened, or the list, while the style loaded
   const map = S.map = new MLMap({ container: 'map', style, center: pts.length ? [pts[0].lon, pts[0].lat] : [5, 52], zoom: pts.length ? 13 : 6, attributionControl: false });
-  map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
+  map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   // OpenStreetMap's credit comes with the style itself (not repeated here). Compact: it shows
   // when the map opens and folds into the (i) once the map is touched, as OSM's guidelines allow.
   map.addControl(new AttributionControl({ compact: true, customAttribution: style === BLANK ? 'No background map here' : undefined }));
@@ -900,7 +902,7 @@ async function buildMap() {
     map.addSource('strokes', { type: 'geojson', data: strokeData() });
     map.addSource('head', { type: 'geojson', data: headData() });
     map.addLayer({ id: 'track-casing', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#000', 'line-width': 7, 'line-opacity': 0.6 } });
-    map.addLayer({ id: 'track', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trackColour(), 'line-width': 4 } });
+    map.addLayer({ id: 'track', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trackColor(), 'line-width': 4 } });
     map.addLayer({ id: 'strokes', type: 'circle', source: 'strokes', minzoom: 15, paint: { 'circle-radius': 2, 'circle-color': '#000', 'circle-opacity': 0.7 } });
     map.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 7, 'circle-color': '#fff', 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } });
     map.on('click', 'track', (ev) => {
@@ -944,20 +946,21 @@ function headData() {
   const p = posAt(S.t0 + S.at);
   return { type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } }] : [] };
 }
-function trackColour() {
-  const ramp = RAMPS[$('colour-by').value] || RAMPS.speed;
+function trackColor() {
+  const ramp = RAMPS[$('color-by').value] || RAMPS.speed;
   return ['case', ['<', ['get', ramp.key], 0], '#666666', ['interpolate-lab', ['linear'], ['get', ramp.key], ...ramp.stops]];
 }
 function renderKey() {
-  const ramp = RAMPS[$('colour-by').value] || RAMPS.speed;
+  const ramp = RAMPS[$('color-by').value] || RAMPS.speed;
   const st = ramp.stops;
   $('key-ramp').style.background = `linear-gradient(90deg in oklab, ${st.filter((_, i) => i % 2).join(', ')})`;
   $('key-lo').textContent = ramp.label(st[0]);
   $('key-hi').textContent = ramp.label(st[st.length - 2]);
+  fitKey(); // its width changed
 }
-$('colour-by').addEventListener('change', () => {
+$('color-by').addEventListener('change', () => {
   renderKey();
-  if (S.mapReady) S.map.setPaintProperty('track', 'line-color', trackColour());
+  if (S.mapReady) S.map.setPaintProperty('track', 'line-color', trackColor());
 });
 
 function posAt(t) {
@@ -1005,7 +1008,7 @@ function follow(fromClick) {
 
 // ---------------- the app, embedded ----------------
 // The real app page in replay mode: it shows what we send it, in any of its
-// layouts and colours. Same site, so messages go to and come from that frame only.
+// layouts and colors. Same site, so messages go to and come from that frame only.
 const PHONE = { portrait: [390, 844], landscape: [844, 390] };
 const appWin = () => $('appframe').contentWindow;
 function sizeFrame() {
@@ -1217,32 +1220,49 @@ function fitPlots() {
     if (p && (p.width !== w || p.height !== ht)) p.setSize({ width: w, height: ht });
   }
   if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
+  fitKey();
 }
-// The stroke card, on a one-screen layout: when its plot would get too short to
-// read, it drops the bottom row of numbers, then the plot. JS, not a container
-// query, because the numbers' height depends on how their labels wrap.
-const CYCLE_PLOT_MIN = 170, CYCLE_SLACK = 20; // px; the slack stops it flipping back and forth at the edge
+// The map's color key on one line while it fits 12 px left of the Map | Tables switch,
+// else as a small legend (picker, ramp, its ends under it). Only where the switch floats over the map.
+function fitKey() {
+  const key = document.querySelector('.map-key');
+  key.classList.remove('legend');
+  if (FILL.matches && key.getBoundingClientRect().right + 12 > $('view').getBoundingClientRect().left) key.classList.add('legend');
+}
+// The stroke card, on a one-screen layout, in four steps by height (joost):
+// 0: four numbers and the plot; 1: the top two numbers (m/stroke, drive : recovery)
+// and the plot; 2: the plot or the numbers, with a Plot | Numbers switch; 3: too
+// short for a plot that reads: numbers only (four if they fit, else the top two).
+// JS, not a container query, because the numbers' height depends on how their labels wrap.
+const CYCLE_PLOT_MIN = 170, CYCLE_ALONE_MIN = 110, CYCLE_SLACK = 20; // px; the slack stops it flipping back and forth at the edge
+let cycleView = stored(KEYS.cycle, 'plot') === 'numbers' ? 'numbers' : 'plot'; // the switch's choice, remembered
 function fitCycle() {
   const card = document.querySelector('.c-cycle'); if (!card || !card.offsetParent) return;
-  // level 0: all four numbers and the plot; 1: only the top row of numbers (m/stroke,
-  // drive : recovery) and the plot; 2: no room for a plot: only numbers, all four
-  // if they fit, else the top row
-  const was = card.classList.contains('tight') ? 2 : card.classList.contains('one-row') ? 1 : 0;
+  const was = card.classList.contains('tight') ? 3 : card.classList.contains('pick') ? 2 : card.classList.contains('one-row') ? 1 : 0;
   const cs = getComputedStyle(card);
   const inner = () => card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const used = (skip) => [...card.children].filter((c) => !skip(c)).reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
-  // the plot's height at a level, measured without painting in between
-  const plotH = (lvl) => {
-    card.classList.remove('tight'); card.classList.toggle('one-row', lvl === 1);
-    return FILL.matches ? inner() - used((c) => c.id === 'cycle') : Infinity;
+  const set = (lvl, view) => {
+    card.classList.toggle('tight', lvl === 3); card.classList.toggle('pick', lvl === 2);
+    card.classList.toggle('one-row', lvl === 1);
+    card.classList.toggle('show-plot', view === 'plot'); card.classList.toggle('show-numbers', view === 'numbers');
+    $('cycle-view').hidden = lvl !== 2;
   };
+  // the plot's height at a level (2: the plot alone), measured without painting in between
+  const plotH = (lvl) => { set(lvl, lvl === 2 ? 'plot' : null); return FILL.matches ? inner() - used((c) => c.id === 'cycle') : Infinity; };
   // only height decides: a narrow card has room for the numbers above the plot
-  const fits = (lvl) => plotH(lvl) >= CYCLE_PLOT_MIN + (was > lvl ? CYCLE_SLACK : 0);
-  const lvl = fits(0) ? 0 : fits(1) ? 1 : 2;
-  card.classList.toggle('tight', lvl === 2);
-  card.classList.toggle('one-row', lvl === 1);
-  if (lvl === 2 && used(() => false) > inner()) card.classList.add('one-row');
+  const slack = (lvl) => (was > lvl ? CYCLE_SLACK : 0);
+  const lvl = plotH(0) >= CYCLE_PLOT_MIN + slack(0) ? 0 : plotH(1) >= CYCLE_PLOT_MIN + slack(1) ? 1 : plotH(2) >= CYCLE_ALONE_MIN + slack(2) ? 2 : 3;
+  set(lvl, lvl === 2 ? cycleView : null);
+  for (const b of $('cycle-view').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === cycleView));
+  // numbers only: all four if they fit, else the top two
+  if ((lvl === 3 || (lvl === 2 && cycleView === 'numbers')) && used(() => false) > inner()) card.classList.add('one-row');
 }
+$('cycle-view').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  cycleView = b.dataset.v; store(KEYS.cycle, cycleView);
+  fitCycle(); fitPlots();
+});
 new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
 const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(fitPlots, 100); });
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
@@ -1481,9 +1501,30 @@ function applySizes() {
 }
 function saveSizes() { store(KEYS.sizes, S.sizes); }
 const GUTTERS = {
-  'g-left': { key: 'lw', panel: 'left', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: (r) => r.width * 0.45 },
-  'g-right': { key: 'rw', panel: 'right', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: (r) => r.width * 0.5 },
-  'g-dock': { key: 'dock', panel: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => r.height * 0.7 },
+  'g-left': { key: 'lw', panel: 'left', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: () => current.lw() + mapSpare() },
+  'g-right': { key: 'rw', panel: 'right', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: () => current.rw() + mapSpare() },
+  'g-dock': { key: 'dock', panel: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => Math.max(190, r.height - 36 - topMin()) }, // 36: the tab's top and bottom padding and the gutter, 12 px each
+};
+// The timeline grows only until the top row is as short as the stroke card's last step
+// (its title and two numbers) under the playback card; past that the map and the app's
+// phone get too small as well.
+// the stroke card at its last step: its title and one row of numbers
+const strokeCardMin = () => {
+  const c = document.querySelector('.c-cycle'), st = c.querySelector('#rhythm .stat');
+  if (!st || !st.offsetParent) return 90; // numbers hidden (the switch is on Plot)
+  return st.getBoundingClientRect().bottom - c.getBoundingClientRect().top + parseFloat(getComputedStyle(c).paddingBottom);
+};
+// The side columns grow only while the map stays wide enough for the color key (as the
+// small legend) and the Map | Tables switch side by side, 12 px apart and from its edges.
+const mapSpare = () => {
+  const key = document.querySelector('.map-key'), view = $('view');
+  const was = key.classList.contains('legend'); key.classList.add('legend');
+  const legend = key.offsetWidth; key.classList.toggle('legend', was); // the key as the small legend
+  return $('map').offsetWidth - (12 + legend + 12 + view.offsetWidth + 12);
+};
+const topMin = () => {
+  const play = document.querySelector('#tab-session .c-play');
+  return play.offsetParent ? play.offsetHeight + 12 + strokeCardMin() : 300; // 300 with the left column hidden, for the map and the app
 };
 const current = { lw: () => document.querySelector('#tab-session .right').offsetWidth, rw: () => $('tab-session').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
 function setSize(key, v, r) {
