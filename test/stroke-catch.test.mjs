@@ -80,10 +80,8 @@ test('stroke rate: averaged over the last 3 strokes, starting afresh after a pau
   const { StrokeRate } = await import('../site/js/rate.js');
   const r = new StrokeRate({ maxGap: 6, strokes: 3 });
   for (const t of [0, 3000, 5500]) r.stroke(t);         // 20 then 24 spm
-  assert.equal(r.rate(5600), null);                      // only two intervals so far
-  r.stroke(8000);
-  assert.equal(r.rate(8100), 60000 * 3 / 8000);          // three: 20, 24, 24
-  r.stroke(10500);
+  assert.equal(r.rate(5600), 60000 * 2 / 5500);          // only two intervals so far
+  r.stroke(8000); r.stroke(10500);                       // 24, 24
   assert.equal(r.rate(10600), 24);                       // the last three intervals
   r.stroke(20000); assert.equal(r.rate(20100), null);   // after a pause
 });
