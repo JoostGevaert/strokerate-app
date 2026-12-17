@@ -19,13 +19,29 @@ let strokes = 0, gotMotion = false;
 
 function toast(text, ms = 7000) {
   const t = $('toast');
-  t.textContent = text; t.hidden = !text;
+  t.textContent = text; t.hidden = !text; toast.opens = false;
   clearTimeout(toast.timer);
   if (text && ms) toast.timer = setTimeout(() => { t.hidden = true; }, ms);
 }
 
-// A message that stays up can be tapped away.
-$('toast').addEventListener('click', (e) => { e.stopPropagation(); $('toast').hidden = true; });
+// A sensor that is blocked: a short message over the numbers that fades, and the
+// steps to fix it in the settings panel, where they don't cover anything. Tapping
+// the message opens the panel.
+const warnings = {};
+function warn(problem, kind) {
+  const fix = $('fix');
+  warnings[kind] = problem + ' ' + howToAllow(kind);
+  fix.textContent = Object.values(warnings).join('\n\n');
+  fix.hidden = false;
+  toast(problem + ' Tap here for how to fix it.', 10000);
+  toast.opens = true;
+}
+
+// Tapping a message hides it (or opens the steps of a warning).
+$('toast').addEventListener('click', (e) => {
+  e.stopPropagation(); $('toast').hidden = true;
+  if (toast.opens && $('sheet').hidden) $('gear').click();
+});
 
 function onMotion(e) {
   const t = ORIGIN + e.timeStamp;
@@ -52,7 +68,7 @@ function onGps(p) {
 }
 
 function onGpsErr(err) {
-  if (err.code === 1) toast('Location is blocked, so split and distance stay empty. ' + howToAllow('location'), 0);
+  if (err.code === 1) warn('Location is blocked: no split or distance.', 'location');
 }
 
 function render() {
@@ -129,7 +145,7 @@ async function start() {
   if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
     let res = 'denied';
     try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
-    if (res !== 'granted') toast('Motion access was not allowed, so there is no stroke rate. ' + howToAllow('motion'), 0);
+    if (res !== 'granted') warn('Motion is blocked: no stroke rate.', 'motion');
   }
   detector = new CatchDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
@@ -144,7 +160,7 @@ async function start() {
   ticker = setInterval(render, 250);
   render();
   setBtn(true);
-  setTimeout(() => { if (startedAt && !gotMotion) toast('No motion data is arriving, so there is no stroke rate. ' + howToAllow('motion'), 0); }, 3000);
+  setTimeout(() => { if (startedAt && !gotMotion) warn('No motion data: no stroke rate.', 'motion'); }, 3000);
 }
 
 async function stop() {

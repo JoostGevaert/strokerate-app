@@ -14,7 +14,6 @@ const SHELL = [
   './',
   'index.html',
   'record/',
-  'mockup/',
   'js/app.js',
   'js/stroke-catch.js',
   'js/rate.js',

@@ -10,6 +10,7 @@ import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
 import { splitSeconds } from '../js/speed.js';
 import { listSessions, sessionFiles, download } from '../js/recorder.js';
+import { fileId, keepFile, listFiles, getFile, forgetFile } from './files.js';
 import { toCsv, readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleBand, strokeTrace } from './session.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,7 +73,7 @@ function store(key, v) { try { localStorage.setItem(key, typeof v === 'string' ?
 const S = {
   // the open session
   sess: null,          // { motion, gps, meta, name }
-  key: null,           // which session is open: its id in this browser, "example", or null for a file
+  key: null,           // which session is open: its id in this browser, "example", "file:<id>" for an opened .parquet, or null
   files: null,         // what it was read from, for Save
   t0: 0, t1: 0,        // ms
   xs: null,            // motion time in s from start
@@ -109,13 +110,21 @@ const toast = (t, ms = 4000) => {
 const tick = () => new Promise((r) => setTimeout(r, 30));
 
 // A session file downloaded from here (or from the app's old Save button): one .parquet.
+// Unless it is the example, it is kept in this browser and listed with the
+// recorded sessions, and gets an address (?file=…) that Back and reload return to.
 async function openFile(list, opts = {}) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
   if (!f) { toast('That is not a session .parquet. Open one downloaded from this dashboard.'); return; }
   try {
     status('Reading…'); await tick();
     const { parquetSessionFiles } = await import('../js/parquet.js');
-    await loadFiles(await parquetSessionFiles(f), opts);
+    const files = await parquetSessionFiles(f);
+    if (opts.example) { await loadFiles(files, opts); return; }
+    const id = fileId(f);
+    if (!(await loadFiles(files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
+    const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+    keepFile(f, { startedAt: S.sess.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), strokes: st.strokes, motion: S.sess.motion.n })
+      .catch((e) => console.warn('Could not keep the file in this browser', e));
   } catch (e) {
     console.error(e);
     toast('Could not open that: ' + e.message, 8000);
@@ -123,8 +132,9 @@ async function openFile(list, opts = {}) {
 }
 
 // The session's tables (from a .parquet, or from this browser's own recordings).
-// opts.query is what the address bar gets (?session=… or ?example), so a reload
-// or a shared link opens the same session; a dropped file gets none.
+// opts.query is what the address bar gets (?session=…, ?file=… or ?example), so a
+// reload opens the same session, and the browser's Back returns to the list.
+// opts.fromAddress: opened because of the address (a reload, Back), so no new history entry.
 async function loadFiles(files, opts = {}) {
   try {
     status('Reading…'); await tick();
@@ -132,12 +142,26 @@ async function loadFiles(files, opts = {}) {
     if (opts.example || sess.meta?.source === 'example' || sess.meta?.id === 'example') sess.example = true;
     S.key = opts.key || (sess.example ? 'example' : null);
     S.files = files;
-    history.replaceState(null, '', location.pathname + (opts.query || '') + location.hash);
+    const url = location.pathname + (opts.query || '') + location.hash;
+    if (opts.fromAddress) history.replaceState(null, '', url); else history.pushState(null, '', url);
     await open(sess);
+    return true;
   } catch (e) {
     console.error(e);
     toast('Could not open that: ' + e.message, 8000);
+    return false;
   }
+}
+
+// Back to the list of sessions (the browser's Back, from a session).
+function showHome() {
+  setPlay(false);
+  S.sess = null; S.key = null; S.files = null;
+  if (S.map) { S.map.remove(); S.map = null; S.mapReady = false; }
+  for (const id of ['dash', 'tabs', 'save', 'pick', 'stats']) $(id).hidden = true;
+  $('empty').hidden = false;
+  setOpenMenu(false);
+  renderHome();
 }
 
 async function open(sess) {
@@ -246,19 +270,21 @@ function pieceRows() {
 function renderRower() {
   const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
   const tiles = [
-    [(st.dist / 1000).toFixed(2), 'km'],
-    [clock(st.sec), 'time'],
-    [split(st.split), 'avg split /500m'],
-    [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm'],
-    [st.strokes.toLocaleString('en'), 'strokes'],
-    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke'],
+    [(st.dist / 1000).toFixed(2), 'km', 'km'],
+    [clock(st.sec), 'time', 'time'],
+    [split(st.split), 'avg split /500m', '/500m'],
+    [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm', 'spm'],
+    [st.strokes.toLocaleString('en'), 'strokes', 'strokes'],
+    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke', 'm/stroke'],
   ];
+  // the short labels are for phones, where the six totals take two lines
   const box = $('stats'); box.textContent = '';
-  for (const [v, l] of tiles) {
-    const d = document.createElement('div'); d.className = 'stat';
+  for (const [v, l, short] of tiles) {
+    const d = document.createElement('div'); d.className = 'stat'; d.title = l;
     const b = document.createElement('b'); b.textContent = v;
-    const sp = document.createElement('span'); sp.textContent = l;
-    d.append(b, sp); box.append(d);
+    const sp = document.createElement('span'); sp.className = 'long'; sp.textContent = l;
+    const sh = document.createElement('span'); sh.className = 'short'; sh.textContent = short;
+    d.append(b, sp, sh); box.append(d);
   }
   fitHeader();
   const rows = pieceRows();
@@ -843,10 +869,11 @@ async function mapStyle() {
 async function buildMap() {
   if (S.map) { S.map.remove(); S.map = null; }
   S.mapReady = false;
-  const fixes = S.sess.gps;
+  const sess = S.sess, fixes = sess.gps;
   const good = fixes.filter((f) => f.accuracy === null || f.accuracy <= 25);
   const pts = good.length ? good : fixes;
   const style = await mapStyle();
+  if (S.sess !== sess) return; // another session was opened, or the list, while the style loaded
   const map = S.map = new MLMap({ container: 'map', style, center: pts.length ? [pts[0].lon, pts[0].lat] : [5, 52], zoom: pts.length ? 13 : 6, attributionControl: false });
   map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
   map.addControl(new AttributionControl({ compact: true, customAttribution: style === BLANK ? 'No background map here' : 'OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors' }));
@@ -859,6 +886,7 @@ async function buildMap() {
   // until the map is moved by hand, keep the whole track in view when the card resizes
   map.on('movestart', (ev) => { if (ev.originalEvent) S.userMoved = true; });
   map.on('load', () => {
+    if (S.map !== map) return;
     map.addSource('track', { type: 'geojson', data: trackData(), tolerance: 0 }); // short segments would be simplified away when zoomed out
     map.addSource('strokes', { type: 'geojson', data: strokeData() });
     map.addSource('head', { type: 'geojson', data: headData() });
@@ -1219,21 +1247,21 @@ function setOpenMenu(open) {
   if (open) fillOpenMenu();
 }
 async function fillOpenMenu() {
-  let list = [];
-  try { list = await listSessions(); } catch (e) {}
+  const { rec: list, kept } = await sessionsHere();
   const box = $('open-list'), ex = $('open-example'); box.textContent = ''; ex.textContent = '';
-  const item = (title, sub, current, fn, to = box) => {
+  const item = (title, sub, current, fn, to = box, file) => {
     const b = document.createElement('button'); b.type = 'button';
     b.append(title);
-    if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.append(sm); }
+    for (const t of [sub, file]) if (t) { const sm = document.createElement('small'); sm.textContent = t; b.append(sm); }
     if (current) b.setAttribute('aria-current', 'true');
     b.onclick = () => { setOpenMenu(false); fn(); };
     to.append(b);
   };
   const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
-  if (list.length) head('In this browser');
+  if (list.length || kept.length) head('In this browser');
   for (const x of list) item(when(new Date(x.startedAt)), sessionLine(x), S.key === x.id, () => openDevice(x));
-  if (!$('example').hidden) item('Example session', null, S.key === 'example', openExample, ex);
+  for (const x of kept) item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id), box, x.name);
+  if (exampleOk) item('Example session', null, S.key === 'example', openExample, ex);
 }
 $('open').addEventListener('click', (e) => { e.stopPropagation(); setSaveMenu(false); setOpenMenu(openMenu.hidden); });
 $('open-file').addEventListener('click', () => { setOpenMenu(false); $('file').click(); });
@@ -1326,61 +1354,92 @@ for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click',
   if (b.dataset.get === 'parquet') saveParquet(S.files); else saveCsv(b.dataset.get);
 });
 
-// sessions recorded in this browser (on strokerate.app itself)
+// Sessions in this browser: recorded with strokerate.app on this device, and
+// .parquet files opened here before. The home screen lists them, then the example.
 const sessionLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · ');
-async function openDevice(x) {
-  setPlay(false);
-  loadFiles(await sessionFiles(x), { query: '?session=' + encodeURIComponent(x.id), key: x.id });
+const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
+const keptLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null].filter(Boolean).join(' · ');
+async function sessionsHere() {
+  let rec = [], kept = [];
+  try { rec = await listSessions(); } catch (e) {}
+  try { kept = await listFiles(); } catch (e) {}
+  return { rec, kept };
 }
-async function listDevice() {
-  let list = [];
-  try { list = await listSessions(); } catch (e) { return; }
-  const ul = $('device-list'); ul.textContent = '';
-  if (!list.length) return;
-  const h = document.createElement('p'); h.className = 'hint'; h.textContent = 'Or a session recorded in this browser:';
-  ul.before(h);
-  for (const x of list) {
+async function openDevice(x, opts = {}) {
+  setPlay(false);
+  loadFiles(await sessionFiles(x), { ...opts, query: '?session=' + encodeURIComponent(x.id), key: x.id });
+}
+async function openKept(id, opts = {}) {
+  setPlay(false);
+  let f = null;
+  try { f = await getFile(id); } catch (e) {}
+  if (!f) { toast('That file is no longer in this browser. Open it again from where you saved it.', 8000); if (opts.fromAddress) showHome(); return; }
+  openFile([f], opts);
+}
+let armed = null; // a Delete tapped once: tap again to delete
+async function renderHome() {
+  const { rec, kept } = await sessionsHere();
+  const ul = $('session-list'); ul.textContent = '';
+  $('list-head').hidden = !(rec.length || kept.length);
+  const row = (title, sub, view, del, file) => {
     const li = document.createElement('li');
-    const b = document.createElement('b');
-    b.textContent = when(new Date(x.startedAt));
     const sp = document.createElement('span');
-    sp.append(b, ' · ' + sessionLine(x));
-    const view = document.createElement('button'); view.type = 'button'; view.className = 'primary'; view.textContent = 'View';
-    view.onclick = () => openDevice(x);
-    li.append(sp, view); ul.append(li);
-  }
-  return list;
+    const b = document.createElement('b'); b.textContent = title;
+    sp.append(b, sub ? ' · ' + sub : '');
+    if (file) { const f = document.createElement('small'); f.className = 'file'; f.textContent = file; sp.append(f); }
+    li.append(sp);
+    if (del) {
+      const d = document.createElement('button'); d.type = 'button'; d.className = 'ghost';
+      d.textContent = armed === del.id ? 'Tap again to delete' : 'Delete';
+      d.onclick = async () => {
+        if (armed !== del.id) { armed = del.id; renderHome(); return; }
+        armed = null; await del.fn(); renderHome();
+      };
+      li.append(d);
+    }
+    const v = document.createElement('button'); v.type = 'button'; v.className = 'primary'; v.textContent = 'View';
+    v.onclick = () => view();
+    li.append(v); ul.append(li);
+  };
+  for (const x of rec) row(when(new Date(x.startedAt)), sessionLine(x), () => openDevice(x));
+  for (const x of kept) row(keptTitle(x), keptLine(x), () => openKept(x.id), { id: x.id, fn: () => forgetFile(x.id) }, x.name);
+  if (exampleOk) row('Example session', 'a real outing on the water, to try the dashboard', openExample);
 }
 
 // The example session, published with the site: always on offer, also offline
 // once fetched (the browser's cache). Its row hides if the file isn't there.
 const EXAMPLE_URL = '../public/example-session.parquet';
-async function openExample() {
+let exampleOk = false;
+async function openExample(opts = {}) {
   setPlay(false);
   try {
     status('Fetching the example…'); await tick();
     const res = await fetch(EXAMPLE_URL);
     if (!res.ok) throw new Error('the example is not available (' + res.status + ')');
-    await openFile([new File([await res.blob()], 'strokerate-example.parquet')], { query: '?example', example: true });
+    await openFile([new File([await res.blob()], 'strokerate-example.parquet')], { ...opts, query: '?example', example: true });
   } catch (e) {
     console.error(e);
     toast('Could not open the example: ' + e.message, 8000);
   }
 }
-$('example-view').addEventListener('click', openExample);
-fetch(EXAMPLE_URL, { method: 'HEAD' }).then((r) => { $('example').hidden = !r.ok; }, () => {});
+fetch(EXAMPLE_URL, { method: 'HEAD' }).then((r) => { exampleOk = r.ok; if (!S.sess) renderHome(); }, () => {});
 
-// Opened from the app's View button (?session=<id>), or a reload of an example (?example).
-async function openFromAddress() {
+// The address says what is open: ?session=<id> (the app's View button), ?file=<id>,
+// ?example, or nothing for the list. Read on load and on the browser's Back and Forward.
+async function route() {
   const q = new URLSearchParams(location.search);
-  if (q.has('example')) { $('example').hidden = false; return openExample(); }
-  const id = q.get('session');
-  const list = await listDevice();
-  if (id === null) return;
-  const x = (list || []).find((s) => s.id === id);
-  if (x) openDevice(x);
-  else toast('That session is not in this browser. Sessions stay on the phone they were rowed with.', 8000);
+  const want = q.has('example') ? 'example' : q.has('session') ? q.get('session') : q.has('file') ? 'file:' + q.get('file') : null;
+  if (S.sess && want === S.key) return; // only the tab (#…) changed
+  const opts = { fromAddress: true };
+  if (want === null) return showHome();
+  if (want === 'example') return openExample(opts);
+  if (q.has('file')) return openKept(q.get('file'), opts);
+  const x = (await sessionsHere()).rec.find((s) => s.id === want);
+  if (x) return openDevice(x, opts);
+  toast('That session is not in this browser. Sessions stay on the phone they were rowed with.', 8000);
+  showHome();
 }
+window.addEventListener('popstate', route);
 
 // the menu under strokerate.app / dash: the views and the way back to the app
 const menu = $('menu'), menuBtn = $('menu-btn');
@@ -1466,7 +1525,7 @@ applySizes();
 loadParams();
 buildParams();
 showTab();
-openFromAddress();
+route();
 
 // The top bar in up to four steps, the first that fits: one line; the date and
 // the totals beside the menu, one above the other; the totals in two rows of
