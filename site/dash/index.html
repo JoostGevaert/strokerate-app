@@ -211,7 +211,8 @@ table.sum th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 4px 12px; }
 .stat b { display: block; font: 600 clamp(24px, 2.4vw, 32px)/1.05 var(--num); color: var(--fg); font-variant-numeric: tabular-nums; }
 .stat span { color: var(--dim); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; scrollbar-gutter: stable; }
+.c-pieces .table-wrap { padding-right: 12px; } /* room between the numbers and the scroll bar */
 table.pieces td { font: 500 15px var(--num); }
 table.pieces tbody tr { cursor: pointer; }
 table.pieces tbody tr:hover td { color: var(--fg); }
