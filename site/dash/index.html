@@ -294,12 +294,13 @@ main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   background: rgba(0,0,0,.75); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; font-size: 12px; color: var(--dim); flex-wrap: nowrap; white-space: nowrap; }
 .map-key label { display: flex; align-items: center; gap: 6px; }
 .map-key select { padding: 2px 6px; font-size: 12px; }
-/* a narrow map: the color key folds into two lines so it stays clear of the Map | Tables switch
-   (only where the switch floats over the map; on phones and tablets it sits above it) */
+/* a narrow map: the color key becomes a small legend (picker, ramp, its two ends below it) so it stays
+   clear of the Map | Tables switch (only where the switch floats over the map; on phones and tablets it sits above it) */
 @media (min-width: 901px) and (min-height: 560px) { @container (max-width: 640px) {
-  .map-key { flex-wrap: wrap; row-gap: 6px; width: min-content; max-width: none; }
-  .map-key label { flex-basis: 100%; }
-  #key-ramp { width: auto; flex: 1; min-width: 30px; }
+  .map-key { display: grid; grid-template-columns: auto auto; gap: 5px 12px; width: max-content; max-width: none; }
+  .map-key label { grid-column: 1 / -1; }
+  #key-ramp { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  #key-lo, #key-hi { grid-row: 3; font-size: 11px; } #key-lo { justify-self: start; } #key-hi { justify-self: end; }
 } }
 #key-ramp { display: inline-block; width: clamp(36px, 10vw, 90px); height: 8px; border-radius: 4px; }
 #key-lo, #key-hi { color: var(--text); font-variant-numeric: tabular-nums; }
