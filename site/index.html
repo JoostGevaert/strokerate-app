@@ -225,6 +225,7 @@ body {
 .sessions-block { display: grid; gap: 10px; }
 .sheet .sessions-block h2 { margin: 0; }
 .sessions:empty { display: none; }
+#hint:empty { display: none; } /* only for a message from the buttons above */
 .sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sessions li { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sheet-line); border-radius: 10px; }
 .sessions .meta { color: var(--sheet-dim); font-size: 13px; }
@@ -466,7 +467,7 @@ body {
       <a class="btn" href="dash/">Dashboard</a>
       <a class="btn" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a>
     </div>
-    <p class="hint" id="hint">Tap the numbers to hide or show this panel. Turn your phone to see the landscape layout.</p>
+    <p class="hint" id="hint" role="status"></p>
   </aside>
 </div>
 
