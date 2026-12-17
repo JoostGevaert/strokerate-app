@@ -1345,6 +1345,7 @@ function fitHeader() {
 }
 let headerW = 0;
 new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; fitHeader(); } }).observe(document.body);
+document.fonts?.ready.then(fitHeader); // the web font changes the text widths it measured
 
 // The (i) buttons: their note shows on hover and on click or tap (which keeps it
 // open until a click elsewhere, Escape, or another click on the same button).

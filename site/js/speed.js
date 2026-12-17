@@ -11,7 +11,7 @@
 
 export const WINDOW = 10000;
 export const STALE = 5000;
-const KEEP = 30000;      // ms of fixes kept, enough for 3 slow strokes
+const KEEP = 30000;      // ms of fixes kept: must cover RATE_STROKES strokes at MAX_GAP apart (3 × 6 s = 18 s today)
 const MAX_ACCURACY = 25;  // m; worse fixes are ignored for distance and speed
 
 const R = 6371008.8;
