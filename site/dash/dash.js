@@ -242,6 +242,8 @@ const timeVal = (u, v) => (v === null || v === undefined ? '' : clock(v) + '.' +
 // Time ticks on round steps from the start (1, 2, 5, 10 s ... 1, 2, 5, 10 min),
 // at least ~80 px apart, so labels read 5:00, 10:00 and never repeat.
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+// Acceleration plots keep 0 m/s² in the vertical middle.
+const zeroMid = (u, lo, hi) => { const a = Math.max(Math.abs(lo || 0), Math.abs(hi || 0)) * 1.05 || 1; return [-a, a]; };
 const xAxis = () => axis({
   splits: (u, i, min, max) => {
     const px = u.bbox.width / devicePixelRatio || 600;
@@ -332,7 +334,7 @@ function buildPlots() {
     width: width(cy), height: height('cycle', width(cy)),
     legend: { show: false },
     cursor: { show: false },
-    scales: { x: { time: false }, y: { range: (u, lo, hi) => [Math.min(-2, Math.floor(lo)), Math.max(2, Math.ceil(hi))] } },
+    scales: { x: { time: false }, y: { range: (u, lo, hi) => { const a = Math.max(2, Math.ceil(Math.max(-lo, hi))); return [-a, a]; } } },
     series: [{}, { stroke: C.fg, width: 2.5 }],
     axes: [axis({ values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
     hooks: { drawAxes: [drawCycleBands] },
@@ -374,7 +376,7 @@ function buildPlots() {
   S.plots.detail = new uPlot({
     width: width(det), height: height('detail', width(det)),
     cursor: { sync: { key: 'detail' }, drag: { x: true, y: false } },
-    scales: { x: { time: false } },
+    scales: { x: { time: false }, y: { range: zeroMid } },
     legend: { live: true },
     series: [
       { label: 'time', value: timeVal },
@@ -407,7 +409,7 @@ function buildPlots() {
   S.plots.raw = new uPlot({
     width: width(rp), height: height('raw', width(rp)),
     cursor: { sync: { key: 'detail' }, drag: { x: false, y: false } },
-    scales: { x: { time: false } },
+    scales: { x: { time: false }, y: lin ? { range: zeroMid } : {} },
     series: [
       { label: 'time', value: timeVal },
       { value: accVal, label: lin ? 'x' : 'x (with gravity)', stroke: C.x, width: 1 },
