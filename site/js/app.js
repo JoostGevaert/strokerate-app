@@ -37,7 +37,7 @@ function onMotion(e) {
   if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
   if (detector.push(s) !== null) {
     strokes = detector.count;   // the first strokes of a session can arrive together
-    $('v-strokes').textContent = strokes;
+    setStrokes(strokes);
     flashCatch();
   }
 }
@@ -60,6 +60,17 @@ function render() {
   show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: tracker.speed(t), dist: tracker.distance });
 }
 
+// Each number is as wide as the tile allows (see .val in index.html). Its width in em
+// follows what it shows: about 0.47 em a digit and 0.18 em a colon, point or comma
+// in Barlow Condensed, so 1:01:12 or 1,188 strokes still fit; never wider than the
+// tile's own --w, so a tile's digits don't jump in size for short values.
+const EM = (text) => [...text].reduce((w, c) => w + (c >= '0' && c <= '9' ? 0.475 : c === '-' ? 0.4 : 0.19), 0);
+function fitVal(el) {
+  const base = parseFloat(getComputedStyle(el.closest('.m')).getPropertyValue('--w')) || 1;
+  el.style.setProperty('--w', Math.max(base, EM(el.textContent)).toFixed(2));
+}
+function setStrokes(n) { const el = $('v-strokes'); el.textContent = n; fitVal(el); }
+
 // The numbers on screen. rate and speed are null when unknown.
 function show({ elapsed, rate, speed, dist }) {
   $('v-time').innerHTML = P(clock(elapsed));
@@ -67,6 +78,7 @@ function show({ elapsed, rate, speed, dist }) {
   $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
   $('v-split').innerHTML = P(split(splitSeconds(speed)));
   $('v-dist').textContent = Math.floor(dist);
+  for (const id of ['v-time', 'v-speed', 'v-split', 'v-dist']) fitVal($(id));
 }
 
 function flashCatch() {
@@ -88,7 +100,7 @@ async function start() {
   detector = new CatchDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
   strokes = 0; gotMotion = false;
-  $('v-strokes').textContent = '0';
+  setStrokes(0);
   startedAt = now();
   try { await recorder.start({ source: 'app' }); }
   catch (e) { toast('This browser blocks storage here, so the session will not be saved.', 0); }
@@ -194,7 +206,7 @@ if (REPLAY) {
     const d = e.data;
     if (e.source !== window.parent || !d || d.type !== 'strokerate-replay') return;
     show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0 });
-    $('v-strokes').textContent = finite(d.strokes) ?? 0;
+    setStrokes(finite(d.strokes) ?? 0);
     if (d.catch === true) flashCatch();
   });
   window.parent.postMessage({ type: 'strokerate-ready' }, '*');
