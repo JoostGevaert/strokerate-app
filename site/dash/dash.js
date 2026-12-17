@@ -1128,15 +1128,6 @@ $('fwd').addEventListener('click', () => seek(S.at + 10000));
 $('pace').addEventListener('change', () => { S.pace = +$('pace').value; });
 $('scrub').addEventListener('input', () => seek(+$('scrub').value * 1000));
 $('win').addEventListener('change', () => { S.win = +$('win').value; follow(); });
-document.addEventListener('keydown', (e) => {
-  if (!S.sess || e.target.closest('input, select, textarea')) return;
-  if (e.code === 'Space') { e.preventDefault(); setPlay(!S.play); }
-  else if (e.key === 'ArrowLeft') seek(S.at - (e.shiftKey ? 10000 : 1000));
-  else if (e.key === 'ArrowRight') seek(S.at + (e.shiftKey ? 10000 : 1000));
-  else if (e.key === '[') jumpStroke(-1);
-  else if (e.key === ']') jumpStroke(1);
-  else if (e.key === 'r' || e.key === 'R') $('rotate').click();
-});
 // Plots and map follow the size of their cards (window resize, rotation, layout change).
 let resizeT = null;
 function fitPlots() {
@@ -1256,7 +1247,6 @@ const menu = $('menu'), menuBtn = $('menu-btn');
 function setMenu(open) { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); }
 menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });
 document.addEventListener('click', (e) => { if (!menu.hidden && (!menu.contains(e.target) || e.target.closest('a'))) setMenu(false); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setMenu(false); menuBtn.focus(); } });
 
 // the middle of the session tab: the map or every 500 m
 for (const b of document.querySelectorAll('#view button')) b.addEventListener('click', () => {
@@ -1281,9 +1271,9 @@ function applySizes() {
 }
 function saveSizes() { try { localStorage.setItem(SIZES_KEY, JSON.stringify(sizes)); } catch (e) {} }
 const GUTTERS = {
-  'g-left': { key: 'lw', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: (r) => r.width * 0.45 },
-  'g-right': { key: 'rw', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: (r) => r.width * 0.5 },
-  'g-dock': { key: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => r.height * 0.7 },
+  'g-left': { key: 'lw', panel: 'left', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: (r) => r.width * 0.45 },
+  'g-right': { key: 'rw', panel: 'right', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: (r) => r.width * 0.5 },
+  'g-dock': { key: 'dock', panel: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => r.height * 0.7 },
 };
 const current = { lw: () => document.querySelector('#tab-session .right').offsetWidth, rw: () => $('tab-session').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
 function setSize(key, v, r) {
@@ -1297,7 +1287,7 @@ for (const [id, g] of Object.entries(GUTTERS)) {
     e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on');
     const r = $('tab-session').getBoundingClientRect();
     // dragged well past its smallest size, towards the edge: the panel hides
-    const panel = { lw: 'left', rw: 'right', dock: 'dock' }[g.key];
+    const panel = g.panel;
     // on a hidden panel's rail: a click brings it back as it was, a drag pulls it out
     const wasHidden = !!hiddenPanels[panel], x0 = e.clientX, y0 = e.clientY;
     // while dragging, the panel hides as soon as it is pulled well past its smallest
@@ -1320,8 +1310,8 @@ for (const [id, g] of Object.entries(GUTTERS)) {
   const reset = () => { delete sizes[g.key]; applySizes(); saveSizes(); };
   el.addEventListener('dblclick', reset);
   el.addEventListener('keydown', (e) => {
-    const panel = { lw: 'left', rw: 'right', dock: 'dock' }[g.key];
-    if (hiddenPanels[panel]) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePanel(panel, false); } return; }
+    const panel = g.panel;
+    if (hiddenPanels[panel]) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); togglePanel(panel, false); } return; }
     const r = $('tab-session').getBoundingClientRect();
     const step = e.shiftKey ? 40 : 10, sign = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (e.key === 'Escape') reset();
@@ -1385,14 +1375,13 @@ for (const b of document.querySelectorAll('.info')) {
   b.addEventListener('blur', () => { if (tipFor === b && !tipPinned) hideTip(); });
 }
 document.addEventListener('click', (e) => { if (tipFor && !tip.contains(e.target)) hideTip(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipFor) hideTip(); });
 addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);
 
 // Hide or show the three panels around the map: drag a handle past the panel's
-// smallest size, or the [ \\ ] keys; a hidden panel leaves a rail to get it back.
+// smallest size, or Shift + [ \\ ]; a hidden panel leaves a rail to get it back.
 // A hidden panel's column or row takes no room, so the map grows. Remembered here.
 const PANELS_KEY = 'strokerate-dash-panels';
-const RAILS = { left: { id: 'g-left', label: 'Playback & the stroke' }, right: { id: 'g-right', label: 'The app' }, dock: { id: 'g-dock', label: 'Stroke rate and split' } };
+const RAILS = { left: { id: 'g-left', label: 'Playback & the stroke', key: '[' }, right: { id: 'g-right', label: 'The app', key: ']' }, dock: { id: 'g-dock', label: 'Stroke rate and split', key: '\\' } };
 for (const r of Object.values(RAILS)) $(r.id).dataset.resize = $(r.id).getAttribute('aria-label');
 let hiddenPanels = {};
 try { hiddenPanels = JSON.parse(localStorage.getItem(PANELS_KEY)) || {}; } catch (e) {}
@@ -1403,7 +1392,7 @@ function applyPanels() {
     const g = $(RAILS[p].id);
     g.classList.toggle('rail', !!hiddenPanels[p]);
     g.dataset.label = RAILS[p].label;
-    g.title = hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()} (click, or drag out)` : 'Drag to resize · double-click to reset';
+    g.title = hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()} (click, drag out, or Shift+${RAILS[p].key})` : `Drag to resize · double-click to reset · Shift+${RAILS[p].key} hides`;
     g.setAttribute('aria-label', hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()}` : g.dataset.resize);
   }
   sizeFrame();
@@ -1414,9 +1403,23 @@ function togglePanel(p, hide = !hiddenPanels[p]) {
   try { localStorage.setItem(PANELS_KEY, JSON.stringify(hiddenPanels)); } catch (e) {}
   applyPanels();
 }
+
+// The keyboard, in one place. [ ] jump a stroke; Shift + [ ] \ hide or show the panels.
+// e.code for the panels: Shift changes e.key ({ } |), and differs per keyboard layout.
+const PANEL_KEYS = { BracketLeft: 'left', BracketRight: 'right', Backslash: 'dock' };
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea') || $('tab-session').hidden || !S.sess) return;
-  const p = { '[': 'left', ']': 'right', '\\': 'dock' }[e.key];
-  if (p) { e.preventDefault(); togglePanel(p); }
+  if (e.key === 'Escape') {
+    if (!menu.hidden) { setMenu(false); menuBtn.focus(); } else if (tipFor) hideTip();
+    return;
+  }
+  if (!S.sess || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea')) return;
+  const panel = e.shiftKey && PANEL_KEYS[e.code];
+  if (panel) { if (!$('tab-session').hidden) { e.preventDefault(); togglePanel(panel); } }
+  else if (e.code === 'Space') { e.preventDefault(); setPlay(!S.play); }
+  else if (e.key === 'ArrowLeft') seek(S.at - (e.shiftKey ? 10000 : 1000));
+  else if (e.key === 'ArrowRight') seek(S.at + (e.shiftKey ? 10000 : 1000));
+  else if (e.key === '[') jumpStroke(-1);
+  else if (e.key === ']') jumpStroke(1);
+  else if (e.key === 'r' || e.key === 'R') $('rotate').click();
 });
 applyPanels();
