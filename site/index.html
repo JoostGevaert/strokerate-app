@@ -255,6 +255,8 @@ body {
 .stop:focus-visible { outline: 3px solid var(--sheet-accent); outline-offset: 2px; }
 .stopbox[hidden] { display: none; }
 .stopbox .hint { margin-top: 6px; }
+.fix { margin: 0; padding: 10px 12px; border: 1px solid var(--sheet-accent); border-radius: 10px; font-size: 14px; line-height: 1.45; white-space: pre-line; }
+.fix[hidden] { display: none; }
 .gear:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
 
 .sheet {
@@ -407,6 +409,7 @@ body {
       <button class="stop" id="stop" type="button"><span class="go-fill" id="stop-fill"></span><span>Hold to stop the session</span></button>
       <p class="hint">Recording. Hold for a second to stop; the session data is saved on this phone.</p>
     </div>
+    <p class="fix" id="fix" role="status" hidden></p>
     <div class="sheet-hd">
       <div class="brand">strokerate.app<small>Rowing computer. Mount the phone firmly, then tap Start.</small></div>
       <button class="btn" id="close" type="button">Hide</button>

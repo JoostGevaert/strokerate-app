@@ -270,19 +270,21 @@ function pieceRows() {
 function renderRower() {
   const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
   const tiles = [
-    [(st.dist / 1000).toFixed(2), 'km'],
-    [clock(st.sec), 'time'],
-    [split(st.split), 'avg split /500m'],
-    [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm'],
-    [st.strokes.toLocaleString('en'), 'strokes'],
-    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke'],
+    [(st.dist / 1000).toFixed(2), 'km', 'km'],
+    [clock(st.sec), 'time', 'time'],
+    [split(st.split), 'avg split /500m', '/500m'],
+    [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm', 'spm'],
+    [st.strokes.toLocaleString('en'), 'strokes', 'strokes'],
+    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke', 'm/stroke'],
   ];
+  // the short labels are for phones, where the six totals take two lines
   const box = $('stats'); box.textContent = '';
-  for (const [v, l] of tiles) {
-    const d = document.createElement('div'); d.className = 'stat';
+  for (const [v, l, short] of tiles) {
+    const d = document.createElement('div'); d.className = 'stat'; d.title = l;
     const b = document.createElement('b'); b.textContent = v;
-    const sp = document.createElement('span'); sp.textContent = l;
-    d.append(b, sp); box.append(d);
+    const sp = document.createElement('span'); sp.className = 'long'; sp.textContent = l;
+    const sh = document.createElement('span'); sh.className = 'short'; sh.textContent = short;
+    d.append(b, sp, sh); box.append(d);
   }
   fitHeader();
   const rows = pieceRows();
