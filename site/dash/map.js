@@ -62,20 +62,90 @@ export async function buildMap() {
     map.addLayer({ id: 'track', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trackColor(), 'line-width': 4 } });
     map.addLayer({ id: 'strokes', type: 'circle', source: 'strokes', minzoom: 15, paint: { 'circle-radius': 2, 'circle-color': '#000', 'circle-opacity': 0.7 } });
     map.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 7, 'circle-color': '#fff', 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } });
-    map.on('click', 'track', (ev) => {
-      let best = null, bd = Infinity;
-      for (const f of pts) {
-        const d = (f.lat - ev.lngLat.lat) ** 2 + (f.lon - ev.lngLat.lng) ** 2;
-        if (d < bd) { bd = d; best = f; }
-      }
-      if (best) seek(best.t - S.t0, true);
-    });
-    map.on('mouseenter', 'track', () => { map.getCanvas().style.cursor = 'pointer'; });
-    map.on('mouseleave', 'track', () => { map.getCanvas().style.cursor = ''; });
+    scrubOnTrack(map);
     S.mapReady = true;
     renderKey();
     renderDisplay();
   });
+}
+
+// Tap the track to move the playhead there; press on the track (or the dot) and drag
+// along it to scrub. Anywhere else, dragging pans the map as usual. On a track that
+// runs over itself (out and back), a drag follows the stretch it started on.
+const TOL = { mouse: 10, pen: 14, touch: 22 }; // px from the line that still counts as on it
+function scrubOnTrack(map) {
+  const box = map.getCanvasContainer();
+  const xy = (e) => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  // where the pointer is on the track: every segment within tol px, with its distance and time there
+  const hits = (p, tol) => {
+    const out = [];
+    for (const f of map.queryRenderedFeatures([[p[0] - tol, p[1] - tol], [p[0] + tol, p[1] + tol]], { layers: ['track'] })) {
+      const { t0, t1, x0, y0, x1, y1 } = f.properties; // the segment's own ends: the rendered geometry can be cut at tile edges
+      const a = map.project([x0, y0]), b = map.project([x1, y1]);
+      const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+      const u = len ? Math.max(0, Math.min(1, ((p[0] - a.x) * dx + (p[1] - a.y) * dy) / len)) : 0;
+      const d = Math.hypot(a.x + u * dx - p[0], a.y + u * dy - p[1]);
+      if (d <= tol) out.push({ d, t: t0 + u * (t1 - t0) });
+    }
+    return out;
+  };
+  const onHead = (p, tol) => { const h = posAt(S.t0 + S.at); if (!h) return false; const q = map.project([h[1], h[0]]); return Math.hypot(q.x - p[0], q.y - p[1]) <= tol + 7; };
+  // the hit nearest in time to t, so a drag stays on its own stretch
+  const pick = (hs, t) => hs.reduce((best, h) => (!best || Math.abs(h.t - t) < Math.abs(best.t - t) ? h : best), null);
+  // a press: the nearest stretch; where stretches lie on top of each other (within 3 px), the one nearest the playhead
+  const pressed = (hs, tol) => { const dmin = Math.min(...hs.map((h) => h.d)); return pick(hs.filter((h) => h.d <= dmin + tol / 3), S.t0 + S.at); };
+  let drag = null, swallow = false;
+  // While scrubbing, MapLibre must not see the press: no pan, and no tap-then-drag zoom on touch.
+  // Pointer events come before the mouse/touch events it listens to, so this can stop them first.
+  for (const type of ['mousedown', 'touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+    window.addEventListener(type, (e) => {
+      if (!swallow || !box.contains(e.target)) return;
+      e.stopPropagation();
+      if (type === 'touchmove') e.preventDefault();
+      if ((type === 'touchend' || type === 'touchcancel') && !e.touches.length) swallow = false;
+    }, { capture: true, passive: false });
+  }
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !e.isPrimary || !S.mapReady || drag) return;
+    const p = xy(e), tol = TOL[e.pointerType] || TOL.mouse;
+    const head = onHead(p, tol), hs = head ? [] : hits(p, tol);
+    if (!head && !hs.length) return; // not on the track: the map pans
+    swallow = true;
+    box.setPointerCapture(e.pointerId);
+    const t = head ? S.t0 + S.at : pressed(hs, tol).t;
+    drag = { id: e.pointerId, p, tol, moved: false, tap: head ? null : t, t };
+    box.style.cursor = 'grabbing';
+  });
+  box.addEventListener('pointermove', (e) => {
+    const p = xy(e);
+    if (!drag) { // hover: show what a press would do
+      if (e.pointerType === 'mouse' && S.mapReady) box.style.cursor = onHead(p, TOL.mouse) ? 'grab' : hits(p, TOL.mouse).length ? 'pointer' : '';
+      return;
+    }
+    if (e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(p[0] - drag.p[0], p[1] - drag.p[1]) < 4) return;
+    drag.moved = true;
+    const h = pick(hits(p, drag.tol * 2), drag.t) || nearestFix(map, p, drag.t);
+    if (h) { drag.t = h.t; seek(h.t - S.t0, true); }
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && drag.tap !== null) seek(drag.tap - S.t0, true);
+    if (e.pointerType === 'mouse') swallow = false; // a touch ends with touchend, after this
+    drag = null; box.style.cursor = '';
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+}
+// While dragging off the line: the GPS fix nearest the pointer within two minutes of t.
+function nearestFix(map, p, t) {
+  const f = S.sess.gps, ft = fixTimes();
+  let best = null;
+  for (let i = Math.max(0, lastAtOrBefore(ft, t - 120000)); i < f.length && f[i].t <= t + 120000; i++) {
+    const q = map.project([f[i].lon, f[i].lat]), d = Math.hypot(q.x - p[0], q.y - p[1]);
+    if (!best || d < best.d) best = { d, t: f[i].t };
+  }
+  return best;
 }
 
 // The track as short segments, each with the rate and speed the app showed there.
@@ -87,7 +157,7 @@ function trackData() {
     const t = (f[i].t + f[i - 1].t) / 2;
     const r = rateAt(S.tuned, t);
     const v = S.speed.speed[stepAt(t)];
-    features.push({ type: 'Feature', properties: { rate: r === null ? -1 : r, speed: Number.isFinite(v) ? v : -1, t }, geometry: { type: 'LineString', coordinates: [[f[i - 1].lon, f[i - 1].lat], [f[i].lon, f[i].lat]] } });
+    features.push({ type: 'Feature', properties: { rate: r === null ? -1 : r, speed: Number.isFinite(v) ? v : -1, t, t0: f[i - 1].t, t1: f[i].t, x0: f[i - 1].lon, y0: f[i - 1].lat, x1: f[i].lon, y1: f[i].lat }, geometry: { type: 'LineString', coordinates: [[f[i - 1].lon, f[i - 1].lat], [f[i].lon, f[i].lat]] } });
   }
   return { type: 'FeatureCollection', features };
 }
