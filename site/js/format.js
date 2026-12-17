@@ -10,6 +10,15 @@ export function split(sec) {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
+// A session in a list: "11.88 km · 1:11:10 · 2:59.8 /500m" (the split over the whole
+// session, rests included, as on the dashboard). Leaves out what isn't known.
+export function totals({ distance_m, sec } = {}) {
+  const km = Number.isFinite(distance_m) ? (distance_m / 1000).toFixed(2) + ' km' : null;
+  const t = Number.isFinite(sec) && sec > 0 ? clock(sec) : null;
+  const sp = km && t && distance_m > 0 ? split(sec / (distance_m / 500)) + ' /500m' : null;
+  return [km, t, sp].filter(Boolean).join(' · ');
+}
+
 // Dates and times everywhere: "Wed 16 Dec 2026, 10:18" (day before month, 24-hour), the same on every phone.
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

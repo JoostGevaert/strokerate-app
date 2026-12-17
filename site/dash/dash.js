@@ -7,7 +7,7 @@ import { Map as MLMap, NavigationControl, AttributionControl, setWorkerUrl } fro
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
-import { clock, split, when } from '../js/format.js';
+import { clock, split, when, totals } from '../js/format.js';
 import { splitSeconds } from '../js/speed.js';
 import { listSessions, sessionFiles, deleteSession, download } from '../js/recorder.js';
 import { fileId, keepFile, listFiles, getFile, forgetFile } from './files.js';
@@ -125,7 +125,7 @@ async function openFile(list, opts = {}) {
     const id = fileId(f);
     if (!(await loadFiles(files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
     const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-    keepFile(f, { startedAt: S.sess.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), strokes: st.strokes, motion: S.sess.motion.n })
+    keepFile(f, { startedAt: S.sess.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, strokes: st.strokes, motion: S.sess.motion.n })
       .catch((e) => console.warn('Could not keep the file in this browser', e));
   } catch (e) {
     console.error(e);
@@ -1365,9 +1365,9 @@ for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click',
 
 // Sessions in this browser: recorded with strokerate.app on this device, and
 // .parquet files opened here before. The home screen lists them, then the example.
-const sessionLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · ');
+const sessionLine = (x) => (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000 }) : 'not finished') || '0:00';
 const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
-const keptLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null].filter(Boolean).join(' · ');
+const keptLine = (x) => totals({ distance_m: x.distance_m, sec: x.sec });
 async function sessionsHere() {
   let rec = [], kept = [];
   try { rec = await listSessions(); } catch (e) {}
@@ -1398,7 +1398,7 @@ async function renderHome() {
     const li = document.createElement('li');
     const sp = document.createElement('span');
     const b = document.createElement('b'); b.textContent = title;
-    sp.append(b, sub ? ' · ' + sub : '');
+    sp.append(b, sub || ''); // the date over its totals
     if (file) { const f = document.createElement('small'); f.className = 'file'; f.textContent = file; sp.append(f); }
     li.append(sp);
     if (del) {
@@ -1416,7 +1416,7 @@ async function renderHome() {
   };
   for (const x of rec) row(when(new Date(x.startedAt)), sessionLine(x), () => openDevice(x), { id: x.id, fn: () => deleteSession(x.id) });
   for (const x of kept) row(keptTitle(x), keptLine(x), () => openKept(x.id), { id: x.id, fn: () => forgetFile(x.id) }, x.name);
-  if (exampleOk) row('Example session', 'a real outing on the water, to try the dashboard', openExample);
+  if (exampleOk) row('Example session', '11.88 km · 1:11:10 · 2:59.8 /500m', openExample, null, 'A real outing on the water, to try the dashboard');
 }
 
 // The example session, published with the site: always on offer, also offline
