@@ -1249,10 +1249,10 @@ function setOpenMenu(open) {
 async function fillOpenMenu() {
   const { rec: list, kept } = await sessionsHere();
   const box = $('open-list'), ex = $('open-example'); box.textContent = ''; ex.textContent = '';
-  const item = (title, sub, current, fn, to = box) => {
+  const item = (title, sub, current, fn, to = box, file) => {
     const b = document.createElement('button'); b.type = 'button';
     b.append(title);
-    if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.append(sm); }
+    for (const t of [sub, file]) if (t) { const sm = document.createElement('small'); sm.textContent = t; b.append(sm); }
     if (current) b.setAttribute('aria-current', 'true');
     b.onclick = () => { setOpenMenu(false); fn(); };
     to.append(b);
@@ -1260,7 +1260,7 @@ async function fillOpenMenu() {
   const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
   if (list.length || kept.length) head('In this browser');
   for (const x of list) item(when(new Date(x.startedAt)), sessionLine(x), S.key === x.id, () => openDevice(x));
-  for (const x of kept) item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id));
+  for (const x of kept) item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id), box, x.name);
   if (exampleOk) item('Example session', null, S.key === 'example', openExample, ex);
 }
 $('open').addEventListener('click', (e) => { e.stopPropagation(); setSaveMenu(false); setOpenMenu(openMenu.hidden); });
@@ -1358,7 +1358,7 @@ for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click',
 // .parquet files opened here before. The home screen lists them, then the example.
 const sessionLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · ');
 const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
-const keptLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, x.name].filter(Boolean).join(' · ');
+const keptLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null].filter(Boolean).join(' · ');
 async function sessionsHere() {
   let rec = [], kept = [];
   try { rec = await listSessions(); } catch (e) {}
@@ -1381,11 +1381,12 @@ async function renderHome() {
   const { rec, kept } = await sessionsHere();
   const ul = $('session-list'); ul.textContent = '';
   $('list-head').hidden = !(rec.length || kept.length);
-  const row = (title, sub, view, del) => {
+  const row = (title, sub, view, del, file) => {
     const li = document.createElement('li');
     const sp = document.createElement('span');
     const b = document.createElement('b'); b.textContent = title;
-    sp.append(b, ' · ' + sub);
+    sp.append(b, sub ? ' · ' + sub : '');
+    if (file) { const f = document.createElement('small'); f.className = 'file'; f.textContent = file; sp.append(f); }
     li.append(sp);
     if (del) {
       const d = document.createElement('button'); d.type = 'button'; d.className = 'ghost';
@@ -1401,7 +1402,7 @@ async function renderHome() {
     li.append(v); ul.append(li);
   };
   for (const x of rec) row(when(new Date(x.startedAt)), sessionLine(x), () => openDevice(x));
-  for (const x of kept) row(keptTitle(x), keptLine(x), () => openKept(x.id), { id: x.id, fn: () => forgetFile(x.id) });
+  for (const x of kept) row(keptTitle(x), keptLine(x), () => openKept(x.id), { id: x.id, fn: () => forgetFile(x.id) }, x.name);
   if (exampleOk) row('Example session', 'a real outing on the water, to try the dashboard', openExample);
 }
 
