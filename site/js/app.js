@@ -30,7 +30,7 @@ function toast(text, ms = 7000) {
 const warnings = {};
 function warn(problem, kind) {
   const fix = $('fix');
-  warnings[kind] = problem + ' ' + howToAllow(kind);
+  warnings[kind] = problem + '\n' + howToAllow(kind); // the problem on its own line
   fix.textContent = Object.values(warnings).join('\n\n');
   fix.hidden = false;
   toast(problem + ' Tap here for how to fix it.', 10000);
