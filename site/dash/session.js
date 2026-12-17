@@ -414,18 +414,3 @@ export function strokeTrace(cyc, p, xs) {
   return xs.map((x) => { if (x > dur + 1e-6) return null; const a = cyc.a[cyc.at(p.catch + x * 1000)] * p.o; return Number.isFinite(a) ? a : null; });
 }
 
-export function cycleProfile(m, cyc, phases, pts = 120) {
-  const ok = phases.filter((p) => Number.isFinite(p.next));
-  if (!ok.length) return null;
-  const T = median(ok.map((p) => (p.next - p.catch) / 1000)), rel = median(ok.map((p) => (p.release - p.catch) / (p.next - p.catch)));
-  const sum = new Float64Array(pts), cnt = new Float64Array(pts);
-  for (const p of ok) {
-    for (let j = 0; j < pts; j++) {
-      const i = cyc.at(p.catch + (p.next - p.catch) * j / (pts - 1));
-      const v = cyc.a[i] * p.o;
-      if (Number.isFinite(v)) { sum[j] += v; cnt[j]++; }
-    }
-  }
-  const x = Array.from({ length: pts }, (_, j) => T * j / (pts - 1));
-  return { x, y: Array.from(sum, (v, j) => (cnt[j] ? v / cnt[j] : null)), T, release: rel * T, strokes: ok.length };
-}

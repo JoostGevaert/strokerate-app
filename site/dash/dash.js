@@ -1148,7 +1148,7 @@ function fitPlots() {
 }
 // The stroke card: when the plot would get too small to read beside the numbers,
 // it shows one of the two, with a Plot | Numbers switch in its head.
-const CYCLE_VIEW = 'strokerate-dash-cycle'; let cycleView = localStorage.getItem(CYCLE_VIEW) === 'numbers' ? 'numbers' : 'plot';
+const CYCLE_VIEW = 'strokerate-dash-cycle'; let cycleView = 'plot'; try { if (localStorage.getItem(CYCLE_VIEW) === 'numbers') cycleView = 'numbers'; } catch (e) {}
 function fitCycle() {
   const card = document.querySelector('.c-cycle'); if (!card || !card.offsetParent) return;
   // level 0: all four numbers and the plot; 1: only the top row of numbers (m/stroke,
@@ -1174,7 +1174,7 @@ function fitCycle() {
 }
 $('cycle-view').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  cycleView = b.dataset.v; localStorage.setItem(CYCLE_VIEW, cycleView); fitCycle(); fitPlots();
+  cycleView = b.dataset.v; try { localStorage.setItem(CYCLE_VIEW, cycleView); } catch (e) {} fitCycle(); fitPlots();
 });
 new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
 const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(fitPlots, 100); });
@@ -1311,11 +1311,11 @@ for (const [id, g] of Object.entries(GUTTERS)) {
       if (!gone) setSize(g.key, raw, r);
     };
     const up = () => {
-      el.classList.remove('on'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
+      el.classList.remove('on'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('lostpointercapture', up);
       if (wasHidden && !moved) togglePanel(panel, false);
       saveSizes();
     };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('lostpointercapture', up);
   });
   const reset = () => { delete sizes[g.key]; applySizes(); saveSizes(); };
   el.addEventListener('dblclick', reset);
