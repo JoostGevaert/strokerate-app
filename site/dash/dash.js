@@ -964,16 +964,23 @@ function setOrient(o) {
 $('rotate').addEventListener('click', () => setOrient($('frame').dataset.orient === 'portrait' ? 'landscape' : 'portrait'));
 try { const o = localStorage.getItem('strokerate-dash-orient'); if (PHONE[o]) $('frame').dataset.orient = o; } catch (e) {}
 
+// the session time sits centred under the slider's dot, kept inside the slider's ends;
+// placed again whenever the slider changes width (panel resized)
+function placeClock() {
+  if (!S.sess) return;
+  const ck = $('clock'), w = ck.parentElement.clientWidth, cw = ck.offsetWidth;
+  const x = 8 + Math.min(1, S.at / Math.max(1, S.t1 - S.t0)) * (w - 16); // the dot's centre (16 px thumb)
+  ck.style.left = Math.max(0, Math.min(w - cw, x - cw / 2)) + 'px';
+}
+new ResizeObserver(placeClock).observe(document.querySelector('.scrub'));
+
 function renderDisplay() {
   if (!S.sess) return;
   renderTables();
   ovReadout();
   const t = S.t0 + S.at;
   $('clock').textContent = clock(S.at / 1000);
-  // the session time sits centred under the slider's dot, kept inside the slider's ends
-  const ck = $('clock'), w = ck.parentElement.clientWidth, cw = ck.offsetWidth;
-  const x = 8 + Math.min(1, S.at / Math.max(1, S.t1 - S.t0)) * (w - 16); // the dot's centre (16 px thumb)
-  ck.style.left = Math.max(0, Math.min(w - cw, x - cw / 2)) + 'px';
+  placeClock();
   const count = lastAtOrBefore(S.tuned.strokes, t) + 1;
   const k = Math.min(S.speed.speed.length - 1, Math.max(0, Math.round(S.at / S.speed.stepMs)));
   const v = Number.isFinite(S.speed.speed[k]) ? S.speed.speed[k] : null;
