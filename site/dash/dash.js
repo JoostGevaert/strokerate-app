@@ -288,16 +288,27 @@ function playheadHook(u) {
 }
 
 // Click to seek, drag to zoom (uPlot does the drag; this tells the two apart).
-function clickToSeek(u) {
-  let down = null;
-  u.over.addEventListener('pointerdown', (e) => { down = e.clientX; });
-  u.over.addEventListener('pointerup', (e) => {
-    if (down !== null && Math.abs(e.clientX - down) < 6) {
-      const v = u.posToVal(e.clientX - u.over.getBoundingClientRect().left, 'x');
-      if (Number.isFinite(v)) seek(v * 1000, true);
-    }
-    down = null;
+// Click to jump; press and drag to scrub. A drag on a plot that zooms (detail) still zooms.
+function clickToSeek(u, scrub = false) {
+  let down = null, dragging = false, raf = 0, last = null;
+  const at = (e) => u.posToVal(e.clientX - u.over.getBoundingClientRect().left, 'x');
+  const go = (e) => { const v = at(e); if (Number.isFinite(v)) seek(Math.max(0, v) * 1000, true); };
+  u.over.addEventListener('pointerdown', (e) => {
+    down = e.clientX; dragging = false;
+    if (scrub) { u.over.setPointerCapture(e.pointerId); go(e); }
   });
+  u.over.addEventListener('pointermove', (e) => {
+    if (!scrub || down === null) return;
+    dragging = true;
+    last = e;
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; go(last); }); // one seek per frame
+  });
+  u.over.addEventListener('pointerup', (e) => {
+    if (down !== null && !dragging && Math.abs(e.clientX - down) < 6) go(e);
+    down = null; dragging = false;
+  });
+  u.over.addEventListener('pointercancel', () => { down = null; dragging = false; });
+  if (scrub) u.over.style.cursor = 'ew-resize';
 }
 
 function buildPlots() {
@@ -335,7 +346,7 @@ function buildPlots() {
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), splitAxis],
     hooks: { draw: [playheadHook] },
   }, [sec, tunedGrid, splitGrid], ov);
-  clickToSeek(S.plots.overview);
+  clickToSeek(S.plots.overview, true);
 
   // Session tab: the average stroke around the playhead
   const cy = $('cycle');
@@ -377,7 +388,7 @@ function buildPlots() {
       }],
     },
   }, [sec, rateGrid(S.old), refGrid, tunedGrid], cm);
-  clickToSeek(S.plots.compare);
+  clickToSeek(S.plots.compare, true);
 
   // detail: fore-aft signal, thresholds, strokes
   const det = $('detail');

@@ -134,8 +134,9 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-cycle #rhythm .stat span { font-size: 10px; display: block; line-height: 1.2; }
 .right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .c-play .player { display: flex; flex-direction: column; gap: 10px; }
-.c-play { order: 1; }
-.c-play .transport { flex-wrap: nowrap; }
+.c-play { order: -1; }
+.c-play .transport { flex-wrap: wrap; }
+.c-play .transport button, .c-play .transport select { padding-inline: 10px; }
 .c-play .transport button { white-space: nowrap; }
 .c-play #clock { order: -1; margin-right: auto; }
 .c-play #scrub { margin: 0; }
@@ -148,8 +149,6 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #tab-session .right { grid-column: 1; grid-row: 1; } #tab-session .center { grid-column: 2; grid-row: 1; } #tab-session aside { grid-column: 3; grid-row: 1; }
   #tab-session .c-display { display: flex; flex-direction: column; }
   .dock { grid-column: 1 / -1; }
-  /* playback below the stroke (default), above it, or the right column runs the full height */
-  #tab-session[data-play="above"] .c-play { order: -1; }
   #tab-session .map-wrap { display: flex; flex: 1; } #tab-session #map { flex: 1; height: auto; min-height: 300px; }
   .c-pieces .table-wrap { max-height: 60vh; overflow: auto; }
 }
@@ -164,8 +163,8 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #tab-strokes .c-display { --fh: calc(100svh - 52px - 24px - 74px - 96px); }
   #tab-strokes .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); margin: 0 auto; }
   #tab-session { grid-template-rows: minmax(0, 1fr) var(--dock); }
-  /* the phone as tall as what's left above the dock: window - top bar - padding and gaps - dock - card head and padding */
-  #tab-session .c-display { --fh: calc(100svh - 52px - 36px - var(--dock) - 62px); }
+  /* the phone as tall as what's left above the dock: window - top bar - padding and gaps - dock - the rest */
+  #tab-session .c-display { --fh: calc(100svh - 52px - 36px - var(--dock) - 76px); } /* 76 = card head, padding and borders, and the frame's own 3 px border scaled up */
   #tab-session .frame[data-orient="portrait"] { width: calc(var(--fh) * 390 / 844 + 6px); }
   #tab-session .frame[data-orient="landscape"] { width: min(44vw, calc(var(--fh) + 6px)); }
   #tab-session aside, .center, .right, .c-cycle { min-height: 0; }
@@ -356,7 +355,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
     </div>
     <div class="card dock">
       <div class="c-over" data-fill>
-        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> to jump · tap a legend entry to hide it</span></div>
+        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span></div>
         <div id="overview"></div>
       </div>
     </div>
@@ -394,7 +393,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <div class="plot-head">
         <h2>Stroke rate: detectors against a reference</h2>
         <span class="grow"></span>
-        <span class="hint"><span class="mouse">Click</span><span class="touch">Tap</span> to jump · tap a legend entry to hide it</span>
+        <span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span>
       </div>
       <div id="compare"></div>
       <p class="note">All three are stroke rates in spm. <b>Detector with these settings</b> counts single strokes with the detector and sliders on the left; the display and the Session tab replay it. The app on the phone still counts at the peak (PR 12). <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p>
