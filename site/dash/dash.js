@@ -1344,14 +1344,16 @@ listDevice();
 // date and Save on the first line, the totals on the second (header.stacked).
 function fitHeader() {
   const h = document.querySelector('header'), sum = h.querySelector('.summary');
-  h.classList.remove('stacked', 'wrapped');
+  h.classList.remove('stacked', 'three', 'wrapped');
   const a = h.querySelector('.dd').getBoundingClientRect(), b = sum.getBoundingClientRect();
   const one = b.top < a.bottom - 4 && b.height <= 52; // same line, and the totals didn't wrap
   if (one) return;
-  // next: the block beside the menu, totals in rows of three; else below the menu
-  h.classList.add('stacked');
-  const fits = sum.scrollWidth <= sum.clientWidth + 1 && sum.getBoundingClientRect().right <= h.getBoundingClientRect().right + 1;
-  h.classList.toggle('wrapped', !fits);
+  // next: the block beside the menu with the totals on one line under the date,
+  // then the totals in two rows of three, and last the block below the menu
+  const fits = () => sum.scrollWidth <= sum.clientWidth + 1 && sum.getBoundingClientRect().right <= h.getBoundingClientRect().right + 1;
+  h.classList.add('stacked'); if (fits()) return;
+  h.classList.add('three'); if (fits()) return;
+  h.classList.add('wrapped');
 }
 let headerW = 0;
 new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; fitHeader(); } }).observe(document.body);
