@@ -12,6 +12,26 @@ const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
 const ORIGIN = performance.timeOrigin || (Date.now() - performance.now());
 const now = () => ORIGIN + performance.now();
 const HOLD_MS = 1000;
+const FILL = 0.86;   // a number takes at most this share of its tile's width
+
+// The CSS sizes each number from a guess of its width (--w), which depends on
+// the font the phone has. Measure instead, and shrink a number that would come
+// closer than (1 - FILL) / 2 of the tile to its sides. Only re-measured when
+// the number gets more or fewer characters, or the tile changes size.
+const fitted = new Map();
+function fit(el) {
+  const box = el.parentElement, key = el.textContent.length + '/' + box.clientWidth + 'x' + box.clientHeight;
+  if (fitted.get(el) === key || !box.clientWidth) return;
+  fitted.set(el, key);
+  el.style.fontSize = '';
+  const room = box.clientWidth * FILL, w = el.getBoundingClientRect().width;
+  if (w > room) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * room / w).toFixed(1) + 'px';
+}
+const fitAll = () => document.querySelectorAll('.val').forEach(fit);
+if ('ResizeObserver' in window) {
+  const ro = new ResizeObserver(fitAll);   // the key holds the tile's size, so a resized tile is measured again
+  document.querySelectorAll('.box').forEach((b) => ro.observe(b));
+}
 
 const recorder = new Recorder((e) => toast('Could not save data: ' + e.message + '. Is the phone full?'));
 let detector = null, tracker = null, startedAt = null, watchId = null, wake = null, ticker = null;
@@ -38,6 +58,7 @@ function onMotion(e) {
   if (detector.push(s) !== null) {
     strokes = detector.count;   // the first strokes of a session can arrive together
     $('v-strokes').textContent = strokes;
+    fit($('v-strokes'));
     flashCatch();
   }
 }
@@ -67,6 +88,7 @@ function show({ elapsed, rate, speed, dist }) {
   $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
   $('v-split').innerHTML = P(split(splitSeconds(speed)));
   $('v-dist').textContent = Math.floor(dist);
+  fitAll();
 }
 
 function flashCatch() {
@@ -89,6 +111,7 @@ async function start() {
   tracker = new SpeedTracker(); tracker.counting = true;
   strokes = 0; gotMotion = false;
   $('v-strokes').textContent = '0';
+  fit($('v-strokes'));
   startedAt = now();
   try { await recorder.start({ source: 'app' }); }
   catch (e) { toast('This browser blocks storage here, so the session will not be saved.', 0); }
@@ -195,6 +218,7 @@ if (REPLAY) {
     if (e.source !== window.parent || !d || d.type !== 'strokerate-replay') return;
     show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0 });
     $('v-strokes').textContent = finite(d.strokes) ?? 0;
+    fit($('v-strokes'));
     if (d.catch === true) flashCatch();
   });
   window.parent.postMessage({ type: 'strokerate-ready' }, '*');
