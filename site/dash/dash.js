@@ -608,10 +608,12 @@ function drawCycleBands(u) {
   c.fillStyle = 'rgba(60,200,255,.6)'; c.fillRect(xr - 0.5 * dpr, top, dpr, h);
   c.font = `600 ${11 * dpr}px Barlow, system-ui`; c.textBaseline = 'top';
   c.fillStyle = '#3cc8ff'; c.textAlign = 'left'; c.fillText('CATCH', x0 + 4 * dpr, top + 3 * dpr);
-  c.textAlign = 'center'; c.fillText('DRIVE', (x0 + xr) / 2, top + 18 * dpr);
   c.textAlign = 'left'; c.fillText('RELEASE', xr + 4 * dpr, top + 3 * dpr);
-  c.fillStyle = '#9aa080'; c.textAlign = 'center'; c.fillText('RECOVERY', (xr + x1) / 2, top + 18 * dpr);
-  c.fillStyle = '#3cc8ff'; c.textAlign = 'right'; c.fillText('NEXT CATCH', x1 - 4 * dpr, top + 3 * dpr);
+  c.textAlign = 'right'; c.fillText('NEXT', x1 - 4 * dpr, top + 3 * dpr); c.fillText('CATCH', x1 - 4 * dpr, top + 17 * dpr);
+  // the phases along the bottom, clear of the labels of the lines
+  c.textBaseline = 'bottom'; c.textAlign = 'center';
+  c.fillText('DRIVE', (x0 + xr) / 2, top + h - 4 * dpr);
+  c.fillStyle = '#9aa080'; c.fillText('RECOVERY', (xr + x1) / 2, top + h - 4 * dpr);
   if (Number.isFinite(S.cycleAt)) { // the playhead
     const xp = u.valToPos(S.cycleAt, 'x', true);
     c.strokeStyle = '#f4f7e0'; c.lineWidth = dpr; c.setLineDash([3 * dpr, 3 * dpr]);
