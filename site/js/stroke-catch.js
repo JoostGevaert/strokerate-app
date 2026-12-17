@@ -37,11 +37,11 @@ export const DEFAULTS = Object.freeze({
   AXIS_WINDOW: 10000,    // ms of horizontal samples used to find the axis
   MIN_GAP: 1.0,          // s between catches (60 spm max)
   MAX_GAP: 6.0,          // s; longer than this and the rate is unknown (10 spm min)
-  MIN_SWING: 1.0,        // m/s², a turning point needs at least this swing
+  MIN_SWING: 0.6,        // m/s², a turning point needs at least this swing
   SWING_FRACTION: 0.5,   // ... or this fraction of the recent top-to-bottom height
   SWING_HALF_LIFE: 4,    // s, how fast that height forgets a big stroke
   ORIENT_VOTES: 30,      // votes kept for the forward direction; it flips at half this
-  MIN_STROKE: 1.5,       // m/s² from the catch's dip up to the drive's push
+  MIN_STROKE: 0.8,       // m/s² from the catch's dip up to the drive's push
   MAX_DRIVE: 2.0,        // s from the catch's dip to the push, at most
   RATE_STROKES: 3,       // the rate is the average over this many strokes (rate.js)
   TAU_FAST: 0.05,        // s, light low-pass used only to time the catch

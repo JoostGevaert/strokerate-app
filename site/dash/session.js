@@ -147,7 +147,7 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     };
     x.set(shift(x)); thrPos.set(shift(thrPos)); thrNeg.set(shift(thrNeg));
   }
-  return { strokes: Float64Array.from(strokes), rates: Float32Array.from(rates), x, raw, thrPos, thrNeg, sign, lag, maxGap: (d.p && d.p.MAX_GAP) || 6 };
+  return { strokes: Float64Array.from(strokes), rates: Float32Array.from(rates), x, raw, thrPos, thrNeg, sign, lag, atCatch: !!d.swing, maxGap: (d.p && d.p.MAX_GAP) || 6 };
 }
 
 // The app's speed, split and distance, replayed every stepMs.
@@ -337,9 +337,13 @@ export function strokePhases(m, run, { tau = 0.06, maxGap = 6000, minSwing = 1.0
     const T = gaps.length ? Math.min(...gaps) : 3000;
     let v = 0;
     for (let j = Math.max(0, k - 4); j <= Math.min(K - 1, k + 4); j++) if (Number.isFinite(vote[j])) v += vote[j];
-    const o = v >= 0 ? 1 : -1, g = (i) => a[i] * o;
-    let c = idx(P[k] - 0.6 * T); const ce = idx(P[k] + 0.4 * T);
-    for (let i = c; i < ce; i++) if (g(i) < g(c)) c = i;
+    // the catch detector already counts at the catch, the right way round
+    const o = run.atCatch ? 1 : v >= 0 ? 1 : -1, g = (i) => a[i] * o;
+    let c = idx(P[k]);
+    if (!run.atCatch) {
+      c = idx(P[k] - 0.6 * T); const ce = idx(P[k] + 0.4 * T);
+      for (let i = c; i < ce; i++) if (g(i) < g(c)) c = i;
+    }
     // a drive lasts about a second whatever the rate: search 1.6 s at most, not
     // 60% of a long, slow stroke
     let pk = c; const pe = idx(m.t[c] + Math.min(0.6 * T, 1600));
