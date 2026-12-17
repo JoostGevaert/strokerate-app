@@ -535,6 +535,7 @@ function buildPlots() {
   const cy = $('cycle');
   S.plots.cycle = new uPlot({
     width: width(cy), height: plotHeight(cy, 'cycle'),
+    padding: [null, 8, null, null], // no room kept on the right for a tick label at the very end
     legend: { show: false },
     cursor: { show: false },
     scales: { x: { time: false }, y: { range: (u, lo, hi) => { const a = Math.max(2, Math.ceil(Math.max(-lo, hi))); return [-a, a]; } } },
