@@ -418,7 +418,7 @@ body {
     <p class="fix" id="fix" role="status" hidden></p>
     <div class="sheet-hd">
       <div class="brand">strokerate.app<small>Mount the phone firmly, then tap Start.</small></div>
-      <div class="actions"><button class="btn" type="button" id="wake" aria-pressed="false">Keep screen on</button><button class="btn" id="close" type="button">Hide</button></div>
+      <div class="actions"><button class="btn" type="button" id="wake" aria-pressed="false">Keep screen on</button></div>
     </div>
 
     <div>
@@ -536,7 +536,7 @@ body {
   const sheet = $('sheet'), gear = $('gear');
   const showSheet = (on) => { sheet.hidden = !on; gear.hidden = on; };
   $('screen').addEventListener('click', () => showSheet(sheet.hidden));
-  $('close').addEventListener('click', () => showSheet(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) showSheet(false); });
   gear.addEventListener('click', () => showSheet(true));
 
   // Install: the browser's own install prompt where it has one (Chrome, Edge,
