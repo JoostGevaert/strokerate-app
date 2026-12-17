@@ -753,11 +753,11 @@ function headData() {
   return { type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } }] : [] };
 }
 function trackColour() {
-  const ramp = RAMPS[$('colour-by').value] || RAMPS.rate;
+  const ramp = RAMPS[$('colour-by').value] || RAMPS.speed;
   return ['case', ['<', ['get', ramp.key], 0], '#666666', ['interpolate-lab', ['linear'], ['get', ramp.key], ...ramp.stops]];
 }
 function renderKey() {
-  const ramp = RAMPS[$('colour-by').value] || RAMPS.rate;
+  const ramp = RAMPS[$('colour-by').value] || RAMPS.speed;
   const st = ramp.stops;
   $('key-ramp').style.background = `linear-gradient(90deg in oklab, ${st.filter((_, i) => i % 2).join(', ')})`;
   $('key-lo').textContent = ramp.label(st[0]);
