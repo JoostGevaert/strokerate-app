@@ -236,7 +236,19 @@ const axis = (extra = {}) => Object.assign({ stroke: C.dim, grid: { stroke: C.gr
 // Legend values with a fixed width, so they don't jump around under the mouse.
 const accVal = (u, v) => (v === null || v === undefined || !Number.isFinite(v) ? '   –  ' : (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2));
 const timeVal = (u, v) => (v === null || v === undefined ? '' : clock(v) + '.' + String(Math.floor((v % 1) * 100)).padStart(2, '0'));
-const xAxis = () => axis({ values: (u, splits) => splits.map(fmtT) });
+// Time ticks on round steps from the start (1, 2, 5, 10 s ... 1, 2, 5, 10 min),
+// at least ~80 px apart, so labels read 5:00, 10:00 and never repeat.
+const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+const xAxis = () => axis({
+  splits: (u, i, min, max) => {
+    const px = u.bbox.width / devicePixelRatio || 600;
+    const step = STEPS.find((st) => (px / (max - min)) * st >= 80) || 3600;
+    const out = [];
+    for (let v = Math.ceil(min / step) * step; v <= max; v += step) out.push(v);
+    return out;
+  },
+  values: (u, splits) => splits.map((v) => (v < 0 ? '' : fmtT(v))),
+});
 const winAround = (atMs) => {
   const c = atMs / 1000, h = S.win / 2;
   return { min: c - h, max: c + h };
