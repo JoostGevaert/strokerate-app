@@ -374,7 +374,7 @@ function rateGrid(run) {
   return Array.from({ length: n }, (_, i) => rateAt(run, S.t0 + i * 1000));
 }
 
-function width(el) { return Math.max(240, el.clientWidth); }
+function width(el) { return Math.max(120, el.clientWidth); }
 // Plot heights follow the width, so phones get shorter plots.
 const H = { overview: [140, 0.2, 200], cycle: [190, 0.25, 240], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
 function height(kind, w) { const [lo, k, hi] = H[kind]; return Math.round(Math.min(hi, Math.max(lo, w * k))); }
@@ -691,19 +691,13 @@ function drawCycleBands(u) {
   c.fillStyle = 'rgba(60,200,255,.13)'; c.fillRect(x0, top, xr - x0, h);
   c.fillStyle = '#3cc8ff'; c.fillRect(x0, top, 1.5 * dpr, h); c.fillRect(x1 - 1.5 * dpr, top, 1.5 * dpr, h);
   c.fillStyle = 'rgba(60,200,255,.6)'; c.fillRect(xr - 0.5 * dpr, top, dpr, h);
-  if (Number.isFinite(S.cycleAt)) { // the playhead, under the labels
+  if (Number.isFinite(S.cycleAt)) { // the playhead
     const xp = u.valToPos(S.cycleAt, 'x', true);
-    c.strokeStyle = 'rgba(244,247,224,.7)'; c.lineWidth = dpr; c.setLineDash([3 * dpr, 3 * dpr]);
+    c.strokeStyle = '#f4f7e0'; c.lineWidth = dpr; c.setLineDash([3 * dpr, 3 * dpr]);
     c.beginPath(); c.moveTo(xp, top); c.lineTo(xp, top + h); c.stroke(); c.setLineDash([]);
   }
-  // labels on a dark backing, so lines and curves never run through the text
   c.font = `600 ${11 * dpr}px Barlow, system-ui`; c.textBaseline = 'middle';
-  const label = (t, x, y, align, color) => {
-    const w = c.measureText(t).width, pad = 3 * dpr, lh = 14 * dpr;
-    const left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
-    c.fillStyle = 'rgba(16,17,8,.85)'; c.fillRect(left - pad, y - lh / 2, w + 2 * pad, lh);
-    c.fillStyle = color; c.textAlign = align; c.fillText(t, x, y);
-  };
+  const label = (t, x, y, align, color) => { c.fillStyle = color; c.textAlign = align; c.fillText(t, x, y); };
   const blue = '#3cc8ff', y1 = top + 10 * dpr, y2 = top + 24 * dpr, yb = top + h - 10 * dpr;
   label('CATCH', x0 + 5 * dpr, y1, 'left', blue);
   label('RELEASE', xr + 5 * dpr, y1, 'left', blue);
