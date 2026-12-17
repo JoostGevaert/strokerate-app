@@ -85,8 +85,9 @@ button.icon svg { width: 19px; height: 19px; }
 #status { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--fg); font-size: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); transition: opacity .4s; }
 #status.out { opacity: 0; }
 #status:empty { display: none; }
-.info { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; margin: -4px 0 -4px 2px; border: 0; border-radius: 50%; background: none; color: var(--dim); cursor: pointer; vertical-align: middle; }
-.info svg { width: 17px; height: 17px; }
+h2:has(.info) { display: inline-flex; align-items: center; gap: 4px; }
+.info { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; margin: -4px 0; border: 0; border-radius: 50%; background: none; color: var(--dim); cursor: pointer; }
+.info svg { width: 14px; height: 14px; transform: translateY(-1px); } /* level with the capitals, which sit above the line's middle */
 .info:hover, .info[aria-expanded="true"] { color: var(--fg); background: var(--panel); }
 .info:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
 #tip { position: fixed; z-index: 60; max-width: min(340px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--text); font: 400 13px/1.45 var(--ui); text-transform: none; letter-spacing: 0; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); }
