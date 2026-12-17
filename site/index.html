@@ -306,6 +306,7 @@ body {
   text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 }
+.btn[hidden] { display: none; }
 .btn:hover { border-color: var(--sheet-dim); }
 .btn:focus-visible, .sw:focus-visible { outline: 2px solid var(--sheet-accent); outline-offset: 2px; }
 .btn[aria-pressed="true"] { background: var(--sheet-fg); color: var(--sheet); border-color: var(--sheet-fg); }
@@ -457,7 +458,7 @@ body {
     </div>
 
     <div class="actions">
-      <button class="btn" type="button" id="fs">Full screen</button>
+      <button class="btn" type="button" id="install">Install app</button>
       <button class="btn" type="button" id="wake" aria-pressed="false">Keep screen on</button>
       <a class="btn" href="dash/">Dashboard</a>
       <a class="btn" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a>
@@ -533,16 +534,28 @@ body {
   $('close').addEventListener('click', () => showSheet(false));
   gear.addEventListener('click', () => showSheet(true));
 
-  // full screen (not available on iPhone Safari)
-  $('fs').addEventListener('click', async () => {
-    const el = document.documentElement;
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (el.requestFullscreen) { await el.requestFullscreen({ navigationUI: 'hide' }); showSheet(false); }
-      else throw new Error('unsupported');
-    } catch {
-      $('hint').textContent = 'Full screen is not available here. On iPhone, use Share, then Add to Home Screen.';
+  // Install: the browser's own install prompt where it has one (Chrome, Edge,
+  // Samsung Internet); elsewhere, the steps. Gone once it runs as the installed app,
+  // which is full screen by itself.
+  let installEvt = null;
+  const inst = $('install');
+  if (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone) inst.hidden = true;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+  addEventListener('appinstalled', () => { inst.hidden = true; installEvt = null; });
+  inst.addEventListener('click', async () => {
+    if (installEvt) {
+      installEvt.prompt();
+      const { outcome } = await installEvt.userChoice;
+      installEvt = null;
+      if (outcome === 'accepted') inst.hidden = true;
+      return;
     }
+    const ua = navigator.userAgent;
+    $('hint').textContent = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document)
+      ? 'To install: tap Share, then Add to Home Screen. It then opens full screen, without the browser around it.'
+      : /Android/.test(ua)
+        ? 'To install: open the browser menu (⋮), then Install app or Add to Home screen.'
+        : 'To install: use Install in the browser menu or the address bar. Not every browser can install web apps.';
   });
 
   // keep screen on
