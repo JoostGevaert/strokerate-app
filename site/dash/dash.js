@@ -1019,7 +1019,7 @@ function applySizes() {
 }
 function saveSizes() { try { localStorage.setItem(SIZES_KEY, JSON.stringify(sizes)); } catch (e) {} }
 const GUTTERS = {
-  'g-left': { key: 'lw', size: (r, e) => e.clientX - r.left - 12, min: 220, max: (r) => r.width * 0.45 },
+  'g-left': { key: 'lw', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: (r) => r.width * 0.45 },
   'g-right': { key: 'rw', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: (r) => r.width * 0.5 },
   'g-dock': { key: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => r.height * 0.7 },
 };

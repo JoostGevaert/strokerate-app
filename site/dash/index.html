@@ -151,8 +151,8 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #g-left { grid-column: 2; grid-row: 1; } #g-right { grid-column: 4; grid-row: 1; }
   .gutter { display: block; position: relative; z-index: 4; touch-action: none; }
   .gutter::after { content: ""; position: absolute; border-radius: 2px; background: transparent; transition: background .15s; }
-  .gutter.col { cursor: col-resize; } .gutter.col::after { left: 5px; width: 2px; top: 20%; bottom: 20%; }
-  .gutter.row { cursor: row-resize; } .gutter.row::after { top: 5px; height: 2px; left: 20%; right: 20%; }
+  .gutter.g-col { cursor: col-resize; } .gutter.g-col::after { left: 5px; width: 2px; top: 20%; bottom: 20%; }
+  .gutter.g-row { cursor: row-resize; } .gutter.g-row::after { top: 5px; height: 2px; left: 20%; right: 20%; }
   .gutter:hover::after, .gutter.on::after { background: var(--fg); }
   .gutter:focus-visible { outline: none; } .gutter:focus-visible::after { background: var(--fg); }
   #tab-session .c-display { display: flex; flex-direction: column; }
@@ -364,9 +364,9 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <div id="cycle"></div>
     </div>
     </div>
-    <div class="gutter col" id="g-left" role="separator" aria-orientation="vertical" aria-label="Resize the left column" tabindex="0" title="Drag to resize · double-click to reset"></div>
-    <div class="gutter col" id="g-right" role="separator" aria-orientation="vertical" aria-label="Resize the app column" tabindex="0" title="Drag to resize · double-click to reset"></div>
-    <div class="gutter row" id="g-dock" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <div class="gutter g-col" id="g-left" role="separator" aria-orientation="vertical" aria-label="Resize the left column" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <div class="gutter g-col" id="g-right" role="separator" aria-orientation="vertical" aria-label="Resize the app column" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <div class="gutter g-row" id="g-dock" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" tabindex="0" title="Drag to resize · double-click to reset"></div>
     <div class="card dock">
       <div class="c-over" data-fill>
         <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span></div>
