@@ -8,8 +8,9 @@ import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
+import { splitSeconds } from '../js/speed.js';
 import { listSessions, sessionFiles, download } from '../js/recorder.js';
-import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleProfile } from './session.js';
+import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleBand, strokeTrace } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 // vendored as plain .js files so any static host serves them with the right type
@@ -66,20 +67,27 @@ const S = {
 };
 
 // ---------------- loading ----------------
-const status = (t) => { $('status').textContent = t || ''; };
+// #status is a small toast at the bottom of the screen: status() shows work in
+// progress until the next call, toast() a result that fades out by itself.
+let statusTimer = 0;
+const status = (t) => { clearTimeout(statusTimer); const el = $('status'); el.classList.remove('out'); el.textContent = t || ''; };
+const toast = (t, ms = 4000) => {
+  status(t);
+  statusTimer = setTimeout(() => { $('status').classList.add('out'); statusTimer = setTimeout(() => status(''), 400); }, ms);
+};
 const tick = () => new Promise((r) => setTimeout(r, 30));
 
 // A session file from the app's Save button: one .parquet.
 async function openFile(list) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
-  if (!f) { status('That is not a session file. Drop the .parquet from strokerate.app\'s Save button.'); return; }
+  if (!f) { toast('That is not a session file. Drop the .parquet from strokerate.app\'s Save button.'); return; }
   try {
     status('Reading…'); await tick();
     const { parquetSessionFiles } = await import('../js/parquet.js');
     await loadFiles(await parquetSessionFiles(f));
   } catch (e) {
     console.error(e);
-    status('Could not open that: ' + e.message);
+    toast('Could not open that: ' + e.message, 8000);
   }
 }
 
@@ -92,7 +100,7 @@ async function loadFiles(files) {
     await open(sess);
   } catch (e) {
     console.error(e);
-    status('Could not open that: ' + e.message);
+    toast('Could not open that: ' + e.message, 8000);
   }
 }
 
@@ -117,13 +125,14 @@ async function open(sess) {
   S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
   S.cyc = strokePhases(m, S.tuned);
-  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false;
+  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false;
   showMeta();
   buildPlots();
   buildMap();
   refreshTuned();
   seek(0);
   status('');
+  requestAnimationFrame(fitPlots); // now that the legends are in, fill plots fit their cards
 }
 
 function showMeta() {
@@ -152,14 +161,31 @@ function retune() {
   }, 200);
 }
 
+// The split follows the detector's strokes (as in the app), so it is redone when they change.
+function strokeSplits() {
+  const { maxGap, rateStrokes } = S.tuned;
+  S.speed.speed = replaySpeed(S.sess.gps, S.t0, S.t1, S.speed.stepMs, S.tuned.strokes, { maxGap, strokes: rateStrokes }).speed;
+}
+// Index into S.speed.speed / S.speed.dist for a session time t (ms).
+const stepAt = (t) => Math.min(S.speed.speed.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)));
+// The split the app showed, in s/500 m, per second of the session (gaps where it showed -:--.-).
+function splitGrid(n) {
+  return Array.from({ length: n }, (_, s) => {
+    const v = S.speed.speed[stepAt(S.t0 + s * 1000)];
+    const sec = splitSeconds(Number.isFinite(v) ? v : null);
+    return sec !== null && sec < 600 ? sec : null;
+  });
+}
+
 function refreshTuned() {
+  strokeSplits();
   $('lagnote').textContent = S.tuned.lag ? `, drawn ${(S.tuned.lag / 1000).toFixed(1)} s earlier to undo the smoothing's delay` : '';
   const d = S.plots.detail;
   d.setData([S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg), d.data[5]], false);
   d.setScale('x', d.scales.x.min !== undefined ? { min: d.scales.x.min, max: d.scales.x.max } : winAround(S.at));
   const tunedGrid = rateGrid(S.tuned);
   const o = S.plots.overview, c = S.plots.compare;
-  o.setData([o.data[0], tunedGrid, o.data[2]], false); o.redraw();
+  o.setData([o.data[0], tunedGrid, splitGrid(o.data[0].length)], false); o.redraw();
   c.setData([c.data[0], c.data[1], c.data[2], tunedGrid], false); c.redraw();
   drawStrokeDots();
   renderSummary();
@@ -171,14 +197,13 @@ function refreshTuned() {
 // The rower's numbers: session summary and every 500 m, from the detector's strokes and the GPS.
 function renderRower() {
   const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-  const fmtSplit = (v) => split(v);
   const tiles = [
     [(st.dist / 1000).toFixed(2), 'km'],
     [clock(st.sec), 'time'],
-    [fmtSplit(st.split), 'avg split /500m'],
+    [split(st.split), 'avg split /500m'],
     [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm'],
     [st.strokes.toLocaleString('en'), 'strokes'],
-    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'm/stroke'],
+    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke'],
   ];
   const box = $('stats'); box.textContent = '';
   for (const [v, l] of tiles) {
@@ -187,6 +212,7 @@ function renderRower() {
     const sp = document.createElement('span'); sp.textContent = l;
     d.append(b, sp); box.append(d);
   }
+  fitHeader();
   const rows = pieces(S.tuned.strokes, S.speed, S.t0, S.t1, 500);
   const full = rows.filter((r) => r.to - r.from >= 499);
   const best = full.length ? Math.min(...full.map((r) => r.split)) : NaN;
@@ -194,15 +220,99 @@ function renderRower() {
   let at = 0;
   for (const r of rows) {
     const tr = document.createElement('tr');
-    const td = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
     const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
     const rh = rhythm(S.cyc.phases.filter((p) => p.catch >= pa && p.catch < pb));
-    tr.append(td(`${Math.round(r.from)}–${Math.round(r.to)} m`), td(clock(at + r.sec)), td(fmtSplit(r.split), r.split === best ? 'best' : ''),
-      td(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), td(String(r.strokes)), td(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'),
-      td(Number.isFinite(rh.drive) ? rh.drive.toFixed(2) : '–'), td(Number.isFinite(rh.ratio) ? '1 : ' + rh.ratio.toFixed(1) : '–'));
+    tr.append(cell(`${Math.round(r.from)}–${Math.round(r.to)} m`), cell(clock(at + r.sec)), cell(split(r.split), r.split === best ? 'best' : ''),
+      cell(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), cell(String(r.strokes)), cell(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'),
+      cell(Number.isFinite(rh.drive) ? rh.drive.toFixed(2) : '–'), cell(Number.isFinite(rh.ratio) ? '1 : ' + rh.ratio.toFixed(1) : '–'));
     const start = at; tr.onclick = () => seek(start * 1000, true);
+    tr.dataset.sec = r.sec;
     at += r.sec; tb.append(tr);
   }
+  renderStrokeTable();
+  nowRow = null; rawKey = ''; renderTables();
+}
+
+// Tables, next to the map: raw sensor data around the playhead, one row per
+// stroke, and every 500 m. Only the table on show is kept up to date.
+let tableTab = 'strokes', nowRow = null, rawKey = '';
+function setTable(t, quiet) {
+  if (!['raw', 'strokes', 'pieces'].includes(t)) return;
+  tableTab = t;
+  for (const b of document.querySelectorAll('#tables-tabs button')) b.setAttribute('aria-pressed', String(b.dataset.t === t));
+  for (const w of document.querySelectorAll('#tables-card .table-wrap')) w.hidden = w.dataset.t !== t;
+  $('table-hint').hidden = t === 'raw';
+  if (!quiet) try { localStorage.setItem('strokerate-dash-table', t); } catch (e) {}
+  nowRow = null; rawKey = ''; renderTables();
+}
+const tablesShown = () => S.sess && !$('tables-card').hidden && !$('tab-session').hidden;
+const cell = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
+const fix = (v, n) => (Number.isFinite(v) ? v.toFixed(n) : '–');
+
+// One row per counted stroke: the rate and split the app showed with it, and
+// drive and recovery from the stroke's phases where they could be told apart.
+function renderStrokeTable() {
+  const run = S.tuned, P = run.strokes, ph = S.cyc.phases, tb = $('stroke-rows');
+  tb.textContent = '';
+  const at = (t) => S.speed.dist[stepAt(t)];
+  const sp = (t) => S.speed.speed[stepAt(t)];
+  const frag = document.createDocumentFragment();
+  let j = 0;
+  for (let i = 0; i < P.length; i++) {
+    const t = P[i];
+    while (j < ph.length && ph[j].catch < t - 400) j++;
+    const p = j < ph.length && Math.abs(ph[j].catch - t) <= 400 ? ph[j] : null;
+    const drive = p ? (p.release - p.catch) / 1000 : NaN, rec = p && Number.isFinite(p.next) ? (p.next - p.release) / 1000 : NaN;
+    const r = rateAt(run, t), v = sp(t), d = at(t);
+    const prev = i && t - P[i - 1] <= run.maxGap * 1000 ? at(P[i - 1]) : NaN;
+    const tr = document.createElement('tr');
+    tr.append(cell(String(i + 1)), cell(clock((t - S.t0) / 1000)), cell(r === null ? '–' : r.toFixed(1)), cell(split(splitSeconds(Number.isFinite(v) ? v : null))),
+      cell(fix(d, 0)), cell(fix(d - prev, 1)), cell(fix(drive, 2)), cell(fix(rec, 2)), cell(Number.isFinite(rec / drive) ? '1 : ' + (rec / drive).toFixed(1) : '–'));
+    tr.onclick = () => seek(t - S.t0, true);
+    frag.append(tr);
+  }
+  tb.append(frag);
+}
+
+// The samples within 2.5 s of the playhead, motion and GPS rows in time order.
+function renderRaw() {
+  const m = S.sess.motion, g = S.sess.gps, t = S.t0 + S.at, a = t - 2500, b = t + 2500;
+  const key = Math.round(t / 250);
+  if (key === rawKey) return; rawKey = key;
+  const rows = [];
+  for (let i = Math.max(0, lastAtOrBefore(m.t, a)); i < m.n && m.t[i] <= b; i++) if (m.t[i] >= a) rows.push([m.t[i], i, null]);
+  for (const f of g) if (f.t >= a && f.t <= b) rows.push([f.t, -1, f]);
+  rows.sort((x, y) => x[0] - y[0]);
+  const tb = $('raw-rows'), frag = document.createDocumentFragment();
+  let now = null, best = Infinity;
+  for (const [tt, i, f] of rows) {
+    const tr = document.createElement('tr');
+    const sec = (tt - S.t0) / 1000, ts = clock(Math.floor(sec)) + '.' + String(Math.floor((sec % 1) * 1000)).padStart(3, '0');
+    if (f) { tr.className = 'gps'; tr.append(cell(ts), ...Array.from({ length: 6 }, () => cell('')), cell(f.lat.toFixed(6)), cell(f.lon.toFixed(6)), cell(fix(f.accuracy, 1)), cell(fix(f.speed, 2))); }
+    else tr.append(cell(ts), cell(fix(m.lx[i], 2)), cell(fix(m.ly[i], 2)), cell(fix(m.lz[i], 2)), cell(fix(m.gx[i], 2)), cell(fix(m.gy[i], 2)), cell(fix(m.gz[i], 2)), cell(''), cell(''), cell(''), cell(''));
+    if (Math.abs(tt - t) < best) { best = Math.abs(tt - t); now = tr; }
+    frag.append(tr);
+  }
+  tb.textContent = ''; tb.append(frag);
+  if (now) { now.classList.add('now'); scrollRowIntoView(now, true); }
+}
+function scrollRowIntoView(tr, centre) {
+  const w = tr.closest('.table-wrap'), r = tr.getBoundingClientRect(), wr = w.getBoundingClientRect(), head = 28;
+  // out of view (or asked to): bring it to the middle, so the next rows show too
+  if (centre || r.top < wr.top + head || r.bottom > wr.bottom) w.scrollTop += r.top - wr.top - (wr.height - r.height) / 2;
+}
+// Marks the row of the stroke or 500 m at the playhead, and keeps it in view.
+function renderTables() {
+  if (!tablesShown()) return;
+  if (tableTab === 'raw') { renderRaw(); return; }
+  const tb = $(tableTab === 'strokes' ? 'stroke-rows' : 'pieces');
+  let k = -1;
+  if (tableTab === 'strokes') k = lastAtOrBefore(S.tuned.strokes, S.t0 + S.at);
+  else { let at = 0; for (const tr of tb.rows) { if (S.at / 1000 >= at) k++; at += +tr.dataset.sec || 0; } }
+  const tr = tb.rows[k] || null;
+  if (tr === nowRow) return;
+  nowRow?.classList.remove('now'); nowRow = tr;
+  if (tr) { tr.classList.add('now'); scrollRowIntoView(tr, false); }
 }
 
 const atCatch = (run) => (run.strokes.length ? matchStrokes(run.strokes, S.catches, 350).both / run.strokes.length : NaN);
@@ -216,18 +326,17 @@ function renderSummary() {
     ['Old detector', C.old, { ...score(S.old, S.ref, dist), atCatch: atCatch(S.old) }],
   ];
   const tb = $('sum'); tb.textContent = '';
-  const td = (t) => { const c = document.createElement('td'); c.textContent = t; return c; };
   for (const [name, col, s] of rows) {
     const tr = document.createElement('tr');
-    const first = td(name);
+    const first = cell(name);
     const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = col; first.prepend(sw);
-    tr.append(first, td(s.strokes.toLocaleString('en')), td(s.mPerStroke.toFixed(1)), td(Math.round(s.within * 100) + '%'), td(Math.round(s.atCatch * 100) + '%'));
+    tr.append(first, cell(s.strokes.toLocaleString('en')), cell(s.mPerStroke.toFixed(1)), cell(Math.round(s.within * 100) + '%'), cell(Math.round(s.atCatch * 100) + '%'));
     tb.append(tr);
   }
   const ph = S.sess.meta;
   if (ph.strokes !== undefined) {
     const tr = document.createElement('tr');
-    tr.append(td('On the phone'), td(ph.strokes.toLocaleString('en')), td(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), td(''), td(''));
+    tr.append(cell('On the phone'), cell(ph.strokes.toLocaleString('en')), cell(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), cell(''), cell(''));
     tb.append(tr);
   }
 }
@@ -265,10 +374,18 @@ function rateGrid(run) {
   return Array.from({ length: n }, (_, i) => rateAt(run, S.t0 + i * 1000));
 }
 
-function width(el) { return Math.max(240, el.clientWidth); }
+function width(el) { return Math.max(120, el.clientWidth); }
 // Plot heights follow the width, so phones get shorter plots.
-const H = { overview: [140, 0.2, 200], cycle: [190, 0.25, 240], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
+const H = { overview: [220, 0.25, 280], cycle: [190, 0.25, 240], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
 function height(kind, w) { const [lo, k, hi] = H[kind]; return Math.round(Math.min(hi, Math.max(lo, w * k))); }
+// On a desktop-sized window the page doesn't scroll: plots in a [data-fill] card take the height
+// their card has left (less uPlot's legend under the plot). Elsewhere the height follows the width.
+const FILL = matchMedia('(min-width: 901px) and (min-height: 560px)');
+function plotHeight(el, kind) {
+  if (!FILL.matches || !el.closest('[data-fill]')) return height(kind, width(el));
+  const legend = el.querySelector('.u-legend');
+  return Math.max(80, el.clientHeight - (legend ? legend.offsetHeight : 0));
+}
 
 function playheadHook(u) {
   const x = u.valToPos(S.at / 1000, 'x', true);
@@ -278,18 +395,113 @@ function playheadHook(u) {
   c.beginPath(); c.moveTo(x, u.bbox.top); c.lineTo(x, u.bbox.top + u.bbox.height); c.stroke(); c.restore();
 }
 
-// Click to seek, drag to zoom (uPlot does the drag; this tells the two apart).
-function clickToSeek(u) {
-  let down = null;
-  u.over.addEventListener('pointerdown', (e) => { down = e.clientX; });
-  u.over.addEventListener('pointerup', (e) => {
-    if (down !== null && Math.abs(e.clientX - down) < 6) {
-      const v = u.posToVal(e.clientX - u.over.getBoundingClientRect().left, 'x');
-      if (Number.isFinite(v)) seek(v * 1000, true);
-    }
-    down = null;
+// Click to jump; press and drag to scrub. A drag on a plot that zooms (detail) still zooms.
+function clickToSeek(u, scrub = false) {
+  let down = null, dragging = false, raf = 0, last = null;
+  const at = (e) => u.posToVal(e.clientX - u.over.getBoundingClientRect().left, 'x');
+  const go = (e) => { if (u.pinching) return; const v = at(e); if (Number.isFinite(v)) seek(Math.max(0, v) * 1000, true); };
+  u.over.addEventListener('pointerdown', (e) => {
+    down = e.clientX; dragging = false;
+    if (scrub) { u.over.setPointerCapture(e.pointerId); go(e); }
   });
+  u.over.addEventListener('pointermove', (e) => {
+    if (!scrub || down === null) return;
+    dragging = true;
+    last = e;
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; go(last); }); // one seek per frame
+  });
+  u.over.addEventListener('pointerup', (e) => {
+    if (down !== null && !dragging && Math.abs(e.clientX - down) < 6) go(e);
+    down = null; dragging = false;
+  });
+  u.over.addEventListener('pointercancel', () => { down = null; dragging = false; });
+  if (scrub) u.over.style.cursor = 'ew-resize';
 }
+
+// Horizontal zoom on the stroke rate and split plot (S.ovView = [from, to] s, or
+// null for the whole session). Ctrl + scroll zooms around the pointer (a touchpad
+// pinch arrives as Ctrl + scroll too), two fingers pinch on a touch screen,
+// Shift + scroll or a sideways scroll pans. Double-click or "Whole session" resets.
+const MIN_VIEW = 30; // s
+function setOvView(v, end) {
+  if (v) {
+    let [a, b] = v; const w = Math.min(end, Math.max(MIN_VIEW, b - a));
+    if (w >= end) v = null;
+    else { a = Math.max(0, Math.min(end - w, a)); v = [a, a + w]; }
+  }
+  S.ovView = v;
+  $('ov-reset').hidden = !v;
+  S.plots.overview.setScale('x', v ? { min: v[0], max: v[1] } : { min: 0, max: end });
+}
+function zoomable(u, end) {
+  const view = () => S.ovView || [0, end];
+  const xAt = (clientX) => u.posToVal(clientX - u.over.getBoundingClientRect().left, 'x');
+  const zoomAt = (x, f) => { const [a, b] = view(); setOvView([x - (x - a) * f, x + (b - x) * f], end); };
+  const pan = (ds) => { const [a, b] = view(); if (S.ovView) setOvView([a + ds, b + ds], end); };
+  u.over.addEventListener('wheel', (e) => {
+    const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      zoomAt(xAt(e.clientX), Math.exp(e.deltaY * px * 0.002));
+    } else if (S.ovView && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) {
+      e.preventDefault();
+      const [a, b] = view(), d = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+      pan(d * px * (b - a) / u.over.clientWidth);
+    }
+  }, { passive: false });
+  // two-finger pinch (and pan) on touch screens
+  const pts = new Map(); let pinch = null;
+  u.over.style.touchAction = 'pan-y';
+  u.over.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    pts.set(e.pointerId, e.clientX);
+    if (pts.size === 2) {
+      const [x1, x2] = [...pts.values()];
+      u.pinching = true;
+      pinch = { d: Math.max(20, Math.abs(x2 - x1)), x: xAt((x1 + x2) / 2), view: view() };
+    }
+  });
+  u.over.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, e.clientX);
+    if (!pinch || pts.size !== 2) return;
+    const [x1, x2] = [...pts.values()];
+    const f = pinch.d / Math.max(20, Math.abs(x2 - x1));
+    const [a, b] = pinch.view, w = (b - a) * f;
+    // keep the point between the fingers under the fingers
+    const r = u.over.getBoundingClientRect(), frac = ((x1 + x2) / 2 - r.left) / r.width;
+    setOvView([pinch.x - frac * w, pinch.x - frac * w + w], end);
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) u.pinching = false; };
+  u.over.addEventListener('pointerup', up);
+  u.over.addEventListener('pointercancel', up);
+  u.over.addEventListener('dblclick', () => setOvView(null, end));
+  $('ov-reset').onclick = () => setOvView(null, end);
+}
+// While playing, a zoomed view moves along so the playhead stays in sight.
+function followOverview() {
+  const v = S.ovView; if (!v) return;
+  const t = S.at / 1000, w = v[1] - v[0];
+  if (t < v[0] || t > v[1]) setOvView([t - w * 0.1, t + w * 0.9], S.plots.overview.data[0].length - 1);
+}
+
+// Stroke rate and split under the timeline, by their axes: at the mouse while it is over
+// the plot, else at the playhead.
+function ovReadout() {
+  const u = S.plots.overview; if (!u) return;
+  const hover = u.cursor.idx !== null && u.cursor.idx !== undefined && u.cursor.left >= 0;
+  const i = hover ? u.cursor.idx : Math.min(u.data[0].length - 1, Math.round(S.at / 1000));
+  const r = u.data[1][i], sp = u.data[2][i];
+  $('ov-rate').textContent = Number.isFinite(r) ? String(Math.round(r)) : '--';
+  $('ov-split').textContent = split(Number.isFinite(sp) ? sp : null);
+}
+// Click an entry to hide or show its line, like a legend.
+for (const [id, i] of [['ov-k-rate', 1], ['ov-k-split', 2]]) $(id).addEventListener('click', () => {
+  const u = S.plots.overview; if (!u) return;
+  const show = !u.series[i].show;
+  u.setSeries(i, { show });
+  $(id).setAttribute('aria-pressed', String(show));
+});
 
 function buildPlots() {
   for (const p of Object.values(S.plots)) p.destroy();
@@ -303,48 +515,47 @@ function buildPlots() {
     const k = lastAtOrBefore(S.ref.t, t + 2500);
     return k >= 0 && Number.isFinite(S.ref.spm[k]) && Math.abs(S.ref.t[k] - t) <= 2500 ? S.ref.spm[k] : null;
   });
-  // split in s/500 m; nothing below 1 m/s (resting), so rests don't squash the scale
-  const splitGrid = sec.map((s) => {
-    const v = S.speed.speed[Math.min(S.speed.speed.length - 1, Math.round(s * 1000 / S.speed.stepMs))];
-    return Number.isFinite(v) && v >= 1 ? 500 / v : null;
-  });
   const tunedGrid = rateGrid(S.tuned);
   const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: () => [90, 120, 150, 180, 210], values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
 
   // Session tab: what you rowed, stroke rate and split over the whole session
   const ov = $('overview');
   S.plots.overview = new uPlot({
-    width: width(ov), height: height('overview', width(ov)),
-    legend: { live: false },
-    cursor: { drag: { x: false, y: false }, points: { show: false } },
-    scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
+    width: width(ov), height: plotHeight(ov, 'overview'),
+    legend: { show: false }, // the readout under the plot names the lines (ovReadout)
+    cursor: { drag: { x: false, y: false }, points: { size: 8 } }, // dots on the lines under the mouse
+    scales: { x: { time: false, range: () => S.ovView || [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
     series: [
       {},
       { label: 'Stroke rate (spm, left)', stroke: C.fg, width: 1.25 },
       { label: 'Split (/500m, right)', stroke: C.speed, width: 1, scale: 'split' },
     ],
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), splitAxis],
-    hooks: { draw: [playheadHook] },
-  }, [sec, tunedGrid, splitGrid], ov);
-  clickToSeek(S.plots.overview);
+    hooks: { draw: [playheadHook], setCursor: [() => ovReadout()] },
+  }, [sec, tunedGrid, splitGrid(n)], ov);
+  S.ovView = null; $('ov-reset').hidden = true;
+  clickToSeek(S.plots.overview, true);
+  zoomable(S.plots.overview, n - 1);
 
   // Session tab: the average stroke around the playhead
   const cy = $('cycle');
   S.plots.cycle = new uPlot({
-    width: width(cy), height: height('cycle', width(cy)),
+    width: width(cy), height: plotHeight(cy, 'cycle'),
+    padding: [null, 8, null, null], // no room kept on the right for a tick label at the very end
     legend: { show: false },
     cursor: { show: false },
     scales: { x: { time: false }, y: { range: (u, lo, hi) => { const a = Math.max(2, Math.ceil(Math.max(-lo, hi))); return [-a, a]; } } },
-    series: [{}, { stroke: C.fg, width: 2.5 }],
-    axes: [axis({ values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
+    series: [{}, { stroke: 'rgba(244,247,224,.35)', width: 1 }, { stroke: 'rgba(244,247,224,.35)', width: 1 }, { stroke: C.fg, width: 2.5 }],
+    bands: [{ series: [1, 2], fill: 'rgba(244,247,224,.13)' }],
+    axes: [axis({ values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ size: 30 })], // the quantity and unit are in the card's caption
     hooks: { drawAxes: [drawCycleBands] },
-  }, [[0], [null]], cy);
+  }, [[0], [null], [null], [null]], cy);
   cycleKey = null;
 
   // Stroke detection tab: the detectors' rate against an independent reference
   const cm = $('compare');
   S.plots.compare = new uPlot({
-    width: width(cm), height: height('overview', width(cm)),
+    width: width(cm), height: plotHeight(cm, 'overview'),
     legend: { live: false },
     cursor: { drag: { x: false, y: false }, points: { show: false } },
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] } },
@@ -368,13 +579,13 @@ function buildPlots() {
       }],
     },
   }, [sec, rateGrid(S.old), refGrid, tunedGrid], cm);
-  clickToSeek(S.plots.compare);
+  clickToSeek(S.plots.compare, true);
 
   // detail: fore-aft signal, thresholds, strokes
   const det = $('detail');
   const old = nulls(S.old.x);
   S.plots.detail = new uPlot({
-    width: width(det), height: height('detail', width(det)),
+    width: width(det), height: plotHeight(det, 'detail'),
     cursor: { sync: { key: 'detail' }, drag: { x: true, y: false } },
     scales: { x: { time: false }, y: { range: zeroMid } },
     legend: { live: true },
@@ -407,7 +618,7 @@ function buildPlots() {
   const lin = Number.isFinite(m.lx[Math.floor(m.n / 2)]);
   const rp = $('rawplot');
   S.plots.raw = new uPlot({
-    width: width(rp), height: height('raw', width(rp)),
+    width: width(rp), height: plotHeight(rp, 'raw'),
     cursor: { sync: { key: 'detail' }, drag: { x: false, y: false } },
     scales: { x: { time: false }, y: lin ? { range: zeroMid } : {} },
     series: [
@@ -448,49 +659,73 @@ function drawPhases(u) {
   c.restore();
 }
 
-// The average stroke of the 20 strokes around the playhead: boat acceleration
-// from catch to catch, drive shaded, with drive and recovery times.
+// The stroke at the playhead (yellow), only when the detector counted one there,
+// against a band of the 20 strokes around it (10th to 90th percentile, each
+// stretched to their median length). Drive shading and the numbers: the band's.
 let cycleKey = null;
 function renderCycle() {
   if (!S.cyc || !S.plots.cycle) return;
   const ph = S.cyc.phases, t = S.t0 + S.at;
-  let k = 0; while (k < ph.length - 1 && ph[k].catch < t) k++;
-  const lo = Math.max(0, k - 10), hi = Math.min(ph.length, lo + 20);
-  const key = lo + ':' + hi;
-  if (key === cycleKey) return;
-  cycleKey = key;
-  const sel = ph.slice(lo, hi).filter((p) => Math.abs(p.catch - t) < 90000);
-  const prof = cycleProfile(S.sess.motion, S.cyc, sel);
-  const r = rhythm(sel);
-  S.cycle = prof;
+  // the stroke under the playhead: catch at or before it, next catch after it
+  let k = 0; while (k < ph.length - 1 && ph[k + 1].catch <= t) k++;
+  const cur = ph.length && ph[k].catch <= t && Number.isFinite(ph[k].next) && t < ph[k].next ? ph[k] : null;
+  const lo = Math.max(0, k - 10), hi = Math.min(ph.length, lo + 21);
+  const key = lo + ':' + hi + ':' + (cur ? k : -1);
   const u = S.plots.cycle;
-  if (!prof) { u.setData([[0], [null]]); $('rhythm').textContent = 'No rowing around here.'; return; }
-  u.setData([prof.x, prof.y], false);
-  u.setScale('x', { min: 0, max: prof.T });
-  const f = (v) => (Number.isFinite(v) ? v.toFixed(2) + ' s' : '–');
-  $('rhythm').textContent = '';
-  for (const [v, l] of [[f(r.drive), 'drive'], [f(r.recovery), 'recovery'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [Number.isFinite(prof.T) ? (60 / prof.T).toFixed(1) : '–', 'rate spm']]) {
-    const d = document.createElement('div'); d.className = 'stat';
-    const b = document.createElement('b'); b.textContent = v;
-    const sp = document.createElement('span'); sp.textContent = l;
-    d.append(b, sp); $('rhythm').append(d);
+  if (key !== cycleKey) {
+    cycleKey = key;
+    const sel = ph.slice(lo, hi).filter((p) => p !== cur && Math.abs(p.catch - t) < 90000);
+    const r = rhythm(sel);
+    const first = cycleBand(S.cyc, sel, [0]);
+    const dur = cur ? (cur.next - cur.catch) / 1000 : 0;
+    // the axis ends at the next catch: this stroke's when there is one, else the band's typical one
+    const X = (cur ? dur : first ? first.T : 0) || 1, N = 160;
+    const xs = Array.from({ length: N }, (_, j) => X * j / (N - 1));
+    const band = first ? cycleBand(S.cyc, sel, xs) : null;
+    S.cycle = band && { T: band.T, release: band.release, cur: cur && { T: dur, release: (cur.release - cur.catch) / 1000 } };
+    if (!band && !cur) { u.setData([[0], [null], [null], [null]]); $('rhythm').textContent = 'No rowing around here.'; S.cycleAt = null; return; }
+    u.setData([xs, band ? band.hi : xs.map(() => null), band ? band.lo : xs.map(() => null), cur ? strokeTrace(S.cyc, cur, xs) : xs.map(() => null)], false);
+    u.setScale('x', { min: 0, max: X });
+    const f = (v) => (Number.isFinite(v) ? v.toFixed(2) + ' s' : '–');
+    $('rhythm').textContent = '';
+    // metres per stroke: GPS distance from catch to next catch, median over the same strokes
+    const dAt = (t) => S.speed.dist[stepAt(t)];
+    const per = sel.filter((p) => Number.isFinite(p.next)).map((p) => dAt(p.next) - dAt(p.catch)).filter((d) => Number.isFinite(d) && d > 0).sort((a, b) => a - b);
+    const mps = per.length ? per[per.length >> 1] : NaN;
+    for (const [v, l] of [[Number.isFinite(mps) ? mps.toFixed(1) : '–', 'm/stroke'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [f(r.drive), 'drive'], [band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–', 'rate spm']]) {
+      const d = document.createElement('div'); d.className = 'stat';
+      const b = document.createElement('b'); b.textContent = v;
+      const sp = document.createElement('span'); sp.textContent = l;
+      d.append(b, sp); $('rhythm').append(d);
+    }
   }
+  // where the playhead is in this stroke
+  const at = cur ? (t - cur.catch) / 1000 : null;
+  if (at !== S.cycleAt) { S.cycleAt = at; u.redraw(false, false); }
 }
 
 function drawCycleBands(u) {
-  const p = S.cycle; if (!p) return;
+  if (!S.cycle) return;
+  const p = S.cycle.cur || S.cycle; // the stroke at the playhead, else the band's typical stroke
   const c = u.ctx, dpr = devicePixelRatio, top = u.bbox.top, h = u.bbox.height;
   const x0 = u.valToPos(0, 'x', true), xr = u.valToPos(p.release, 'x', true), x1 = u.valToPos(p.T, 'x', true);
   c.save();
   c.fillStyle = 'rgba(60,200,255,.13)'; c.fillRect(x0, top, xr - x0, h);
   c.fillStyle = '#3cc8ff'; c.fillRect(x0, top, 1.5 * dpr, h); c.fillRect(x1 - 1.5 * dpr, top, 1.5 * dpr, h);
   c.fillStyle = 'rgba(60,200,255,.6)'; c.fillRect(xr - 0.5 * dpr, top, dpr, h);
-  c.font = `600 ${11 * dpr}px Barlow, system-ui`; c.textBaseline = 'top';
-  c.fillStyle = '#3cc8ff'; c.textAlign = 'left'; c.fillText('CATCH', x0 + 4 * dpr, top + 3 * dpr);
-  c.textAlign = 'center'; c.fillText('DRIVE', (x0 + xr) / 2, top + 18 * dpr);
-  c.textAlign = 'left'; c.fillText('RELEASE', xr + 4 * dpr, top + 3 * dpr);
-  c.fillStyle = '#9aa080'; c.textAlign = 'center'; c.fillText('RECOVERY', (xr + x1) / 2, top + 18 * dpr);
-  c.fillStyle = '#3cc8ff'; c.textAlign = 'right'; c.fillText('NEXT CATCH', x1 - 4 * dpr, top + 3 * dpr);
+  if (Number.isFinite(S.cycleAt)) { // the playhead
+    const xp = u.valToPos(S.cycleAt, 'x', true);
+    c.strokeStyle = '#f4f7e0'; c.lineWidth = dpr; c.setLineDash([3 * dpr, 3 * dpr]);
+    c.beginPath(); c.moveTo(xp, top); c.lineTo(xp, top + h); c.stroke(); c.setLineDash([]);
+  }
+  c.font = `600 ${11 * dpr}px Barlow, system-ui`; c.textBaseline = 'middle';
+  const label = (t, x, y, align, color) => { c.fillStyle = color; c.textAlign = align; c.fillText(t, x, y); };
+  const blue = '#3cc8ff', y1 = top + 10 * dpr, y2 = top + 24 * dpr, yb = top + h - 10 * dpr;
+  label('CATCH', x0 + 5 * dpr, y1, 'left', blue);
+  label('RELEASE', xr + 5 * dpr, y1, 'left', blue);
+  label('NEXT', x1 - 5 * dpr, y1, 'right', blue); label('CATCH', x1 - 5 * dpr, y2, 'right', blue);
+  label('DRIVE', (x0 + xr) / 2, yb, 'center', blue);
+  label('RECOVERY', (xr + x1) / 2, yb, 'center', '#9aa080');
   c.restore();
 }
 
@@ -606,8 +841,7 @@ function trackData() {
     if (f[i].t - f[i - 1].t > 5000) continue;
     const t = (f[i].t + f[i - 1].t) / 2;
     const r = rateAt(S.tuned, t);
-    const k = Math.min(S.speed.speed.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)));
-    const v = S.speed.speed[k];
+    const v = S.speed.speed[stepAt(t)];
     features.push({ type: 'Feature', properties: { rate: r === null ? -1 : r, speed: Number.isFinite(v) ? v : -1, t }, geometry: { type: 'LineString', coordinates: [[f[i - 1].lon, f[i - 1].lat], [f[i].lon, f[i].lat]] } });
   }
   return { type: 'FeatureCollection', features };
@@ -625,11 +859,11 @@ function headData() {
   return { type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } }] : [] };
 }
 function trackColour() {
-  const ramp = RAMPS[$('colour-by').value] || RAMPS.rate;
+  const ramp = RAMPS[$('colour-by').value] || RAMPS.speed;
   return ['case', ['<', ['get', ramp.key], 0], '#666666', ['interpolate-lab', ['linear'], ['get', ramp.key], ...ramp.stops]];
 }
 function renderKey() {
-  const ramp = RAMPS[$('colour-by').value] || RAMPS.rate;
+  const ramp = RAMPS[$('colour-by').value] || RAMPS.speed;
   const st = ramp.stops;
   $('key-ramp').style.background = `linear-gradient(90deg in oklab, ${st.filter((_, i) => i % 2).join(', ')})`;
   $('key-lo').textContent = ramp.label(st[0]);
@@ -668,6 +902,7 @@ function seek(ms, fromClick) {
 }
 
 function follow(fromClick) {
+  followOverview();
   const d = S.plots.detail, r = S.plots.raw;
   const cur = d.scales.x;
   // keep the window still for clicks inside it; otherwise centre it on the playhead
@@ -690,10 +925,25 @@ let appReady = false, lastCount = -1;
 const appWin = () => $('appframe').contentWindow;
 function sizeFrame() {
   const f = $('frame'), [w, h] = PHONE[f.dataset.orient] || PHONE.portrait;
+  // One-screen session tab: the phone takes the height its card has left under the card's title.
+  const card = f.closest('.c-display');
+  if (FILL.matches && card.closest('#tab-session')) {
+    const pad = parseFloat(getComputedStyle(card).paddingBottom) + parseFloat(getComputedStyle(card).borderBottomWidth);
+    const room = card.getBoundingClientRect().bottom - pad - f.getBoundingClientRect().top - 6; // 6: the frame's borders
+    // once the app column has been given a width, the phone also fits that width
+    const cs = getComputedStyle(card), across = $('tab-session').style.getPropertyValue('--rw')
+      ? card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6 : Infinity;
+    const fw = Math.max(120, Math.min(across, f.dataset.orient === 'landscape' ? Math.min(innerWidth * 0.44, room * w / h) : room * w / h)) + 6;
+    if (Math.abs(parseFloat(f.style.width || 0) - fw) > 0.5) f.style.width = fw + 'px';
+  } else if (f.style.width) f.style.width = '';
   const k = f.clientWidth / w;
+  // the corners scale with the phone, like a real one (about 9% of its short side)
+  f.style.borderRadius = Math.max(8, Math.round(Math.min(w, h) * k * 0.09)) + 'px';
   Object.assign($('appframe').style, { width: w + 'px', height: h + 'px', transform: `scale(${k})` });
 }
 new ResizeObserver(sizeFrame).observe($('frame'));
+new ResizeObserver(sizeFrame).observe(document.querySelector('.c-display'));
+FILL.addEventListener('change', sizeFrame);
 // The app says when it's ready; if it loaded before this script ran, its load event tells us instead.
 const onAppLoad = () => {
   appReady = true; lastCount = -1;
@@ -714,12 +964,25 @@ function setOrient(o) {
 $('rotate').addEventListener('click', () => setOrient($('frame').dataset.orient === 'portrait' ? 'landscape' : 'portrait'));
 try { const o = localStorage.getItem('strokerate-dash-orient'); if (PHONE[o]) $('frame').dataset.orient = o; } catch (e) {}
 
+// the session time sits centred under the slider's dot, kept inside the slider's ends;
+// placed again whenever the slider changes width (panel resized)
+function placeClock() {
+  if (!S.sess) return;
+  const ck = $('clock'), w = ck.parentElement.clientWidth, cw = ck.offsetWidth;
+  const x = 8 + Math.min(1, S.at / Math.max(1, S.t1 - S.t0)) * (w - 16); // the dot's centre (16 px thumb)
+  ck.style.left = Math.max(0, Math.min(w - cw, x - cw / 2)) + 'px';
+}
+new ResizeObserver(placeClock).observe(document.querySelector('.scrub'));
+
 function renderDisplay() {
   if (!S.sess) return;
+  renderTables();
+  ovReadout();
   const t = S.t0 + S.at;
   $('clock').textContent = clock(S.at / 1000);
+  placeClock();
   const count = lastAtOrBefore(S.tuned.strokes, t) + 1;
-  const k = Math.min(S.speed.speed.length - 1, Math.max(0, Math.round(S.at / S.speed.stepMs)));
+  const k = stepAt(S.t0 + S.at);
   const v = Number.isFinite(S.speed.speed[k]) ? S.speed.speed[k] : null;
   if (appReady) {
     appWin().postMessage({
@@ -795,6 +1058,9 @@ function showTab() {
   const aside = $('tab-' + name).querySelector('aside');
   const disp = document.querySelector('.c-display');
   if (disp.parentElement !== aside) { appReady = false; aside.prepend(disp); } // moving the frame reloads the app
+  // playback sits in the session tab's dock; elsewhere it goes under the display
+  const home = $('tab-' + name).querySelector('.player-home') || disp;
+  if ($('player').parentElement !== home) home.append($('player'));
   if (S.sess) requestAnimationFrame(() => follow());
 }
 window.addEventListener('hashchange', showTab);
@@ -860,31 +1126,51 @@ $('fwd').addEventListener('click', () => seek(S.at + 10000));
 $('pace').addEventListener('change', () => { S.pace = +$('pace').value; });
 $('scrub').addEventListener('input', () => seek(+$('scrub').value * 1000));
 $('win').addEventListener('change', () => { S.win = +$('win').value; follow(); });
-document.addEventListener('keydown', (e) => {
-  if (!S.sess || e.target.closest('input, select, textarea')) return;
-  if (e.code === 'Space') { e.preventDefault(); setPlay(!S.play); }
-  else if (e.key === 'ArrowLeft') seek(S.at - (e.shiftKey ? 10000 : 1000));
-  else if (e.key === 'ArrowRight') seek(S.at + (e.shiftKey ? 10000 : 1000));
-  else if (e.key === '[') jumpStroke(-1);
-  else if (e.key === ']') jumpStroke(1);
-  else if (e.key === 'r' || e.key === 'R') $('rotate').click();
-});
 // Plots and map follow the size of their cards (window resize, rotation, layout change).
 let resizeT = null;
-const ro = new ResizeObserver(() => {
-  clearTimeout(resizeT);
-  resizeT = setTimeout(() => {
-    for (const [k, el, h] of [['overview', 'overview', 'overview'], ['compare', 'compare', 'overview'], ['cycle', 'cycle', 'cycle'], ['detail', 'detail', 'detail'], ['raw', 'rawplot', 'raw']]) {
-      const p = S.plots[k], w = width($(el));
-      if (p && p.width !== w) p.setSize({ width: w, height: height(h, w) });
-    }
-    if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
-  }, 100);
+function fitPlots() {
+  for (const [k, el, h] of [['overview', 'overview', 'overview'], ['compare', 'compare', 'overview'], ['cycle', 'cycle', 'cycle'], ['detail', 'detail', 'detail'], ['raw', 'rawplot', 'raw']]) {
+    const p = S.plots[k], w = width($(el)), ht = plotHeight($(el), h);
+    if (p && (p.width !== w || p.height !== ht)) p.setSize({ width: w, height: ht });
+  }
+  if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
+}
+// The stroke card: when the plot would get too small to read beside the numbers,
+// it shows one of the two, with a Plot | Numbers switch in its head.
+const CYCLE_VIEW = 'strokerate-dash-cycle'; let cycleView = 'plot'; try { if (localStorage.getItem(CYCLE_VIEW) === 'numbers') cycleView = 'numbers'; } catch (e) {}
+function fitCycle() {
+  const card = document.querySelector('.c-cycle'); if (!card || !card.offsetParent) return;
+  // level 0: all four numbers and the plot; 1: only the top row of numbers (m/stroke,
+  // drive : recovery) and the plot; 2: the plot or the numbers, with the switch
+  const was = card.classList.contains('tight') ? 2 : card.classList.contains('one-row') ? 1 : 0;
+  const cs = getComputedStyle(card);
+  // the plot's height at a level, measured without painting in between
+  const plotH = (lvl) => {
+    card.classList.remove('tight'); card.classList.toggle('one-row', lvl === 1);
+    if (!FILL.matches) return Infinity;
+    const inner = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    return inner - [...card.children].filter((c) => c.id !== 'cycle').reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
+  };
+  // a little slack either way so it doesn't flip back and forth at the edge
+  // only height decides: a narrow card has room for the numbers above the plot
+  const fits = (lvl) => plotH(lvl) >= (was > lvl ? 190 : 170);
+  const lvl = fits(0) ? 0 : fits(1) ? 1 : 2;
+  card.classList.toggle('one-row', lvl === 1);
+  card.classList.toggle('tight', lvl === 2);
+  card.classList.toggle('show-plot', cycleView === 'plot'); card.classList.toggle('show-numbers', cycleView === 'numbers');
+  $('cycle-view').hidden = lvl !== 2;
+  for (const b of $('cycle-view').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === cycleView));
+}
+$('cycle-view').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  cycleView = b.dataset.v; try { localStorage.setItem(CYCLE_VIEW, cycleView); } catch (e) {} fitCycle(); fitPlots();
 });
+new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
+const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(fitPlots, 100); });
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
+$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('empty').hidden = false; setPlay(false); fitHeader(); } else $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) openFile($('file').files); $('file').value = ''; });
@@ -899,16 +1185,34 @@ document.addEventListener('drop', (e) => {
 });
 
 // One tidy GeoParquet file per session. The writer loads only when asked for.
+// Where the browser can (desktop Chrome and Edge), it asks where to save; it has
+// to ask straight after the click, so before the file is written. Elsewhere
+// (Firefox, Safari, phones, or inside a frame) it is a normal download.
 async function saveParquet(files) {
+  let handle = null;
+  const name = (S.sess?.name || 'strokerate-session').replace(/\.parquet$/i, '') + '.parquet';
+  if (window.showSaveFilePicker) {
+    try {
+      handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'GeoParquet session', accept: { 'application/vnd.apache.parquet': ['.parquet'] } }] });
+    } catch (e) {
+      if (e.name === 'AbortError') return; // cancelled
+      handle = null;                       // not allowed here: download instead
+    }
+  }
   try {
     status('Writing Parquet…'); await tick();
     const { sessionParquetFile } = await import('../js/parquet.js');
     const file = await sessionParquetFile(files);
-    download([file]);
-    status('Saved ' + file.name);
+    if (handle) {
+      const w = await handle.createWritable(); await w.write(file); await w.close();
+      toast('Saved ' + handle.name);
+    } else {
+      download([file]);
+      toast('Saved ' + file.name + ' to your downloads');
+    }
   } catch (e) {
     console.error(e);
-    status('Parquet failed: ' + e.message);
+    toast('Saving failed: ' + e.message, 8000);
   }
 }
 $('parquet').addEventListener('click', () => { if (S.files) saveParquet(S.files); });
@@ -936,7 +1240,191 @@ async function listDevice() {
   }
 }
 
+// the menu under strokerate.app / dash: the views and the way back to the app
+const menu = $('menu'), menuBtn = $('menu-btn');
+function setMenu(open) { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); }
+menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });
+document.addEventListener('click', (e) => { if (!menu.hidden && (!menu.contains(e.target) || e.target.closest('a'))) setMenu(false); });
+
+// the middle of the session tab: the map or every 500 m
+for (const b of document.querySelectorAll('#view button')) b.addEventListener('click', () => {
+  for (const x of document.querySelectorAll('#view button')) x.setAttribute('aria-pressed', String(x === b));
+  $('map-wrap').hidden = b.dataset.v !== 'map';
+  $('tables-card').hidden = b.dataset.v !== 'tables';
+  nowRow = null; renderTables();
+});
+for (const b of document.querySelectorAll('#tables-tabs button')) b.addEventListener('click', () => setTable(b.dataset.t));
+try { const t = localStorage.getItem('strokerate-dash-table'); if (t) setTable(t, true); } catch (e) {}
+
+// Drag the gutters to resize the session tab's columns and the timeline; remembered here.
+// Double-click (or Escape while focused) resets one. Arrow keys move a focused gutter.
+const SIZES_KEY = 'strokerate-dash-sizes';
+const sizes = (() => { try { return JSON.parse(localStorage.getItem(SIZES_KEY)) || {}; } catch (e) { return {}; } })();
+function applySizes() {
+  const tab = $('tab-session');
+  for (const k of ['lw', 'rw', 'dock']) {
+    if (Number.isFinite(sizes[k])) tab.style.setProperty('--' + k, sizes[k] + 'px'); else tab.style.removeProperty('--' + k);
+  }
+  sizeFrame();
+}
+function saveSizes() { try { localStorage.setItem(SIZES_KEY, JSON.stringify(sizes)); } catch (e) {} }
+const GUTTERS = {
+  'g-left': { key: 'lw', panel: 'left', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: (r) => r.width * 0.45 },
+  'g-right': { key: 'rw', panel: 'right', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: (r) => r.width * 0.5 },
+  'g-dock': { key: 'dock', panel: 'dock', size: (r, e) => r.bottom - 12 - e.clientY - 6, min: 190, max: (r) => r.height * 0.7 },
+};
+const current = { lw: () => document.querySelector('#tab-session .right').offsetWidth, rw: () => $('tab-session').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
+function setSize(key, v, r) {
+  const g = Object.values(GUTTERS).find((x) => x.key === key);
+  sizes[key] = Math.round(Math.max(g.min, Math.min(g.max(r), v)));
+  applySizes();
+}
+for (const [id, g] of Object.entries(GUTTERS)) {
+  const el = $(id);
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on');
+    const r = $('tab-session').getBoundingClientRect();
+    // dragged well past its smallest size, towards the edge: the panel hides
+    const panel = g.panel;
+    // on a hidden panel's rail: a click brings it back as it was, a drag pulls it out
+    const wasHidden = !!hiddenPanels[panel], x0 = e.clientX, y0 = e.clientY;
+    // while dragging, the panel hides as soon as it is pulled well past its smallest
+    // size, and comes back when dragged out again
+    let moved = false;
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      moved = true;
+      const raw = g.size(r, ev), gone = raw < g.min * 0.5;
+      if (gone !== !!hiddenPanels[panel]) togglePanel(panel, gone);
+      if (!gone) setSize(g.key, raw, r);
+    };
+    const up = () => {
+      el.classList.remove('on'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('lostpointercapture', up);
+      if (wasHidden && !moved) togglePanel(panel, false);
+      saveSizes();
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('lostpointercapture', up);
+  });
+  const reset = () => { delete sizes[g.key]; applySizes(); saveSizes(); };
+  el.addEventListener('dblclick', reset);
+  el.addEventListener('keydown', (e) => {
+    const panel = g.panel;
+    if (hiddenPanels[panel]) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); togglePanel(panel, false); } return; }
+    const r = $('tab-session').getBoundingClientRect();
+    const step = e.shiftKey ? 40 : 10, sign = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (e.key === 'Escape') reset();
+    else if (sign) {
+      e.preventDefault(); e.stopPropagation();
+      // left grows to the right; the app column and the timeline grow towards the left and up
+      const dir = g.key === 'lw' ? sign : -sign;
+      setSize(g.key, current[g.key]() + dir * step, r); saveSizes();
+    }
+  });
+}
+applySizes();
+
 loadParams();
 buildParams();
 showTab();
 listDevice();
+
+// The top bar is one line when everything fits. If it doesn't, it stacks: menu,
+// date and Save on the first line, the totals on the second (header.stacked).
+function fitHeader() {
+  const h = document.querySelector('header'), sum = h.querySelector('.summary');
+  h.classList.remove('stacked', 'three', 'wrapped');
+  const a = h.querySelector('.dd').getBoundingClientRect(), b = sum.getBoundingClientRect();
+  const one = b.top < a.bottom - 4 && b.height <= 52; // same line, and the totals didn't wrap
+  if (one) return;
+  // next: the block beside the menu with the totals on one line under the date,
+  // then the totals in two rows of three, and last the block below the menu
+  const fits = () => sum.scrollWidth <= sum.clientWidth + 1 && sum.getBoundingClientRect().right <= h.getBoundingClientRect().right + 1;
+  h.classList.add('stacked'); if (fits()) return;
+  h.classList.add('three'); if (fits()) return;
+  h.classList.add('wrapped');
+}
+let headerW = 0;
+new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; fitHeader(); } }).observe(document.body);
+document.fonts?.ready.then(fitHeader); // the web font changes the text widths it measured
+
+// The (i) buttons: their note shows on hover and on click or tap (which keeps it
+// open until a click elsewhere, Escape, or another click on the same button).
+const tip = $('tip');
+let tipFor = null, tipPinned = false;
+function showTip(btn, pin) {
+  tipFor?.setAttribute('aria-expanded', 'false');
+  tipFor = btn; tipPinned = pin;
+  btn.setAttribute('aria-expanded', 'true');
+  tip.textContent = btn.dataset.tip; tip.hidden = false;
+  const r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+  const below = r.bottom + 8 + h <= innerHeight - 12;
+  tip.style.left = left + 'px';
+  tip.style.top = (below ? r.bottom + 8 : Math.max(12, r.top - 8 - h)) + 'px';
+}
+function hideTip() {
+  tipFor?.setAttribute('aria-expanded', 'false');
+  tipFor = null; tipPinned = false; tip.hidden = true;
+}
+for (const b of document.querySelectorAll('.info')) {
+  b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !tipPinned) showTip(b, false); });
+  b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !tipPinned && tipFor === b) hideTip(); });
+  b.addEventListener('click', (e) => { e.stopPropagation(); if (tipFor === b && tipPinned) hideTip(); else showTip(b, true); });
+  b.addEventListener('focus', () => { if (!tipFor) showTip(b, false); });
+  b.addEventListener('blur', () => { if (tipFor === b && !tipPinned) hideTip(); });
+}
+document.addEventListener('click', (e) => { if (tipFor && !tip.contains(e.target)) hideTip(); });
+addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);
+
+// Hide or show the three panels around the map: drag a handle past the panel's
+// smallest size, or Shift + [ \\ ]; a hidden panel leaves a rail to get it back.
+// A hidden panel's column or row takes no room, so the map grows. Remembered here.
+const PANELS_KEY = 'strokerate-dash-panels';
+const RAILS = { left: { id: 'g-left', label: 'Playback & the stroke', key: '[' }, right: { id: 'g-right', label: 'The app', key: ']' }, dock: { id: 'g-dock', label: 'Stroke rate and split', key: '\\' } };
+for (const r of Object.values(RAILS)) $(r.id).dataset.resize = $(r.id).getAttribute('aria-label');
+let hiddenPanels = {};
+try { hiddenPanels = JSON.parse(localStorage.getItem(PANELS_KEY)) || {}; } catch (e) {}
+function applyPanels() {
+  const tab = $('tab-session');
+  for (const p of ['left', 'right', 'dock']) {
+    tab.classList.toggle('no-' + p, !!hiddenPanels[p]);
+    const g = $(RAILS[p].id);
+    g.classList.toggle('rail', !!hiddenPanels[p]);
+    g.dataset.label = RAILS[p].label;
+    g.title = hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()} (click, drag out, or Shift+${RAILS[p].key})` : `Drag to resize · double-click to reset · Shift+${RAILS[p].key} hides`;
+    g.setAttribute('aria-label', hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()}` : g.dataset.resize);
+  }
+  sizeFrame();
+  requestAnimationFrame(() => { fitPlots(); S.map?.resize(); });
+}
+function togglePanel(p, hide = !hiddenPanels[p]) {
+  if (hide) hiddenPanels[p] = true; else delete hiddenPanels[p];
+  try { localStorage.setItem(PANELS_KEY, JSON.stringify(hiddenPanels)); } catch (e) {}
+  applyPanels();
+}
+
+// The keyboard, in one place. ← → step 1 s (Shift 10 s, Ctrl 1 min); [ ] jump a stroke; Shift + [ ] \ hide or show the panels.
+// e.code for the panels: Shift changes e.key ({ } |), and differs per keyboard layout.
+const MAC = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+if (MAC) for (const k of document.querySelectorAll('.k-big')) k.textContent = '⌥ Option';
+const PANEL_KEYS = { BracketLeft: 'left', BracketRight: 'right', Backslash: 'dock' };
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!menu.hidden) { setMenu(false); menuBtn.focus(); } else if (tipFor) hideTip();
+    return;
+  }
+  if (!S.sess || e.target.closest('input, select, textarea')) return;
+  // arrows step 1 s, with Shift 10 s, with Ctrl (Option on a Mac) 1 min. Each system
+  // keeps the other one for itself: Alt+← is Back on Windows, Ctrl+← switches desktops on a Mac.
+  const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  const big = MAC ? e.altKey && !e.ctrlKey : e.ctrlKey && !e.altKey;
+  if (dir && !e.metaKey && (big || !(e.ctrlKey || e.altKey))) { e.preventDefault(); seek(S.at + dir * (big ? 60000 : e.shiftKey ? 10000 : 1000)); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const panel = e.shiftKey && PANEL_KEYS[e.code];
+  if (panel) { if (!$('tab-session').hidden) { e.preventDefault(); togglePanel(panel); } }
+  else if (e.code === 'Space') { e.preventDefault(); setPlay(!S.play); }
+  else if (e.key === '[') jumpStroke(-1);
+  else if (e.key === ']') jumpStroke(1);
+  else if (e.key === 'r' || e.key === 'R') $('rotate').click();
+});
+applyPanels();

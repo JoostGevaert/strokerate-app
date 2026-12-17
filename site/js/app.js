@@ -2,7 +2,7 @@
 // stops on a one-second hold. During a session every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { CatchDetector } from './stroke-catch.js';
-import { SpeedTracker, splitSeconds, avgSplitSeconds } from './speed.js';
+import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listSessions, deleteSession, saveSession } from './recorder.js';
@@ -37,7 +37,7 @@ function onMotion(e) {
   if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
   if (detector.push(s) !== null) {
     strokes = detector.count;   // the first strokes of a session can arrive together
-    $('v-strokes').textContent = strokes;
+    setStrokes(strokes);
     flashCatch();
   }
 }
@@ -57,16 +57,52 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: tracker.speed(t), dist: tracker.distance });
+  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: strokeSpeed(tracker, detector.rater.times, t, detector.rater.maxGap), dist: tracker.distance });
+}
+
+// Each number is as wide as the tile allows (see .val in index.html). --w is its
+// width in em: measured from what it shows, in whatever font the phone has (the
+// condensed web font, or a wider fallback offline), so 1:01:12 or 1188 strokes
+// still fit. Never below the tile's own --w, so short values don't jump in size.
+function fitVal(el) {
+  const base = parseFloat(getComputedStyle(el.closest('.m')).getPropertyValue('--w')) || 1;
+  const px = parseFloat(getComputedStyle(el).fontSize);
+  if (!px || !el.offsetParent) return; // tile not shown in this layout
+  const em = el.getBoundingClientRect().width / px;
+  const now = parseFloat(el.style.getPropertyValue('--w')) || base;
+  const want = Math.max(base, Math.ceil(em * 20) / 20); // in steps of 0.05 em, so it settles
+  if (Math.abs(want - now) >= 0.05) el.style.setProperty('--w', want.toFixed(2));
+}
+function setStrokes(n) { const el = $('v-strokes'); el.textContent = n; fitVal(el); }
+
+// The two splits change a tenth with nearly every GPS fix, which is too busy to
+// read on the water, so they refresh once a second (wall clock, so a fast replay
+// is calm too). Losing or regaining GPS, or a jump in time (a seek), shows at once,
+// and the newest values always land within a second.
+const SPLIT_EVERY = 1000;
+let splitShown = 0, splitElapsed = -1, splitKnown = null, splitTimer = 0, splitLatest = null;
+function showSplits() {
+  const { elapsed, speed, dist } = splitLatest;
+  clearTimeout(splitTimer); splitTimer = 0;
+  splitShown = performance.now(); splitElapsed = elapsed; splitKnown = speed !== null;
+  $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
+  $('v-split').innerHTML = P(split(splitSeconds(speed)));
+  for (const id of ['v-speed', 'v-split']) fitVal($(id));
+}
+function updateSplits(v) {
+  splitLatest = v;
+  const jumped = v.elapsed < splitElapsed || v.elapsed - splitElapsed > 5;
+  if (jumped || (v.speed !== null) !== splitKnown || performance.now() - splitShown >= SPLIT_EVERY) showSplits();
+  else if (!splitTimer) splitTimer = setTimeout(showSplits, SPLIT_EVERY - (performance.now() - splitShown));
 }
 
 // The numbers on screen. rate and speed are null when unknown.
 function show({ elapsed, rate, speed, dist }) {
   $('v-time').innerHTML = P(clock(elapsed));
   $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
-  $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
-  $('v-split').innerHTML = P(split(splitSeconds(speed)));
+  updateSplits({ elapsed, speed, dist });
   $('v-dist').textContent = Math.floor(dist);
+  for (const id of ['v-time', 'v-dist']) fitVal($(id));
 }
 
 function flashCatch() {
@@ -88,7 +124,7 @@ async function start() {
   detector = new CatchDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
   strokes = 0; gotMotion = false;
-  $('v-strokes').textContent = '0';
+  setStrokes(0);
   startedAt = now();
   try { await recorder.start({ source: 'app' }); }
   catch (e) { toast('This browser blocks storage here, so the session will not be saved.', 0); }
@@ -194,7 +230,7 @@ if (REPLAY) {
     const d = e.data;
     if (e.source !== window.parent || !d || d.type !== 'strokerate-replay') return;
     show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0 });
-    $('v-strokes').textContent = finite(d.strokes) ?? 0;
+    setStrokes(finite(d.strokes) ?? 0);
     if (d.catch === true) flashCatch();
   });
   window.parent.postMessage({ type: 'strokerate-ready' }, '*');
