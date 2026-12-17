@@ -219,15 +219,99 @@ function renderRower() {
   let at = 0;
   for (const r of rows) {
     const tr = document.createElement('tr');
-    const td = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
-    const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
+      const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
     const rh = rhythm(S.cyc.phases.filter((p) => p.catch >= pa && p.catch < pb));
-    tr.append(td(`${Math.round(r.from)}–${Math.round(r.to)} m`), td(clock(at + r.sec)), td(fmtSplit(r.split), r.split === best ? 'best' : ''),
-      td(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), td(String(r.strokes)), td(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'),
-      td(Number.isFinite(rh.drive) ? rh.drive.toFixed(2) : '–'), td(Number.isFinite(rh.ratio) ? '1 : ' + rh.ratio.toFixed(1) : '–'));
+    tr.append(cell(`${Math.round(r.from)}–${Math.round(r.to)} m`), cell(clock(at + r.sec)), cell(fmtSplit(r.split), r.split === best ? 'best' : ''),
+      cell(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), cell(String(r.strokes)), cell(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'),
+      cell(Number.isFinite(rh.drive) ? rh.drive.toFixed(2) : '–'), cell(Number.isFinite(rh.ratio) ? '1 : ' + rh.ratio.toFixed(1) : '–'));
     const start = at; tr.onclick = () => seek(start * 1000, true);
+    tr.dataset.sec = r.sec;
     at += r.sec; tb.append(tr);
   }
+  renderStrokeTable();
+  nowRow = null; rawKey = ''; renderTables();
+}
+
+// Tables, next to the map: raw sensor data around the playhead, one row per
+// stroke, and every 500 m. Only the table on show is kept up to date.
+let tableTab = 'strokes', nowRow = null, rawKey = '';
+function setTable(t, quiet) {
+  if (!['raw', 'strokes', 'pieces'].includes(t)) return;
+  tableTab = t;
+  for (const b of document.querySelectorAll('#tables-tabs button')) b.setAttribute('aria-pressed', String(b.dataset.t === t));
+  for (const w of document.querySelectorAll('#tables-card .table-wrap')) w.hidden = w.dataset.t !== t;
+  $('table-hint').hidden = t === 'raw';
+  if (!quiet) try { localStorage.setItem('strokerate-dash-table', t); } catch (e) {}
+  nowRow = null; rawKey = ''; renderTables();
+}
+const tablesShown = () => S.sess && !$('tables-card').hidden && !$('tab-session').hidden;
+const cell = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
+const fix = (v, n) => (Number.isFinite(v) ? v.toFixed(n) : '–');
+
+// One row per counted stroke: the rate and split the app showed with it, and
+// drive and recovery from the stroke's phases where they could be told apart.
+function renderStrokeTable() {
+  const run = S.tuned, P = run.strokes, ph = S.cyc.phases, tb = $('stroke-rows');
+  tb.textContent = '';
+  const at = (t) => S.speed.dist[Math.min(S.speed.dist.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)))];
+  const sp = (t) => S.speed.speed[Math.min(S.speed.speed.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)))];
+  const frag = document.createDocumentFragment();
+  let j = 0;
+  for (let i = 0; i < P.length; i++) {
+    const t = P[i];
+    while (j < ph.length && ph[j].catch < t - 400) j++;
+    const p = j < ph.length && Math.abs(ph[j].catch - t) <= 400 ? ph[j] : null;
+    const drive = p ? (p.release - p.catch) / 1000 : NaN, rec = p && Number.isFinite(p.next) ? (p.next - p.release) / 1000 : NaN;
+    const r = rateAt(run, t), v = sp(t), d = at(t);
+    const prev = i && t - P[i - 1] <= run.maxGap * 1000 ? at(P[i - 1]) : NaN;
+    const tr = document.createElement('tr');
+    tr.append(cell(String(i + 1)), cell(clock((t - S.t0) / 1000)), cell(r === null ? '–' : r.toFixed(1)), cell(split(splitSeconds(Number.isFinite(v) ? v : null))),
+      cell(fix(d, 0)), cell(fix(d - prev, 1)), cell(fix(drive, 2)), cell(fix(rec, 2)), cell(Number.isFinite(rec / drive) ? '1 : ' + (rec / drive).toFixed(1) : '–'));
+    tr.onclick = () => seek(t - S.t0, true);
+    frag.append(tr);
+  }
+  tb.append(frag);
+}
+
+// The samples within 2.5 s of the playhead, motion and GPS rows in time order.
+function renderRaw() {
+  const m = S.sess.motion, g = S.sess.gps, t = S.t0 + S.at, a = t - 2500, b = t + 2500;
+  const key = Math.round(t / 250);
+  if (key === rawKey) return; rawKey = key;
+  const rows = [];
+  for (let i = Math.max(0, lastAtOrBefore(m.t, a)); i < m.n && m.t[i] <= b; i++) if (m.t[i] >= a) rows.push([m.t[i], i, null]);
+  for (const f of g) if (f.t >= a && f.t <= b) rows.push([f.t, -1, f]);
+  rows.sort((x, y) => x[0] - y[0]);
+  const tb = $('raw-rows'), frag = document.createDocumentFragment();
+  let now = null, best = Infinity;
+  for (const [tt, i, f] of rows) {
+    const tr = document.createElement('tr');
+    const sec = (tt - S.t0) / 1000, ts = clock(Math.floor(sec)) + '.' + String(Math.floor((sec % 1) * 1000)).padStart(3, '0');
+    if (f) { tr.className = 'gps'; tr.append(cell(ts), ...Array.from({ length: 6 }, () => cell('')), cell(f.lat.toFixed(6)), cell(f.lon.toFixed(6)), cell(fix(f.accuracy, 1)), cell(fix(f.speed, 2))); }
+    else tr.append(cell(ts), cell(fix(m.lx[i], 2)), cell(fix(m.ly[i], 2)), cell(fix(m.lz[i], 2)), cell(fix(m.gx[i], 2)), cell(fix(m.gy[i], 2)), cell(fix(m.gz[i], 2)), cell(''), cell(''), cell(''), cell(''));
+    if (Math.abs(tt - t) < best) { best = Math.abs(tt - t); now = tr; }
+    frag.append(tr);
+  }
+  tb.textContent = ''; tb.append(frag);
+  if (now) { now.classList.add('now'); scrollRowIntoView(now, true); }
+}
+function scrollRowIntoView(tr, centre) {
+  const w = tr.closest('.table-wrap'), r = tr.getBoundingClientRect(), wr = w.getBoundingClientRect(), head = 28;
+  // out of view (or asked to): bring it to the middle, so the next rows show too
+  if (centre || r.top < wr.top + head || r.bottom > wr.bottom) w.scrollTop += r.top - wr.top - (wr.height - r.height) / 2;
+}
+// Marks the row of the stroke or 500 m at the playhead, and keeps it in view.
+function renderTables() {
+  if (!tablesShown()) return;
+  if (tableTab === 'raw') { renderRaw(); return; }
+  const tb = $(tableTab === 'strokes' ? 'stroke-rows' : 'pieces');
+  let k = -1;
+  if (tableTab === 'strokes') k = lastAtOrBefore(S.tuned.strokes, S.t0 + S.at);
+  else { let at = 0; for (const tr of tb.rows) { if (S.at / 1000 >= at) k++; at += +tr.dataset.sec || 0; } }
+  const tr = tb.rows[k] || null;
+  if (tr === nowRow) return;
+  nowRow?.classList.remove('now'); nowRow = tr;
+  if (tr) { tr.classList.add('now'); scrollRowIntoView(tr, false); }
 }
 
 const atCatch = (run) => (run.strokes.length ? matchStrokes(run.strokes, S.catches, 350).both / run.strokes.length : NaN);
@@ -858,6 +942,7 @@ try { const o = localStorage.getItem('strokerate-dash-orient'); if (PHONE[o]) $(
 
 function renderDisplay() {
   if (!S.sess) return;
+  renderTables();
   const t = S.t0 + S.at;
   $('clock').textContent = clock(S.at / 1000);
   // the session time sits centred under the slider's dot, kept inside the slider's ends
@@ -1112,8 +1197,11 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hi
 for (const b of document.querySelectorAll('#view button')) b.addEventListener('click', () => {
   for (const x of document.querySelectorAll('#view button')) x.setAttribute('aria-pressed', String(x === b));
   $('map-wrap').hidden = b.dataset.v !== 'map';
-  $('pieces-card').hidden = b.dataset.v !== 'pieces';
+  $('tables-card').hidden = b.dataset.v !== 'tables';
+  nowRow = null; renderTables();
 });
+for (const b of document.querySelectorAll('#tables-tabs button')) b.addEventListener('click', () => setTable(b.dataset.t));
+try { const t = localStorage.getItem('strokerate-dash-table'); if (t) setTable(t, true); } catch (e) {}
 
 // Drag the gutters to resize the session tab's columns and the timeline; remembered here.
 // Double-click (or Escape while focused) resets one. Arrow keys move a focused gutter.
