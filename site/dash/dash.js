@@ -396,7 +396,7 @@ function rateGrid(run) {
 
 function width(el) { return Math.max(120, el.clientWidth); }
 // Plot heights follow the width, so phones get shorter plots.
-const H = { overview: [140, 0.2, 200], cycle: [190, 0.25, 240], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
+const H = { overview: [220, 0.25, 280], cycle: [190, 0.25, 240], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
 function height(kind, w) { const [lo, k, hi] = H[kind]; return Math.round(Math.min(hi, Math.max(lo, w * k))); }
 // On a desktop-sized window the page doesn't scroll: plots in a [data-fill] card take the height
 // their card has left (less uPlot's legend under the plot). Elsewhere the height follows the width.
