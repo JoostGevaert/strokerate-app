@@ -693,7 +693,7 @@ function renderCycle() {
     const D = S.speed.dist, dAt = (t) => D[Math.min(D.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)))];
     const per = sel.filter((p) => Number.isFinite(p.next)).map((p) => dAt(p.next) - dAt(p.catch)).filter((d) => Number.isFinite(d) && d > 0).sort((a, b) => a - b);
     const mps = per.length ? per[per.length >> 1] : NaN;
-    for (const [v, l] of [[f(r.drive), 'drive'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [Number.isFinite(mps) ? mps.toFixed(1) : '–', 'm/stroke'], [band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–', 'rate spm']]) {
+    for (const [v, l] of [[Number.isFinite(mps) ? mps.toFixed(1) : '–', 'm/stroke'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [f(r.drive), 'drive'], [band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–', 'rate spm']]) {
       const d = document.createElement('div'); d.className = 'stat';
       const b = document.createElement('b'); b.textContent = v;
       const sp = document.createElement('span'); sp.textContent = l;
@@ -1149,16 +1149,25 @@ function fitPlots() {
 const CYCLE_VIEW = 'strokerate-dash-cycle'; let cycleView = localStorage.getItem(CYCLE_VIEW) === 'numbers' ? 'numbers' : 'plot';
 function fitCycle() {
   const card = document.querySelector('.c-cycle'); if (!card || !card.offsetParent) return;
-  const was = card.classList.contains('tight');
-  card.classList.remove('tight'); // measure as if both showed (no paint in between)
-  const cs = getComputedStyle(card), inner = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  const used = [...card.children].filter((c) => c.id !== 'cycle').reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
-  const plotH = FILL.matches ? inner - used : Infinity, plotW = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  // level 0: all four numbers and the plot; 1: only the top row of numbers (m/stroke,
+  // drive : recovery) and the plot; 2: the plot or the numbers, with the switch
+  const was = card.classList.contains('tight') ? 2 : card.classList.contains('one-row') ? 1 : 0;
+  const cs = getComputedStyle(card);
+  const plotW = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  // the plot's height at a level, measured without painting in between
+  const plotH = (lvl) => {
+    card.classList.remove('tight'); card.classList.toggle('one-row', lvl === 1);
+    if (!FILL.matches) return Infinity;
+    const inner = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    return inner - [...card.children].filter((c) => c.id !== 'cycle').reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
+  };
   // a little slack either way so it doesn't flip back and forth at the edge
-  const tight = was ? plotH < 190 || plotW < 230 : plotH < 170 || plotW < 210;
-  card.classList.toggle('tight', tight);
+  const fits = (lvl) => plotH(lvl) >= (was > lvl ? 190 : 170) && plotW >= (was === 2 ? 230 : 210);
+  const lvl = fits(0) ? 0 : fits(1) ? 1 : 2;
+  card.classList.toggle('one-row', lvl === 1);
+  card.classList.toggle('tight', lvl === 2);
   card.classList.toggle('show-plot', cycleView === 'plot'); card.classList.toggle('show-numbers', cycleView === 'numbers');
-  $('cycle-view').hidden = !tight;
+  $('cycle-view').hidden = lvl !== 2;
   for (const b of $('cycle-view').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === cycleView));
 }
 $('cycle-view').addEventListener('click', (e) => {
