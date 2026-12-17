@@ -142,7 +142,7 @@ body {
 }
 .catch.on { animation: catch .45s ease-out; }
 /* replay: the dashboard shows a recorded session in this screen; no Start, no sessions */
-.replay .go, .replay .actions, .replay .sessions-block { display: none !important; }
+.replay .go, .replay .actions.ends, .replay #wake, .replay .sessions-block { display: none !important; }
 @keyframes catch { from { opacity: 1; transform: scale(1.25); } to { opacity: .18; transform: scale(1); } }
 
 /* ---------- layouts (portrait first, landscape overrides) ---------- */
@@ -349,6 +349,9 @@ body {
 
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.actions.ends { justify-content: space-between; } /* Install on the left, Give feedback on the right */
+.sheet-hd .actions { flex-wrap: nowrap; flex: none; }
+.sheet-hd .btn { white-space: nowrap; }
 .hint { margin: 0; color: var(--sheet-dim); font-size: 12.5px; }
 
 @media (max-width: 420px) {
@@ -415,7 +418,7 @@ body {
     <p class="fix" id="fix" role="status" hidden></p>
     <div class="sheet-hd">
       <div class="brand">strokerate.app<small>Mount the phone firmly, then tap Start.</small></div>
-      <button class="btn" id="close" type="button">Hide</button>
+      <div class="actions"><button class="btn" type="button" id="wake" aria-pressed="false">Keep screen on</button><button class="btn" id="close" type="button">Hide</button></div>
     </div>
 
     <div>
@@ -461,9 +464,8 @@ body {
       </ul>
     </div>
 
-    <div class="actions">
+    <div class="actions ends">
       <button class="btn" type="button" id="install">Install app</button>
-      <button class="btn" type="button" id="wake" aria-pressed="false">Keep screen on</button>
       <a class="btn" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a>
     </div>
     <p class="hint" id="hint" role="status"></p>
