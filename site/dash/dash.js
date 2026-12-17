@@ -1157,34 +1157,28 @@ function fitPlots() {
 }
 // The stroke card: when the plot would get too small to read beside the numbers,
 // it shows one of the two, with a Plot | Numbers switch in its head.
-const CYCLE_VIEW = 'strokerate-dash-cycle'; let cycleView = 'plot'; try { if (localStorage.getItem(CYCLE_VIEW) === 'numbers') cycleView = 'numbers'; } catch (e) {}
 function fitCycle() {
   const card = document.querySelector('.c-cycle'); if (!card || !card.offsetParent) return;
   // level 0: all four numbers and the plot; 1: only the top row of numbers (m/stroke,
-  // drive : recovery) and the plot; 2: the plot or the numbers, with the switch
+  // drive : recovery) and the plot; 2: no room for a plot: only numbers, all four
+  // if they fit, else the top row
   const was = card.classList.contains('tight') ? 2 : card.classList.contains('one-row') ? 1 : 0;
   const cs = getComputedStyle(card);
+  const inner = () => card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const used = (skip) => [...card.children].filter((c) => !skip(c)).reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
   // the plot's height at a level, measured without painting in between
   const plotH = (lvl) => {
     card.classList.remove('tight'); card.classList.toggle('one-row', lvl === 1);
-    if (!FILL.matches) return Infinity;
-    const inner = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    return inner - [...card.children].filter((c) => c.id !== 'cycle').reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
+    return FILL.matches ? inner() - used((c) => c.id === 'cycle') : Infinity;
   };
-  // a little slack either way so it doesn't flip back and forth at the edge
+  // a little slack either way so it doesn't flip back and forth at the edge;
   // only height decides: a narrow card has room for the numbers above the plot
   const fits = (lvl) => plotH(lvl) >= (was > lvl ? 190 : 170);
   const lvl = fits(0) ? 0 : fits(1) ? 1 : 2;
-  card.classList.toggle('one-row', lvl === 1);
   card.classList.toggle('tight', lvl === 2);
-  card.classList.toggle('show-plot', cycleView === 'plot'); card.classList.toggle('show-numbers', cycleView === 'numbers');
-  $('cycle-view').hidden = lvl !== 2;
-  for (const b of $('cycle-view').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === cycleView));
+  card.classList.toggle('one-row', lvl === 1);
+  if (lvl === 2 && used(() => false) > inner()) card.classList.add('one-row');
 }
-$('cycle-view').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  cycleView = b.dataset.v; try { localStorage.setItem(CYCLE_VIEW, cycleView); } catch (e) {} fitCycle(); fitPlots();
-});
 new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
 const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(fitPlots, 100); });
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
