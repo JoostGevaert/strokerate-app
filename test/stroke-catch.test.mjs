@@ -41,7 +41,8 @@ for (const name of ['2026-12-16-rate24', '2026-12-16-rate18']) {
     const mine = scored(run);
     const { both } = matchStrokes(mine, catches, 350);
     assert.ok(both >= mine.length * 0.9, `${both} of ${mine.length} at the catch`);
-    const first = run.sign.findIndex((s, i) => i > 0 && run.strokes.length && m.t[i] >= run.strokes[0]);
+    // from a few strokes in: the first ones are counted only once the direction is known
+    const first = run.sign.findIndex((s, i) => m.t[i] >= run.strokes[3]);
     assert.ok(run.sign.slice(first).every((s) => s === run.sign[first]), 'forward direction flipped');
   });
 }
@@ -55,10 +56,22 @@ test('catch detector: a clean synthetic stroke pattern', () => {
     const acc = -4 * Math.exp(-(((ph - 0.1) / 0.12) ** 2)) + 2.5 * Math.exp(-(((ph - 0.8) / 0.3) ** 2)) - 0.3;
     // phone tilted: fore-aft along (0.6, 0.8, 0), gravity along z
     const hit = d.push({ t, ax: 0.6 * acc, ay: 0.8 * acc, az: 9.81, lx: 0.6 * acc, ly: 0.8 * acc, lz: 0 });
-    if (hit !== null) out.push(hit);
+    if (hit !== null) out.push(...d.added);
   }
   assert.ok(out.length >= 21 && out.length <= 24, `counted ${out.length}`);
-  const late = out.slice(3);
+  const late = out.slice(1);
   for (const c of late) assert.ok(((c % T) + T) % T < 450, `stroke at ${(c % T).toFixed(0)} ms into the cycle, not at the catch`);
   assert.ok(Math.abs(d.rate(out[out.length - 1]) - 24) < 0.5);
+  // the strokes before the direction was known are counted too
+  assert.ok(out[0] < 2 * T, `first stroke counted at ${out[0]} ms`);
+});
+
+test('stroke rate: no rate across a pause or for the first stroke after it', async () => {
+  const { StrokeRate } = await import('../site/js/rate.js');
+  const r = new StrokeRate({ maxGap: 6 });
+  r.stroke(0); assert.equal(r.rate(100), null);
+  r.stroke(2500); assert.equal(r.rate(2600), 24);
+  assert.equal(r.rate(2500 + 6100), null);        // nothing for over 6 s
+  r.stroke(10500); assert.equal(r.rate(10600), null);  // 8 s since the last: a pause, not 7.5 spm
+  r.stroke(13000); assert.equal(r.rate(13100), 24);
 });

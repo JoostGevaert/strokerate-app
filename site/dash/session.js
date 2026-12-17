@@ -108,7 +108,10 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     if (hasLin && Number.isFinite(m.lx[i])) { s.lx = m.lx[i]; s.ly = m.ly[i]; s.lz = m.lz[i]; }
     const hit = d.push(s);
     if (hit !== null) {
-      strokes.push(hit); rates.push(d.rate(s.t) ?? NaN);
+      // the catch detector can count several at once (at the start of a session)
+      const hits = d.added && d.added.length ? d.added : [hit];
+      for (const h of hits) { strokes.push(h); rates.push(NaN); }
+      rates[rates.length - 1] = d.rate(s.t) ?? NaN;
       if (d.dips) lags.push(d.dips[d.dips.length - 1] - hit);
     }
     if (d.axis) {
@@ -216,7 +219,7 @@ export function rateAt(run, t) {
   const i = lastAtOrBefore(run.strokes, t);
   if (i < 1 || (t - run.strokes[i]) / 1000 > run.maxGap) return null;
   // the rate the detector itself gave with that stroke, as the app shows it
-  if (run.rates && Number.isFinite(run.rates[i])) return run.rates[i];
+  if (run.rates) return Number.isFinite(run.rates[i]) ? run.rates[i] : null;
   return 60000 / (run.strokes[i] - run.strokes[i - 1]);
 }
 
@@ -305,7 +308,7 @@ export function pieces(strokes, sp, t0, t1, every = 500) {
 // stroke: the catch dip comes shortly before the drive's push, so going forward
 // the lowest point is followed quickly by the highest, and the other way round slowly.
 // Estimates from one accelerometer, not oar angles: expect a few tenths of a second.
-export function strokePhases(m, run, { tau = 0.06, maxGap = 6000 } = {}) {
+export function strokePhases(m, run, { tau = 0.06, maxGap = 6000, minSwing = 2.5 } = {}) {
   const n = m.n, a = new Float32Array(n);
   let s = 0;
   for (let i = 0; i < n; i++) {
@@ -334,7 +337,9 @@ export function strokePhases(m, run, { tau = 0.06, maxGap = 6000 } = {}) {
     const o = v >= 0 ? 1 : -1, g = (i) => a[i] * o;
     let c = idx(P[k] - 0.6 * T); const ce = idx(P[k] + 0.4 * T);
     for (let i = c; i < ce; i++) if (g(i) < g(c)) c = i;
-    let pk = c; const pe = idx(m.t[c] + 0.6 * T);
+    // a drive lasts about a second whatever the rate: search 1.6 s at most, not
+    // 60% of a long, slow stroke
+    let pk = c; const pe = idx(m.t[c] + Math.min(0.6 * T, 1600));
     for (let i = c; i < pe; i++) if (g(i) > g(pk)) pk = i;
     // the acceleration averages to zero over a stroke; the phone's signal can
     // carry a small offset, so "stops accelerating" is measured from this stroke's mean
@@ -345,8 +350,10 @@ export function strokePhases(m, run, { tau = 0.06, maxGap = 6000 } = {}) {
     // early in the recovery the boat often still gains a little speed as the
     // rower slides forward, so waiting for it to cross zero overshoots
     const endAt = zero + 0.25 * (g(pk) - zero);
-    let r = pk; const re = idx(m.t[pk] + 0.5 * T);
+    let r = pk; const re = idx(m.t[pk] + Math.min(0.5 * T, 1000));
     while (r < re && g(r) >= endAt) r++;
+    // too light to tell the phases apart (paddling, or easing in after a rest)
+    if (g(pk) - g(c) < minSwing) continue;
     out.push({ catch: m.t[c], peak: m.t[pk], release: m.t[r], next: NaN, o, catchAcc: g(c), peakAcc: g(pk) });
   }
   for (let i = 0; i + 1 < out.length; i++) {
