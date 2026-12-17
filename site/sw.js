@@ -58,6 +58,9 @@ async function fetchAndCache(req) {
   return res;
 }
 
+const APP_PAGES = [new URL('./', location).pathname, new URL('index.html', location).pathname];
+const isAppPage = (req) => req.mode === 'navigate' && APP_PAGES.includes(new URL(req.url).pathname);
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -71,8 +74,13 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       const timeout = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT, undefined));
       const res = await Promise.race([network, timeout]);
-      if (res && res.ok) return res;
-      return (await fromCache(req)) || (isScript ? undefined : await fromCache('./')) || (await network) || Response.error();
+      // A redirect (GitHub Pages sends /dash to /dash/) comes back as an
+      // 'opaqueredirect'; hand it to the browser so it follows it. Treating it
+      // as a failure used to show the app instead of the dashboard.
+      if (res && (res.ok || res.type === 'opaqueredirect')) return res;
+      // Offline: this page's own cached copy. Only the app's own page falls back
+      // to the app, so /dash or /record never turn into the rowing screen.
+      return (await fromCache(req)) || (isAppPage(req) ? await fromCache('./') : undefined) || (await network) || Response.error();
     })());
     return;
   }
