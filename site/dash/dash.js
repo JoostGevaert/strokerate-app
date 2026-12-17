@@ -126,7 +126,7 @@ async function open(sess) {
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
   strokeSplits();
   S.cyc = strokePhases(m, S.tuned);
-  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false; $('panels').hidden = false;
+  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false;
   showMeta();
   buildPlots();
   buildMap();
@@ -1022,7 +1022,6 @@ function showTab() {
     $('tab-' + t).hidden = t !== name;
     $('t-' + t).setAttribute('aria-selected', String(t === name));
   }
-  $('panels').classList.toggle('off', name !== 'session'); // the panel toggles are for the session tab
   // the app's display and the playhead controls go with you
   const aside = $('tab-' + name).querySelector('aside');
   const disp = document.querySelector('.c-display');
@@ -1117,7 +1116,7 @@ const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeou
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('panels').hidden = true; $('empty').hidden = false; setPlay(false); fitHeader(); } else $('file').click(); });
+$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('empty').hidden = false; setPlay(false); fitHeader(); } else $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) openFile($('file').files); $('file').value = ''; });
@@ -1236,16 +1235,19 @@ for (const [id, g] of Object.entries(GUTTERS)) {
     const panel = { lw: 'left', rw: 'right', dock: 'dock' }[g.key];
     // on a hidden panel's rail: a click brings it back as it was, a drag pulls it out
     const wasHidden = !!hiddenPanels[panel], x0 = e.clientX, y0 = e.clientY;
-    let raw = Infinity, moved = false;
+    // while dragging, the panel hides as soon as it is pulled well past its smallest
+    // size, and comes back when dragged out again
+    let moved = false;
     const move = (ev) => {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
-      if (!moved) { moved = true; if (wasHidden) togglePanel(panel, false); }
-      raw = g.size(r, ev); el.classList.toggle('closing', raw < g.min * 0.5); setSize(g.key, raw, r);
+      moved = true;
+      const raw = g.size(r, ev), gone = raw < g.min * 0.5;
+      if (gone !== !!hiddenPanels[panel]) togglePanel(panel, gone);
+      if (!gone) setSize(g.key, raw, r);
     };
     const up = () => {
-      el.classList.remove('on', 'closing'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
+      el.classList.remove('on'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
       if (wasHidden && !moved) togglePanel(panel, false);
-      else if (moved && raw < g.min * 0.5) { delete sizes[g.key]; applySizes(); togglePanel(panel, true); }
       saveSizes();
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
@@ -1315,7 +1317,8 @@ document.addEventListener('click', (e) => { if (tipFor && !tip.contains(e.target
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipFor) hideTip(); });
 addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);
 
-// Hide or show the three panels around the map (top-bar toggles, or [ \\ ] keys).
+// Hide or show the three panels around the map: drag a handle past the panel's
+// smallest size, or the [ \\ ] keys; a hidden panel leaves a rail to get it back.
 // A hidden panel's column or row takes no room, so the map grows. Remembered here.
 const PANELS_KEY = 'strokerate-dash-panels';
 const RAILS = { left: { id: 'g-left', label: 'Playback & the stroke' }, right: { id: 'g-right', label: 'The app' }, dock: { id: 'g-dock', label: 'Stroke rate and split' } };
@@ -1326,7 +1329,6 @@ function applyPanels() {
   const tab = $('tab-session');
   for (const p of ['left', 'right', 'dock']) {
     tab.classList.toggle('no-' + p, !!hiddenPanels[p]);
-    document.querySelector(`#panels [data-p="${p}"]`).setAttribute('aria-pressed', String(!hiddenPanels[p]));
     const g = $(RAILS[p].id);
     g.classList.toggle('rail', !!hiddenPanels[p]);
     g.dataset.label = RAILS[p].label;
@@ -1341,7 +1343,6 @@ function togglePanel(p, hide = !hiddenPanels[p]) {
   try { localStorage.setItem(PANELS_KEY, JSON.stringify(hiddenPanels)); } catch (e) {}
   applyPanels();
 }
-for (const b of document.querySelectorAll('#panels button')) b.addEventListener('click', () => togglePanel(b.dataset.p));
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea') || $('tab-session').hidden || !S.sess) return;
   const p = { '[': 'left', ']': 'right', '\\': 'dock' }[e.key];
