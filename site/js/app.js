@@ -60,14 +60,18 @@ function render() {
   show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: tracker.speed(t), dist: tracker.distance });
 }
 
-// Each number is as wide as the tile allows (see .val in index.html). Its width in em
-// follows what it shows: about 0.47 em a digit and 0.18 em a colon, point or comma
-// in Barlow Condensed, so 1:01:12 or 1,188 strokes still fit; never wider than the
-// tile's own --w, so a tile's digits don't jump in size for short values.
-const EM = (text) => [...text].reduce((w, c) => w + (c >= '0' && c <= '9' ? 0.475 : c === '-' ? 0.4 : 0.19), 0);
+// Each number is as wide as the tile allows (see .val in index.html). --w is its
+// width in em: measured from what it shows, in whatever font the phone has (the
+// condensed web font, or a wider fallback offline), so 1:01:12 or 1188 strokes
+// still fit. Never below the tile's own --w, so short values don't jump in size.
 function fitVal(el) {
   const base = parseFloat(getComputedStyle(el.closest('.m')).getPropertyValue('--w')) || 1;
-  el.style.setProperty('--w', Math.max(base, EM(el.textContent)).toFixed(2));
+  const px = parseFloat(getComputedStyle(el).fontSize);
+  if (!px || !el.offsetParent) return; // tile not shown in this layout
+  const em = el.getBoundingClientRect().width / px;
+  const now = parseFloat(el.style.getPropertyValue('--w')) || base;
+  const want = Math.max(base, Math.ceil(em * 20) / 20); // in steps of 0.05 em, so it settles
+  if (Math.abs(want - now) >= 0.05) el.style.setProperty('--w', want.toFixed(2));
 }
 function setStrokes(n) { const el = $('v-strokes'); el.textContent = n; fitVal(el); }
 

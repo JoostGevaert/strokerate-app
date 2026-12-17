@@ -710,10 +710,20 @@ let appReady = false, lastCount = -1;
 const appWin = () => $('appframe').contentWindow;
 function sizeFrame() {
   const f = $('frame'), [w, h] = PHONE[f.dataset.orient] || PHONE.portrait;
+  // One-screen session tab: the phone takes the height its card has left under the card's title.
+  const card = f.closest('.c-display');
+  if (FILL.matches && card.closest('#tab-session')) {
+    const pad = parseFloat(getComputedStyle(card).paddingBottom) + parseFloat(getComputedStyle(card).borderBottomWidth);
+    const room = card.getBoundingClientRect().bottom - pad - f.getBoundingClientRect().top - 6; // 6: the frame's borders
+    const fw = Math.max(120, f.dataset.orient === 'landscape' ? Math.min(innerWidth * 0.44, room * w / h) : room * w / h) + 6;
+    if (Math.abs(parseFloat(f.style.width || 0) - fw) > 0.5) f.style.width = fw + 'px';
+  } else if (f.style.width) f.style.width = '';
   const k = f.clientWidth / w;
   Object.assign($('appframe').style, { width: w + 'px', height: h + 'px', transform: `scale(${k})` });
 }
 new ResizeObserver(sizeFrame).observe($('frame'));
+new ResizeObserver(sizeFrame).observe(document.querySelector('.c-display'));
+FILL.addEventListener('change', sizeFrame);
 // The app says when it's ready; if it loaded before this script ran, its load event tells us instead.
 const onAppLoad = () => {
   appReady = true; lastCount = -1;
