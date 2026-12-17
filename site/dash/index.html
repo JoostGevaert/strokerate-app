@@ -158,7 +158,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
    On a desktop-sized window it fills the screen and the page doesn't scroll. */
 .center { display: flex; flex-direction: column; min-width: 0; position: relative; }
 .seg2 { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; }
-.seg2.float { position: absolute; right: 10px; top: 10px; z-index: 3; background: rgba(0, 0, 0, .8); }
+.seg2.float { position: absolute; right: 12px; top: 12px; z-index: 3; background: rgba(0, 0, 0, .8); }
 .seg2 button { border: 0; background: none; color: var(--dim); font-weight: 600; padding: 4px 12px; border-radius: 7px; }
 .seg2 button[aria-pressed="true"] { background: var(--fg); color: #000; }
 .c-pieces { display: flex; flex-direction: column; min-height: 0; padding-top: 14px; }
@@ -241,6 +241,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #g-dock { display: block; grid-column: 1 / -1; grid-row: 2; } .dock { grid-row: 3; }
   /* the phone is as tall as its card's row allows: dash.js sizes it from the card (sizeFrame) */
   #tab-session aside { height: 100%; overflow: hidden; }
+  #tab-session .right { gap: 12px; } /* 12 px: every gap between cards, and the map's controls from its edges */
   #tab-session .c-display { height: 100%; }
   #tab-session .frame { margin-inline: auto; }
   #tab-session aside, .center, .right, .c-cycle { min-height: 0; }
@@ -296,7 +297,7 @@ pre#copied { white-space: pre-wrap; font-size: 11.5px; color: var(--dim); margin
 main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 #map { height: clamp(240px, 34vw, 380px); overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #111; }
 .map-wrap { position: relative; container-type: inline-size; }
-.map-key { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 20px); display: flex; align-items: center; gap: 6px;
+.map-key { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 6px;
   background: rgba(0,0,0,.75); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; font-size: 12px; color: var(--dim); flex-wrap: nowrap; white-space: nowrap; }
 .map-key label { display: flex; align-items: center; gap: 6px; }
 .map-key select { padding: 2px 6px; font-size: 12px; }
@@ -304,7 +305,7 @@ main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
    clear of the Map | Tables switch (only where the switch floats over the map; on phones and tablets it sits above it) */
 @media (min-width: 901px) and (min-height: 560px) {
   /* the zoom buttons sit under the floating Map | Tables switch */
-  .map-wrap .maplibregl-ctrl-top-right { top: 46px; }
+  .map-wrap .maplibregl-ctrl-top-right { top: 47.6px; } /* + its 11 px margin: 12 px under the switch (12 px from the top, 34.6 px tall) */
 } 
 @media (min-width: 901px) and (min-height: 560px) { @container (max-width: 520px) {
   .map-key { display: grid; grid-template-columns: auto auto; gap: 5px 12px; width: max-content; max-width: none; }
@@ -316,6 +317,7 @@ main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 #key-lo, #key-hi { color: var(--text); font-variant-numeric: tabular-nums; }
 .maplibregl-ctrl-attrib { font: 11px/20px var(--ui); } /* 20px = the pill's inner height, so the text sits in its middle */
 /* the map's own controls, dark like the rest of the page instead of the library's white */
+.map-wrap .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 11px 11px 0 0; } .map-wrap .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 11px 11px 0; } /* 12 px from the map's outer edge (11 + its 1 px border), as the gaps between the cards */
 .maplibregl-ctrl-group:not(:empty) { background: rgba(0, 0, 0, .8); border: 1px solid var(--line); border-radius: 10px; box-shadow: none; overflow: hidden; }
 .maplibregl-ctrl-group button { border: 0; border-radius: 0; background: transparent; }
 .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
