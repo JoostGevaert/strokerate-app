@@ -1405,6 +1405,8 @@ function togglePanel(p, hide = !hiddenPanels[p]) {
 
 // The keyboard, in one place. ← → step 1 s (Shift 10 s, Ctrl 1 min); [ ] jump a stroke; Shift + [ ] \ hide or show the panels.
 // e.code for the panels: Shift changes e.key ({ } |), and differs per keyboard layout.
+const MAC = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+if (MAC) for (const k of document.querySelectorAll('.k-big')) k.textContent = '⌥ Option';
 const PANEL_KEYS = { BracketLeft: 'left', BracketRight: 'right', Backslash: 'dock' };
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -1412,9 +1414,11 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (!S.sess || e.target.closest('input, select, textarea')) return;
-  // arrows step 1 s, with Shift 10 s, with Ctrl 1 min
+  // arrows step 1 s, with Shift 10 s, with Ctrl (Option on a Mac) 1 min. Each system
+  // keeps the other one for itself: Alt+← is Back on Windows, Ctrl+← switches desktops on a Mac.
   const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-  if (dir && !e.metaKey && !e.altKey) { e.preventDefault(); seek(S.at + dir * (e.ctrlKey ? 60000 : e.shiftKey ? 10000 : 1000)); return; }
+  const big = MAC ? e.altKey && !e.ctrlKey : e.ctrlKey && !e.altKey;
+  if (dir && !e.metaKey && (big || !(e.ctrlKey || e.altKey))) { e.preventDefault(); seek(S.at + dir * (big ? 60000 : e.shiftKey ? 10000 : 1000)); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const panel = e.shiftKey && PANEL_KEYS[e.code];
   if (panel) { if (!$('tab-session').hidden) { e.preventDefault(); togglePanel(panel); } }

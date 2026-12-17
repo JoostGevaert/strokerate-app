@@ -414,15 +414,15 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
     <div class="card c-play">
       <div class="player-home"><div class="player" id="player">
       <div class="transport">
-        <button id="back" type="button" title="Back 10 s (Shift+←; ← 1 s, Ctrl+← 1 min)">−10 s</button>
+        <button id="back" type="button" title="Back 10 s (Shift+←; ← 1 s, Ctrl+← (Mac: Option+←) 1 min)">−10 s</button>
         <button id="play" type="button" class="primary" title="Play / pause (Space)">Play</button>
-        <button id="fwd" type="button" title="Forward 10 s (Shift+→; → 1 s, Ctrl+→ 1 min)">+10 s</button>
+        <button id="fwd" type="button" title="Forward 10 s (Shift+→; → 1 s, Ctrl+→ (Mac: Option+→) 1 min)">+10 s</button>
         <select id="pace" title="Playback speed">
           <option value="1">1×</option><option value="4" selected>4×</option><option value="16">16×</option><option value="60">60×</option>
         </select>
       </div>
       <div class="scrub"><input type="range" id="scrub" min="0" max="1000" step="0.1" value="0" aria-label="Playhead"><span id="clock">0:00</span></div>
-      <div class="keys mouse" aria-label="Keyboard"><span><kbd>←</kbd> <kbd>→</kbd> 1 s · with <kbd>Shift</kbd> 10 s · with <kbd>Ctrl</kbd> 1 min</span><span><kbd>[</kbd> <kbd>]</kbd> previous / next stroke · <kbd>Space</kbd> play</span></div>
+      <div class="keys mouse" aria-label="Keyboard"><span><kbd>←</kbd> <kbd>→</kbd> 1 s · with <kbd>Shift</kbd> 10 s · with <kbd class="k-big">Ctrl</kbd> 1 min</span><span><kbd>[</kbd> <kbd>]</kbd> previous / next stroke · <kbd>Space</kbd> play</span></div>
       </div></div>
     </div>
     <div class="card c-cycle" data-fill>
