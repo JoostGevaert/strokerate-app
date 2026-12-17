@@ -124,7 +124,6 @@ async function open(sess) {
   const bc = runDetector(CatchDetector, m, CATCH_DEFAULTS, { linear: true });
   S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
-  strokeSplits();
   S.cyc = strokePhases(m, S.tuned);
   $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false;
   showMeta();
@@ -164,12 +163,15 @@ function retune() {
 
 // The split follows the detector's strokes (as in the app), so it is redone when they change.
 function strokeSplits() {
-  S.speed.speed = replaySpeed(S.sess.gps, S.t0, S.t1, S.speed.stepMs, S.tuned.strokes).speed;
+  const { maxGap, rateStrokes } = S.tuned;
+  S.speed.speed = replaySpeed(S.sess.gps, S.t0, S.t1, S.speed.stepMs, S.tuned.strokes, { maxGap, strokes: rateStrokes }).speed;
 }
+// Index into S.speed.speed / S.speed.dist for a session time t (ms).
+const stepAt = (t) => Math.min(S.speed.speed.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)));
 // The split the app showed, in s/500 m, per second of the session (gaps where it showed -:--.-).
 function splitGrid(n) {
   return Array.from({ length: n }, (_, s) => {
-    const v = S.speed.speed[Math.min(S.speed.speed.length - 1, Math.round(s * 1000 / S.speed.stepMs))];
+    const v = S.speed.speed[stepAt(S.t0 + s * 1000)];
     const sec = splitSeconds(Number.isFinite(v) ? v : null);
     return sec !== null && sec < 600 ? sec : null;
   });
@@ -195,11 +197,10 @@ function refreshTuned() {
 // The rower's numbers: session summary and every 500 m, from the detector's strokes and the GPS.
 function renderRower() {
   const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-  const fmtSplit = (v) => split(v);
   const tiles = [
     [(st.dist / 1000).toFixed(2), 'km'],
     [clock(st.sec), 'time'],
-    [fmtSplit(st.split), 'avg split /500m'],
+    [split(st.split), 'avg split /500m'],
     [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm'],
     [st.strokes.toLocaleString('en'), 'strokes'],
     [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke'],
@@ -219,9 +220,9 @@ function renderRower() {
   let at = 0;
   for (const r of rows) {
     const tr = document.createElement('tr');
-      const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
+    const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
     const rh = rhythm(S.cyc.phases.filter((p) => p.catch >= pa && p.catch < pb));
-    tr.append(cell(`${Math.round(r.from)}–${Math.round(r.to)} m`), cell(clock(at + r.sec)), cell(fmtSplit(r.split), r.split === best ? 'best' : ''),
+    tr.append(cell(`${Math.round(r.from)}–${Math.round(r.to)} m`), cell(clock(at + r.sec)), cell(split(r.split), r.split === best ? 'best' : ''),
       cell(Number.isFinite(r.rate) ? r.rate.toFixed(1) : '–'), cell(String(r.strokes)), cell(Number.isFinite(r.mPerStroke) ? r.mPerStroke.toFixed(1) : '–'),
       cell(Number.isFinite(rh.drive) ? rh.drive.toFixed(2) : '–'), cell(Number.isFinite(rh.ratio) ? '1 : ' + rh.ratio.toFixed(1) : '–'));
     const start = at; tr.onclick = () => seek(start * 1000, true);
@@ -253,8 +254,8 @@ const fix = (v, n) => (Number.isFinite(v) ? v.toFixed(n) : '–');
 function renderStrokeTable() {
   const run = S.tuned, P = run.strokes, ph = S.cyc.phases, tb = $('stroke-rows');
   tb.textContent = '';
-  const at = (t) => S.speed.dist[Math.min(S.speed.dist.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)))];
-  const sp = (t) => S.speed.speed[Math.min(S.speed.speed.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)))];
+  const at = (t) => S.speed.dist[stepAt(t)];
+  const sp = (t) => S.speed.speed[stepAt(t)];
   const frag = document.createDocumentFragment();
   let j = 0;
   for (let i = 0; i < P.length; i++) {
@@ -325,18 +326,17 @@ function renderSummary() {
     ['Old detector', C.old, { ...score(S.old, S.ref, dist), atCatch: atCatch(S.old) }],
   ];
   const tb = $('sum'); tb.textContent = '';
-  const td = (t) => { const c = document.createElement('td'); c.textContent = t; return c; };
   for (const [name, col, s] of rows) {
     const tr = document.createElement('tr');
-    const first = td(name);
+    const first = cell(name);
     const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = col; first.prepend(sw);
-    tr.append(first, td(s.strokes.toLocaleString('en')), td(s.mPerStroke.toFixed(1)), td(Math.round(s.within * 100) + '%'), td(Math.round(s.atCatch * 100) + '%'));
+    tr.append(first, cell(s.strokes.toLocaleString('en')), cell(s.mPerStroke.toFixed(1)), cell(Math.round(s.within * 100) + '%'), cell(Math.round(s.atCatch * 100) + '%'));
     tb.append(tr);
   }
   const ph = S.sess.meta;
   if (ph.strokes !== undefined) {
     const tr = document.createElement('tr');
-    tr.append(td('On the phone'), td(ph.strokes.toLocaleString('en')), td(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), td(''), td(''));
+    tr.append(cell('On the phone'), cell(ph.strokes.toLocaleString('en')), cell(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), cell(''), cell(''));
     tb.append(tr);
   }
 }
@@ -395,7 +395,6 @@ function playheadHook(u) {
   c.beginPath(); c.moveTo(x, u.bbox.top); c.lineTo(x, u.bbox.top + u.bbox.height); c.stroke(); c.restore();
 }
 
-// Click to seek, drag to zoom (uPlot does the drag; this tells the two apart).
 // Click to jump; press and drag to scrub. A drag on a plot that zooms (detail) still zooms.
 function clickToSeek(u, scrub = false) {
   let down = null, dragging = false, raf = 0, last = null;
@@ -690,7 +689,7 @@ function renderCycle() {
     const f = (v) => (Number.isFinite(v) ? v.toFixed(2) + ' s' : '–');
     $('rhythm').textContent = '';
     // metres per stroke: GPS distance from catch to next catch, median over the same strokes
-    const D = S.speed.dist, dAt = (t) => D[Math.min(D.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)))];
+    const dAt = (t) => S.speed.dist[stepAt(t)];
     const per = sel.filter((p) => Number.isFinite(p.next)).map((p) => dAt(p.next) - dAt(p.catch)).filter((d) => Number.isFinite(d) && d > 0).sort((a, b) => a - b);
     const mps = per.length ? per[per.length >> 1] : NaN;
     for (const [v, l] of [[Number.isFinite(mps) ? mps.toFixed(1) : '–', 'm/stroke'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [f(r.drive), 'drive'], [band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–', 'rate spm']]) {
@@ -842,8 +841,7 @@ function trackData() {
     if (f[i].t - f[i - 1].t > 5000) continue;
     const t = (f[i].t + f[i - 1].t) / 2;
     const r = rateAt(S.tuned, t);
-    const k = Math.min(S.speed.speed.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)));
-    const v = S.speed.speed[k];
+    const v = S.speed.speed[stepAt(t)];
     features.push({ type: 'Feature', properties: { rate: r === null ? -1 : r, speed: Number.isFinite(v) ? v : -1, t }, geometry: { type: 'LineString', coordinates: [[f[i - 1].lon, f[i - 1].lat], [f[i].lon, f[i].lat]] } });
   }
   return { type: 'FeatureCollection', features };
@@ -984,7 +982,7 @@ function renderDisplay() {
   $('clock').textContent = clock(S.at / 1000);
   placeClock();
   const count = lastAtOrBefore(S.tuned.strokes, t) + 1;
-  const k = Math.min(S.speed.speed.length - 1, Math.max(0, Math.round(S.at / S.speed.stepMs)));
+  const k = stepAt(S.t0 + S.at);
   const v = Number.isFinite(S.speed.speed[k]) ? S.speed.speed[k] : null;
   if (appReady) {
     appWin().postMessage({

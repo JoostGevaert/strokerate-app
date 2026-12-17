@@ -148,17 +148,18 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     };
     x.set(shift(x)); thrPos.set(shift(thrPos)); thrNeg.set(shift(thrNeg));
   }
-  return { strokes: Float64Array.from(strokes), rates: Float32Array.from(rates), x, raw, thrPos, thrNeg, sign, lag, atCatch: !!d.swing, maxGap: (d.p && d.p.MAX_GAP) || 6 };
+  return { strokes: Float64Array.from(strokes), rates: Float32Array.from(rates), x, raw, thrPos, thrNeg, sign, lag, atCatch: !!d.swing, maxGap: (d.p && d.p.MAX_GAP) || 6, rateStrokes: (d.p && d.p.RATE_STROKES) || 3 };
 }
 
 // The app's speed, split and distance, replayed every stepMs.
 // catches: stroke times (ms, ascending); the speed then follows the strokes as
 // the app's does (strokeSpeed). Without them it is the plain time average.
-export function replaySpeed(fixes, t0, t1, stepMs = 250, catches = []) {
+// rate: { maxGap (s), strokes }, the detector's own MAX_GAP and RATE_STROKES.
+export function replaySpeed(fixes, t0, t1, stepMs = 250, catches = [], rate = {}) {
   const n = Math.max(1, Math.ceil((t1 - t0) / stepMs) + 1);
   const speed = new Float32Array(n), dist = new Float32Array(n);
   const tr = new SpeedTracker(); tr.counting = true;
-  const rater = new StrokeRate();
+  const rater = new StrokeRate(rate);
   let j = 0, c = 0;
   for (let i = 0; i < n; i++) {
     const t = t0 + i * stepMs;
@@ -388,24 +389,22 @@ export function rhythm(phases) {
   return { strokes: ok.length, drive, recovery, ratio: recovery / drive };
 }
 
-// The average stroke of `phases` (complete ones): acceleration from catch to
-// next catch on `pts` points, in seconds from the catch, with the median release.
 // The spread of several strokes on a seconds axis xs: each stroke is stretched to
 // their median length T (catch at 0, next catch at T), and at every point the
-// 10th to 90th percentile across the strokes is kept, with the median.
+// 10th to 90th percentile across the strokes is kept.
 export function cycleBand(cyc, phases, xs) {
   const ok = phases.filter((p) => Number.isFinite(p.next));
   if (!ok.length) return null;
   const T = median(ok.map((p) => (p.next - p.catch) / 1000)), rel = median(ok.map((p) => (p.release - p.catch) / (p.next - p.catch)));
   const q = (v, f) => v[Math.min(v.length - 1, Math.max(0, Math.round(f * (v.length - 1))))];
-  const lo = [], hi = [], mid = [];
+  const lo = [], hi = [];
   for (const x of xs) {
     const f = x / T, v = [];
     if (f <= 1.0001) for (const p of ok) { const a = cyc.a[cyc.at(p.catch + (p.next - p.catch) * f)] * p.o; if (Number.isFinite(a)) v.push(a); }
     v.sort((a, b) => a - b);
-    lo.push(v.length ? q(v, 0.1) : null); hi.push(v.length ? q(v, 0.9) : null); mid.push(v.length ? q(v, 0.5) : null);
+    lo.push(v.length ? q(v, 0.1) : null); hi.push(v.length ? q(v, 0.9) : null);
   }
-  return { lo, hi, mid, T, release: rel * T, strokes: ok.length };
+  return { lo, hi, T, release: rel * T, strokes: ok.length };
 }
 
 // One stroke as it happened, on a seconds axis xs from its catch (null after its next catch).
