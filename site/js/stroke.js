@@ -5,21 +5,30 @@
 // optionally { lx, ly, lz } for acceleration without gravity when the browser
 // gives it. The detector:
 // 1. tracks gravity with a slow average, so it knows which way is down;
-// 2. takes the acceleration left over, in the horizontal plane;
-// 3. finds the boat's fore-aft axis as the direction the horizontal
-//    acceleration swings most along (principal component over ~8 s);
-// 4. smooths that fore-aft signal and counts one stroke per clear peak, with
-//    an adaptive threshold and a minimum gap between strokes.
+// 2. takes the acceleration left over, in the horizontal plane, and smooths it
+//    hard (two low-pass stages, about 0.7 Hz). On the water the raw signal is
+//    full of 2-6 Hz hull and rigger vibration that is as big as the stroke
+//    itself; after smoothing each stroke is one clean hump;
+// 3. finds the boat's fore-aft axis as the direction the smoothed horizontal
+//    acceleration swings most along (principal component over ~10 s);
+// 4. counts one stroke per clear peak of the fore-aft signal, with an adaptive
+//    threshold and a minimum gap between strokes. Peaks are tracked on both
+//    signs of the axis; the detector sticks with one sign and only switches
+//    when the other has been clearly better for several strokes in a row.
 // Rate is 60 / (seconds since the previous stroke): the last stroke only.
+//
+// Tuned on a real 71-minute single scull session (Android, Chrome, 60 Hz,
+// see test/fixtures/README.md).
 
 const TAU_GRAVITY = 1.0;   // s, gravity estimate
-const TAU_SMOOTH = 0.08;   // s, low-pass on the fore-aft signal
-const TAU_BASE = 2.0;      // s, slow baseline removed from the fore-aft signal
-const AXIS_WINDOW = 8000;  // ms of horizontal samples used to find the axis
+const TAU_SMOOTH = 0.15;   // s, each of the two low-pass stages on the horizontal signal
+const TAU_BASE = 3.0;      // s, slow baseline removed from the fore-aft signal
+const AXIS_WINDOW = 10000; // ms of horizontal samples used to find the axis
 const MIN_GAP = 1.0;       // s between strokes (60 spm max)
 const MAX_GAP = 6.0;       // s; longer than this and the rate is unknown (10 spm min)
-const MIN_PEAK = 0.35;     // m/s², below this nothing counts as a stroke
+const MIN_PEAK = 0.6;      // m/s², below this nothing counts as a stroke
 const PEAK_HALF_LIFE = 4;  // s, how fast the adaptive threshold forgets a big stroke
+const SWITCH_VOTES = 4;    // strokes in a row the other sign must win before switching
 
 const ema = (prev, x, dt, tau) => prev + (x - prev) * (dt / (tau + dt));
 
@@ -29,28 +38,34 @@ export class StrokeDetector {
   reset() {
     this.last = null;          // last sample time, ms
     this.g = null;             // gravity estimate [x, y, z]
-    this.buf = [];             // recent horizontal acceleration [t, x, y, z]
+    this.f1 = null;            // horizontal acceleration, first low-pass stage
+    this.f2 = null;            // second low-pass stage
+    this.buf = [];             // recent smoothed horizontal acceleration [t, x, y, z]
     this.axis = null;          // unit fore-aft axis
     this.axisAt = 0;
-    this.sig = [0, 0];         // smoothed fore-aft signal, for each sign
     this.base = 0;
+    this.sig = [0, 0];         // fore-aft signal, for each sign
     this.peak = [0, 0];        // running peak height, for each sign
     this.state = [{ armed: true, max: 0, maxAt: 0 }, { armed: true, max: 0, maxAt: 0 }];
     this.strokes = [[], []];   // stroke times for each sign, ms
-    this.lastStrokeAt = null;  // ms, from the chosen sign
-    this.count = 0;            // strokes counted on the chosen sign
+    this.lastStrokeAt = null;  // ms, last counted stroke
+    this.count = 0;            // strokes counted
     this.sign = 0;             // 0 or 1: which sign of the axis gives the strokes
+    this.votes = 0;            // strokes in a row that favoured the other sign
   }
 
   // Returns a stroke time (ms) when this sample completes a stroke, else null.
   push(s) {
     const dt = this.last === null ? 0 : Math.min(0.2, Math.max(0, (s.t - this.last) / 1000));
     this.last = s.t;
-    if (this.g === null) { this.g = [s.ax, s.ay, s.az]; return null; }
-    this.g = this.g.map((v, i) => ema(v, [s.ax, s.ay, s.az][i], dt, TAU_GRAVITY));
+    const hasLinear = s.lx !== undefined && s.lx !== null;
+    // With the browser's own gravity-free acceleration, gravity is the difference.
+    const gNow = hasLinear ? [s.ax - s.lx, s.ay - s.ly, s.az - s.lz] : [s.ax, s.ay, s.az];
+    if (this.g === null) { this.g = gNow; return null; }
+    this.g = this.g.map((v, i) => ema(v, gNow[i], dt, TAU_GRAVITY));
 
     // Acceleration without gravity, then without its vertical part.
-    let a = s.lx !== undefined && s.lx !== null
+    let a = hasLinear
       ? [s.lx, s.ly, s.lz]
       : [s.ax - this.g[0], s.ay - this.g[1], s.az - this.g[2]];
     const gn = Math.hypot(...this.g) || 1;
@@ -58,22 +73,37 @@ export class StrokeDetector {
     const vert = a[0] * down[0] + a[1] * down[1] + a[2] * down[2];
     a = a.map((v, i) => v - vert * down[i]);
 
-    this.buf.push([s.t, a[0], a[1], a[2]]);
+    // Two low-pass stages: keep the stroke, drop the vibration.
+    this.f1 = this.f1 ? this.f1.map((v, i) => ema(v, a[i], dt, TAU_SMOOTH)) : a;
+    this.f2 = this.f2 ? this.f2.map((v, i) => ema(v, this.f1[i], dt, TAU_SMOOTH)) : this.f1;
+    const f = this.f2;
+
+    this.buf.push([s.t, f[0], f[1], f[2]]);
     while (this.buf.length && this.buf[0][0] < s.t - AXIS_WINDOW) this.buf.shift();
     if (!this.axis || s.t - this.axisAt > 1000) this.findAxis(s.t);
     if (!this.axis) return null;
 
-    const along = a[0] * this.axis[0] + a[1] * this.axis[1] + a[2] * this.axis[2];
+    const along = f[0] * this.axis[0] + f[1] * this.axis[1] + f[2] * this.axis[2];
     this.base = ema(this.base, along, dt, TAU_BASE);
     const x = along - this.base;
-    let hit = null;
-    for (const k of [0, 1]) {
-      const v = k === 0 ? x : -x;
-      this.sig[k] = ema(this.sig[k], v, dt, TAU_SMOOTH);
-      const t = this.detect(k, s.t, dt);
-      if (t !== null && k === this.sign) hit = t;
+    const hits = [0, 1].map((k) => {
+      this.sig[k] = k === 0 ? x : -x;
+      return this.detect(k, s.t, dt);
+    });
+    let hit = hits[this.sign];
+    if (hits[0] !== null || hits[1] !== null) {
+      const before = this.sign;
+      this.chooseSign();
+      if (this.sign !== before) {
+        // The stroke just seen on the new sign may be the one already counted
+        // on the old sign: count it only if it is well clear of that one.
+        hit = hits[this.sign];
+        const d = this.strokes[this.sign];
+        const typical = d.length > 1 ? (d[d.length - 1] - d[0]) / (d.length - 1) : 0;
+        if (hit !== null && this.lastStrokeAt !== null && hit - this.lastStrokeAt < 0.6 * typical) hit = null;
+      }
     }
-    this.chooseSign();
+    if (hit !== null && this.lastStrokeAt !== null && (hit - this.lastStrokeAt) / 1000 < MIN_GAP) hit = null;
     if (hit !== null) {
       this.lastStrokeAt = hit;
       this.count++;
@@ -108,7 +138,9 @@ export class StrokeDetector {
 
   // Pick the sign that gives one clean peak per stroke. A sign that counts
   // about twice as often as the other is seeing two bumps per stroke, so the
-  // slower one wins; otherwise the more regular one does.
+  // slower one wins; otherwise the clearly more regular one does. Both signs
+  // usually see every stroke, and switching costs a wrong rate, so the
+  // other sign has to win several strokes in a row.
   chooseSign() {
     const stats = (arr) => {
       if (arr.length < 5) return null;
@@ -119,12 +151,16 @@ export class StrokeDetector {
       return { cv: sd / m, med };
     };
     const a = stats(this.strokes[0]), b = stats(this.strokes[1]);
+    let want = this.sign;
     if (!a && !b) return;
-    if (!a || !b) { this.sign = a ? 0 : 1; return; }
-    if (a.med < b.med * 0.7) { this.sign = 1; return; }
-    if (b.med < a.med * 0.7) { this.sign = 0; return; }
-    if (b.cv < a.cv * 0.8) this.sign = 1;
-    else if (a.cv < b.cv * 0.8) this.sign = 0;
+    if (!a || !b) want = a ? 0 : 1;
+    else if (a.med < b.med * 0.7) want = 1;
+    else if (b.med < a.med * 0.7) want = 0;
+    else if (b.cv < a.cv * 0.5) want = 1;
+    else if (a.cv < b.cv * 0.5) want = 0;
+    if (want === this.sign) { this.votes = 0; return; }
+    // Before any stroke is counted there is nothing to lose by switching.
+    if (++this.votes >= SWITCH_VOTES || this.count === 0) { this.sign = want; this.votes = 0; }
   }
 
   // Principal axis of the horizontal acceleration (power iteration on 3x3 covariance).
