@@ -117,13 +117,14 @@ async function open(sess) {
   S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
   S.cyc = strokePhases(m, S.tuned);
-  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false;
+  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false;
   showMeta();
   buildPlots();
   buildMap();
   refreshTuned();
   seek(0);
   status('');
+  requestAnimationFrame(fitPlots); // now that the legends are in, fill plots fit their cards
 }
 
 function showMeta() {
@@ -269,6 +270,14 @@ function width(el) { return Math.max(240, el.clientWidth); }
 // Plot heights follow the width, so phones get shorter plots.
 const H = { overview: [140, 0.2, 200], cycle: [190, 0.25, 240], detail: [200, 0.3, 320], raw: [150, 0.2, 220] };
 function height(kind, w) { const [lo, k, hi] = H[kind]; return Math.round(Math.min(hi, Math.max(lo, w * k))); }
+// On a desktop-sized window the page doesn't scroll: plots in a [data-fill] card take the height
+// their card has left (less uPlot's legend under the plot). Elsewhere the height follows the width.
+const FILL = matchMedia('(min-width: 901px) and (min-height: 560px)');
+function plotHeight(el, kind) {
+  if (!FILL.matches || !el.closest('[data-fill]')) return height(kind, width(el));
+  const legend = el.querySelector('.u-legend');
+  return Math.max(80, el.clientHeight - (legend ? legend.offsetHeight : 0));
+}
 
 function playheadHook(u) {
   const x = u.valToPos(S.at / 1000, 'x', true);
@@ -314,7 +323,7 @@ function buildPlots() {
   // Session tab: what you rowed, stroke rate and split over the whole session
   const ov = $('overview');
   S.plots.overview = new uPlot({
-    width: width(ov), height: height('overview', width(ov)),
+    width: width(ov), height: plotHeight(ov, 'overview'),
     legend: { live: false },
     cursor: { drag: { x: false, y: false }, points: { show: false } },
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
@@ -331,7 +340,7 @@ function buildPlots() {
   // Session tab: the average stroke around the playhead
   const cy = $('cycle');
   S.plots.cycle = new uPlot({
-    width: width(cy), height: height('cycle', width(cy)),
+    width: width(cy), height: plotHeight(cy, 'cycle'),
     legend: { show: false },
     cursor: { show: false },
     scales: { x: { time: false }, y: { range: (u, lo, hi) => { const a = Math.max(2, Math.ceil(Math.max(-lo, hi))); return [-a, a]; } } },
@@ -344,7 +353,7 @@ function buildPlots() {
   // Stroke detection tab: the detectors' rate against an independent reference
   const cm = $('compare');
   S.plots.compare = new uPlot({
-    width: width(cm), height: height('overview', width(cm)),
+    width: width(cm), height: plotHeight(cm, 'overview'),
     legend: { live: false },
     cursor: { drag: { x: false, y: false }, points: { show: false } },
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] } },
@@ -374,7 +383,7 @@ function buildPlots() {
   const det = $('detail');
   const old = nulls(S.old.x);
   S.plots.detail = new uPlot({
-    width: width(det), height: height('detail', width(det)),
+    width: width(det), height: plotHeight(det, 'detail'),
     cursor: { sync: { key: 'detail' }, drag: { x: true, y: false } },
     scales: { x: { time: false }, y: { range: zeroMid } },
     legend: { live: true },
@@ -407,7 +416,7 @@ function buildPlots() {
   const lin = Number.isFinite(m.lx[Math.floor(m.n / 2)]);
   const rp = $('rawplot');
   S.plots.raw = new uPlot({
-    width: width(rp), height: height('raw', width(rp)),
+    width: width(rp), height: plotHeight(rp, 'raw'),
     cursor: { sync: { key: 'detail' }, drag: { x: false, y: false } },
     scales: { x: { time: false }, y: lin ? { range: zeroMid } : {} },
     series: [
@@ -795,6 +804,9 @@ function showTab() {
   const aside = $('tab-' + name).querySelector('aside');
   const disp = document.querySelector('.c-display');
   if (disp.parentElement !== aside) { appReady = false; aside.prepend(disp); } // moving the frame reloads the app
+  // playback sits in the session tab's dock; elsewhere it goes under the display
+  const home = $('tab-' + name).querySelector('.player-home') || disp;
+  if ($('player').parentElement !== home) home.append($('player'));
   if (S.sess) requestAnimationFrame(() => follow());
 }
 window.addEventListener('hashchange', showTab);
@@ -871,20 +883,18 @@ document.addEventListener('keydown', (e) => {
 });
 // Plots and map follow the size of their cards (window resize, rotation, layout change).
 let resizeT = null;
-const ro = new ResizeObserver(() => {
-  clearTimeout(resizeT);
-  resizeT = setTimeout(() => {
-    for (const [k, el, h] of [['overview', 'overview', 'overview'], ['compare', 'compare', 'overview'], ['cycle', 'cycle', 'cycle'], ['detail', 'detail', 'detail'], ['raw', 'rawplot', 'raw']]) {
-      const p = S.plots[k], w = width($(el));
-      if (p && p.width !== w) p.setSize({ width: w, height: height(h, w) });
-    }
-    if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
-  }, 100);
-});
+function fitPlots() {
+  for (const [k, el, h] of [['overview', 'overview', 'overview'], ['compare', 'compare', 'overview'], ['cycle', 'cycle', 'cycle'], ['detail', 'detail', 'detail'], ['raw', 'rawplot', 'raw']]) {
+    const p = S.plots[k], w = width($(el)), ht = plotHeight($(el), h);
+    if (p && (p.width !== w || p.height !== ht)) p.setSize({ width: w, height: ht });
+  }
+  if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
+}
+const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(fitPlots, 100); });
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
+$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('parquet').hidden = true; $('stats').hidden = true; $('empty').hidden = false; setPlay(false); } else $('file').click(); });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) openFile($('file').files); $('file').value = ''; });
@@ -935,6 +945,20 @@ async function listDevice() {
     li.append(sp, view, pq); ul.append(li);
   }
 }
+
+// the menu under strokerate.app / dash: the views and the way back to the app
+const menu = $('menu'), menuBtn = $('menu-btn');
+function setMenu(open) { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); }
+menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });
+document.addEventListener('click', (e) => { if (!menu.hidden && (!menu.contains(e.target) || e.target.closest('a'))) setMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setMenu(false); menuBtn.focus(); } });
+
+// the middle of the session tab: the map or every 500 m
+for (const b of document.querySelectorAll('#view button')) b.addEventListener('click', () => {
+  for (const x of document.querySelectorAll('#view button')) x.setAttribute('aria-pressed', String(x === b));
+  $('map-wrap').hidden = b.dataset.v !== 'map';
+  $('pieces-card').hidden = b.dataset.v !== 'pieces';
+});
 
 loadParams();
 buildParams();
