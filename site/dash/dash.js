@@ -5,18 +5,32 @@
 import uPlot from './vendor/uplot/uPlot.esm.js';
 import { Map as MLMap, NavigationControl, AttributionControl, setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
+import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
 import { listSessions, sessionFiles, download } from '../js/recorder.js';
-import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleProfile } from './session.js';
+import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleProfile } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 // vendored as plain .js files so any static host serves them with the right type
 setWorkerUrl(new URL('./vendor/maplibre/maplibre-gl-worker.js', import.meta.url).href);
 const C = { fg: '#eaff00', old: '#ff8a1f', ref: '#f4f7e0', raw: '#5d6440', dim: '#9aa080', grid: '#1b1e0b', speed: '#3cc8ff', x: '#ff40c8', y: '#39ff14', z: '#3cc8ff' };
 
-// What can be tuned, with ranges for the sliders. Help text matches stroke.js.
-const PARAMS = [
+// What can be tuned, with ranges for the sliders. Help text matches stroke.js
+// and stroke-catch.js.
+const CATCH_PARAMS = [
+  ['MIN_SWING', 'Minimum swing', 'm/s². A dip or top only counts once the signal has turned back at least this much.', 0.2, 3, 0.05],
+  ['SWING_FRACTION', 'Swing fraction', '... or this × the recent top-to-bottom height, if more.', 0.1, 0.9, 0.05],
+  ['SWING_HALF_LIFE', 'Height half-life', 's. How fast that height forgets a big stroke.', 0.5, 15, 0.5],
+  ['MIN_GAP', 'Minimum gap', 's between catches (1.0 = 60 spm max).', 0.5, 3, 0.05],
+  ['TAU_SMOOTH', 'Smoothing', 's, each of the two low-pass stages. Higher = calmer, later.', 0.02, 0.5, 0.01],
+  ['ORIENT_VOTES', 'Direction votes', 'Strokes of evidence kept for which way is forward; it flips at half.', 2, 60, 1],
+  ['TAU_BASE', 'Baseline', 's. Slow drift removed from the fore-aft signal.', 0.5, 10, 0.1],
+  ['AXIS_WINDOW', 'Axis window', 'ms of data used to find the fore-aft axis.', 2000, 30000, 1000],
+  ['TAU_GRAVITY', 'Gravity', 's. Time constant of the gravity estimate.', 0.2, 5, 0.1],
+  ['MAX_GAP', 'Maximum gap', 's. Longer than this and the rate shows --.', 2, 15, 0.5],
+];
+const PEAK_PARAMS = [
   ['MIN_PEAK', 'Minimum peak', 'm/s². Below this nothing counts as a stroke.', 0.1, 2, 0.05],
   ['THR_FRACTION', 'Threshold fraction', 'Threshold = this × the running peak height (if above the minimum).', 0.1, 0.9, 0.05],
   ['PEAK_HALF_LIFE', 'Peak half-life', 's. How fast the threshold forgets a big stroke.', 0.5, 15, 0.5],
@@ -28,12 +42,20 @@ const PARAMS = [
   ['TAU_GRAVITY', 'Gravity', 's. Time constant of the gravity estimate.', 0.2, 5, 0.1],
   ['MAX_GAP', 'Maximum gap', 's. Longer than this and the rate shows --.', 2, 15, 0.5],
 ];
+// Two live detectors to choose from: count at the catch (new), or at the
+// clearest peak, which can be the catch or the drive (PR 12).
+const KINDS = {
+  catch: { Det: CatchDetector, DEFAULTS: CATCH_DEFAULTS, PARAMS: CATCH_PARAMS },
+  peak: { Det: StrokeDetector, DEFAULTS, PARAMS: PEAK_PARAMS },
+};
+const K = () => KINDS[S.kind];
 
 const S = {
   sess: null,          // { motion, gps, meta, name }
   t0: 0, t1: 0,        // ms
   xs: null,            // motion time in s from start
-  params: { ...DEFAULTS }, linear: true,
+  kind: 'catch', saved: { catch: { ...CATCH_DEFAULTS }, peak: { ...DEFAULTS } }, linear: true,
+  get params() { return this.saved[this.kind]; },
   tuned: null, old: null, ref: null, speed: null,
   play: false, pace: 4, at: 0,   // playhead, ms from start
   win: 30,
@@ -85,7 +107,12 @@ async function open(sess) {
   const base = runDetector(StrokeDetector, m, DEFAULTS, { linear: true });
   S.ref = referenceRate(m.t, base.x);
   S.base = score(base, S.ref, S.speed.dist[S.speed.dist.length - 1]);
-  S.tuned = runDetector(StrokeDetector, m, S.params, { linear: S.linear });
+  // catches found afterwards with hindsight: the yardstick for "counts at the catch"
+  S.catches = strokePhases(m, base).phases.map((p) => p.catch);
+  S.base.atCatch = atCatch(base);
+  const bc = runDetector(CatchDetector, m, CATCH_DEFAULTS, { linear: true });
+  S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
+  S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
   S.cyc = strokePhases(m, S.tuned);
   $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false;
   showMeta();
@@ -115,7 +142,7 @@ function retune() {
   $('busy').classList.add('on');
   clearTimeout(runTimer);
   runTimer = setTimeout(() => {
-    S.tuned = runDetector(StrokeDetector, S.sess.motion, S.params, { linear: S.linear });
+    S.tuned = runDetector(K().Det, S.sess.motion, S.params, { linear: S.linear });
     S.cyc = strokePhases(S.sess.motion, S.tuned);
     refreshTuned();
     $('busy').classList.remove('on');
@@ -174,12 +201,15 @@ function renderRower() {
   }
 }
 
+const atCatch = (run) => (run.strokes.length ? matchStrokes(run.strokes, S.catches, 350).both / run.strokes.length : NaN);
+
 function renderSummary() {
   const dist = S.speed.dist[S.speed.dist.length - 1];
   const rows = [
-    ['These settings', C.fg, score(S.tuned, S.ref, dist)],
-    ['PR 12 defaults', '#7d8a00', S.base],
-    ['Old detector', C.old, score(S.old, S.ref, dist)],
+    ['These settings', C.fg, { ...score(S.tuned, S.ref, dist), atCatch: atCatch(S.tuned) }],
+    ['At the catch, defaults', '#b5c900', S.baseCatch],
+    ['At the peak (PR 12)', '#7d8a00', S.base],
+    ['Old detector', C.old, { ...score(S.old, S.ref, dist), atCatch: atCatch(S.old) }],
   ];
   const tb = $('sum'); tb.textContent = '';
   const td = (t) => { const c = document.createElement('td'); c.textContent = t; return c; };
@@ -187,13 +217,13 @@ function renderSummary() {
     const tr = document.createElement('tr');
     const first = td(name);
     const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = col; first.prepend(sw);
-    tr.append(first, td(s.strokes.toLocaleString('en')), td(s.mPerStroke.toFixed(1)), td(Math.round(s.within * 100) + '%'));
+    tr.append(first, td(s.strokes.toLocaleString('en')), td(s.mPerStroke.toFixed(1)), td(Math.round(s.within * 100) + '%'), td(Math.round(s.atCatch * 100) + '%'));
     tb.append(tr);
   }
   const ph = S.sess.meta;
   if (ph.strokes !== undefined) {
     const tr = document.createElement('tr');
-    tr.append(td('On the phone'), td(ph.strokes.toLocaleString('en')), td(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), td(''));
+    tr.append(td('On the phone'), td(ph.strokes.toLocaleString('en')), td(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), td(''), td(''));
     tb.append(tr);
   }
 }
@@ -718,14 +748,21 @@ function loadParams() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
   if (!saved || typeof saved !== 'object') return;
-  for (const [key, , , min, max] of PARAMS) {
-    const v = saved[key];
-    if (typeof v === 'number' && v >= min && v <= max) S.params[key] = v;
+  // before the catch detector, the peak detector's values were saved flat
+  if (!saved.catch && !saved.peak) saved = { peak: saved, linear: saved.linear };
+  for (const kind of Object.keys(KINDS)) {
+    const from = saved[kind];
+    if (!from || typeof from !== 'object') continue;
+    for (const [key, , , min, max] of KINDS[kind].PARAMS) {
+      const v = from[key];
+      if (typeof v === 'number' && v >= min && v <= max) S.saved[kind][key] = v;
+    }
   }
+  if (saved.kind in KINDS) S.kind = saved.kind;
   if (saved.linear === false) S.linear = false;
 }
 function saveParams() {
-  try { localStorage.setItem(STORE, JSON.stringify({ ...S.params, linear: S.linear })); } catch (e) {}
+  try { localStorage.setItem(STORE, JSON.stringify({ kind: S.kind, catch: S.saved.catch, peak: S.saved.peak, linear: S.linear })); } catch (e) {}
 }
 
 // ---------------- tabs ----------------
@@ -746,11 +783,16 @@ window.addEventListener('hashchange', showTab);
 
 function buildParams() {
   const box = $('params'); box.textContent = '';
+  const { PARAMS, DEFAULTS } = K();
+  for (const b of document.querySelectorAll('#kind button')) b.setAttribute('aria-pressed', String(b.dataset.kind === S.kind));
+  $('kind-help').textContent = S.kind === 'catch'
+    ? 'Counts every stroke at the catch: the sharp dip when the boat brakes as you reach full slide. Which way is forward comes from the timing (the dip is followed quickly by the push of the drive), and stays put.'
+    : 'Counts a stroke at the clearest peak of the fore-aft signal. That can be the catch or the push of the drive, and it switches between the two when the other gets clearer.';
   for (const [key, label, help, min, max, step] of PARAMS) {
     const row = document.createElement('div'); row.className = 'param';
     const lab = document.createElement('label'); lab.htmlFor = 'p-' + key;
     lab.textContent = label;
-    const sm = document.createElement('small'); sm.textContent = `${key} · PR 12: ${DEFAULTS[key]} · ${help}`; lab.append(sm);
+    const sm = document.createElement('small'); sm.textContent = `${key} · default ${DEFAULTS[key]} · ${help}`; lab.append(sm);
     const num = document.createElement('input'); num.type = 'number'; num.id = 'p-' + key;
     const rng = document.createElement('input'); rng.type = 'range'; rng.setAttribute('aria-label', label);
     for (const el of [num, rng]) { el.min = min; el.max = max; el.step = step; el.value = S.params[key]; }
@@ -771,14 +813,21 @@ function buildParams() {
 
 $('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); });
 $('reset').addEventListener('click', () => {
-  S.params = { ...DEFAULTS }; S.linear = true;
+  S.saved[S.kind] = { ...K().DEFAULTS }; S.linear = true;
   buildParams(); saveParams(); retune();
 });
+for (const b of document.querySelectorAll('#kind button')) b.addEventListener('click', () => {
+  if (S.kind === b.dataset.kind) return;
+  S.kind = b.dataset.kind;
+  buildParams(); saveParams(); if (S.sess) retune();
+});
 $('copy').addEventListener('click', async () => {
-  const changed = PARAMS.filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (PR 12: ${DEFAULTS[k]})`);
+  const { PARAMS, DEFAULTS } = K();
+  const changed = PARAMS.filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (default ${DEFAULTS[k]})`);
   const s = S.tuned ? score(S.tuned, S.ref, S.speed.dist[S.speed.dist.length - 1]) : null;
   const text = [
-    changed.length ? changed.join('\n') : 'Same values as PR 12.',
+    S.kind === 'catch' ? 'Detector: at the catch (stroke-catch.js).' : 'Detector: at the peak (stroke.js, PR 12).',
+    changed.length ? changed.join('\n') : 'Default values.',
     S.linear ? '' : 'Without the browser\'s gravity-free acceleration.',
     s ? `Result: ${s.strokes} strokes, ${s.mPerStroke.toFixed(1)} m/stroke, ${Math.round(s.within * 100)}% within 1.5 spm of the reference.` : '',
   ].filter(Boolean).join('\n');

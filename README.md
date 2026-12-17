@@ -6,12 +6,13 @@ Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split a
 `site/` is the app, served at https://strokerate.app. Mount the phone firmly in the boat at any angle and tap Start: stroke rate comes from the accelerometer, split, average split and distance from GPS. Hold the button for a second to stop. Every session keeps all raw sensor samples on the phone; save one as a single `.parquet` file from the settings panel.
 
 - `site/js/stroke.js`: stroke detection (smooths out hull vibration, finds the boat's fore-aft axis, counts one peak per stroke, rate from the last stroke).
+- `site/js/stroke-catch.js`: a second stroke detector, tried in /dash and not yet used by the app. It counts every stroke at the catch (the boat's sharp braking dip) and decides which way is forward from the stroke's timing, so it never switches between the catch and the drive.
 - `site/js/speed.js`: GPS speed averaged over 5 s, distance, and the 5 s dropout rule.
 - `site/js/recorder.js`: raw samples to IndexedDB, export as one `.parquet` (or a zip of CSV files).
 - `site/js/app.js`: wires them to the display.
 - `site/mockup/`: the design mock-up with simulated numbers, five layouts and nine colour skins.
 - `site/record/`: a bare raw-data recorder.
-- `site/dash/`: session dashboard (strokerate.app/dash). Drop a session `.parquet` from the app's Save button, or open one recorded in the same browser. The Session tab (`#session`) shows the GPS track, rate and speed and a replay of the app's display. The Stroke detection tab (`#strokes`) shows the accelerometer, the detector at work and sliders that try other detector settings live, against the old detector and an offline reference rate. uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key).
+- `site/dash/`: session dashboard (strokerate.app/dash). Drop a session `.parquet` from the app's Save button, or open one recorded in the same browser. The Session tab (`#session`) shows the GPS track, rate and speed and a replay of the app's display. The Stroke detection tab (`#strokes`) shows the accelerometer, the detector at work and a choice of detector (at the catch, or at the peak as in the app) with sliders that try other settings live, against the old detector and an offline reference rate. uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key).
 - `site/js/parquet.js`: one session as a single tidy GeoParquet file. hyparquet-writer and the hyparquet reader (MIT) are vendored as one plain ES module in `site/vendor/hyparquet/`, rebuilt with `tools/vendor-hyparquet.sh`.
 
 ### Session Parquet file
@@ -23,7 +24,7 @@ select * from 'strokerate-2026-12-16T10-00-00.parquet' where geometry is not nul
 select decode(value)::json from parquet_kv_metadata('strokerate-2026-12-16T10-00-00.parquet') where decode(key) = 'strokerate';
 ```
 
-Run the tests with `node --test test/*.mjs`. `test/stroke-real.test.mjs` checks stroke detection on excerpts of a real session (`test/fixtures/`). To see how the detector does on a session you saved, run `node tools/replay.mjs strokerate-<start>.parquet > strokes.csv`: one row per stroke with the rate the display would show.
+Run the tests with `node --test test/*.mjs`. `test/stroke-real.test.mjs` and `test/stroke-catch.test.mjs` check stroke detection on excerpts of a real session (`test/fixtures/`). To see how the detector does on a session you saved, run `node tools/replay.mjs strokerate-<start>.parquet > strokes.csv`: one row per stroke with the rate the display would show.
 
 Pushes to `main` that touch `site/` deploy it via `.github/workflows/pages.yml`. Installed copies update themselves: the service worker (`site/sw.js`) loads the page and its scripts from the network whenever the phone is online, and falls back to its cached copy when offline. Nothing needs bumping for a release.
 

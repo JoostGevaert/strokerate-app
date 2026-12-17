@@ -93,7 +93,7 @@ export async function readFiles(files) {
 }
 
 // Runs a detector over the motion data and keeps a trace of what it saw.
-// Works with both the current detector (threshold(k)) and the old one.
+// Works with the catch detector (stroke-catch.js), the peak detector (stroke.js) and the old one.
 export function runDetector(Detector, m, options = {}, { linear = true, oldMinPeak = 0.35 } = {}) {
   const d = new Detector(options);
   const n = m.n;
@@ -111,9 +111,17 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     if (d.axis) {
       const a = s.lx !== undefined ? [s.lx, s.ly, s.lz] : [s.ax - d.g[0], s.ay - d.g[1], s.az - d.g[2]];
       raw[i] = a[0] * d.axis[0] + a[1] * d.axis[1] + a[2] * d.axis[2];
-      x[i] = d.sig[0];
-      thrPos[i] = thr(0);
-      thrNeg[i] = -thr(1);
+      if (d.swing) {
+        // catch detector: the level the signal has to cross to confirm the turn it follows
+        x[i] = d.x;
+        const sw = d.swing();
+        thrPos[i] = d.seek < 0 ? d.ext + sw : NaN;
+        thrNeg[i] = d.seek > 0 ? d.ext - sw : NaN;
+      } else {
+        x[i] = d.sig[0];
+        thrPos[i] = thr(0);
+        thrNeg[i] = -thr(1);
+      }
     } else { x[i] = raw[i] = thrPos[i] = thrNeg[i] = NaN; }
     sign[i] = d.sign;
   }

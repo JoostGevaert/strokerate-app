@@ -1,0 +1,169 @@
+// Stroke detection that always counts a stroke at the catch.
+//
+// Same input as stroke.js: samples { t (ms), ax, ay, az } with gravity, and
+// optionally { lx, ly, lz } without it. Steps 1-3 are the same as there:
+// gravity, the horizontal plane, two low-pass stages and the fore-aft axis
+// (principal component). After that it works differently:
+//
+// 4. the fore-aft signal is split into turning points with a "zigzag": a top
+//    counts once the signal has fallen a set swing below it, a bottom once it
+//    has risen that swing above it. The swing adapts to the strokes (a
+//    fraction of the recent top-to-bottom height), so small vibration humps
+//    are ignored;
+// 5. which way along the axis is forward is decided from timing. In every
+//    stroke the boat brakes hard at the catch (the dip) and is pushed during
+//    the drive (the hump). The drive is shorter than the recovery, so going
+//    forward, dip -> hump is quicker than hump -> next dip. Each stroke casts a
+//    vote; the phone doesn't move in the boat, so the direction only changes
+//    on a strong majority;
+// 6. every dip, seen the forward way round, is a catch, and counts as a stroke.
+//    It is known about 0.3 s after it happens (once the signal has risen the
+//    swing above it).
+// Rate is 60 / (seconds since the previous catch): the last stroke only.
+//
+// Tuned on the 16 Dec 2026 session (see test/fixtures/README.md): about as
+// close to the offline reference rate as stroke.js, but the count always
+// lands on the catch instead of switching between the catch and the drive.
+
+export const DEFAULTS = Object.freeze({
+  TAU_GRAVITY: 1.0,      // s, gravity estimate
+  TAU_SMOOTH: 0.15,      // s, each of the two low-pass stages on the horizontal signal
+  TAU_BASE: 3.0,         // s, slow baseline removed from the fore-aft signal
+  AXIS_WINDOW: 10000,    // ms of horizontal samples used to find the axis
+  MIN_GAP: 1.0,          // s between catches (60 spm max)
+  MAX_GAP: 6.0,          // s; longer than this and the rate is unknown (10 spm min)
+  MIN_SWING: 1.0,        // m/s², a turning point needs at least this swing
+  SWING_FRACTION: 0.5,   // ... or this fraction of the recent top-to-bottom height
+  SWING_HALF_LIFE: 4,    // s, how fast that height forgets a big stroke
+  ORIENT_VOTES: 30,      // votes kept for the forward direction; it flips at half this
+});
+
+const ema = (prev, x, dt, tau) => prev + (x - prev) * (dt / (tau + dt));
+
+export class CatchDetector {
+  constructor(options = {}) {
+    this.p = Object.assign({}, DEFAULTS, options);
+    this.reset();
+  }
+
+  reset() {
+    this.last = null;          // last sample time, ms
+    this.g = null;             // gravity estimate [x, y, z]
+    this.f1 = null;            // horizontal acceleration, first low-pass stage
+    this.f2 = null;            // second low-pass stage
+    this.buf = [];             // recent smoothed horizontal acceleration [t, x, y, z]
+    this.axis = null;          // unit fore-aft axis
+    this.axisAt = 0;
+    this.base = 0;
+    this.x = 0;                // fore-aft signal, m/s²
+    this.seek = 1;             // looking for a top (1) or a bottom (-1)
+    this.ext = 0;              // the extreme so far, and when
+    this.extAt = 0;
+    this.height = 0;           // recent top-to-bottom height, m/s²
+    this.turns = [];           // last turning points { t, v, kind: 1 top, -1 bottom }
+    this.votes = 0;            // forward-direction votes, -ORIENT_VOTES..ORIENT_VOTES
+    this.orient = 0;           // +1: forward is +x, -1: forward is -x, 0: not known yet
+    this.sign = 0;             // 0 or 1, as in stroke.js: 1 when forward is -x
+    this.strokes = [];         // catch times, ms
+    this.lastStrokeAt = null;
+    this.count = 0;
+  }
+
+  // The swing a turning point needs, m/s².
+  swing() { return Math.max(this.p.MIN_SWING, this.p.SWING_FRACTION * this.height); }
+
+  // Returns a catch time (ms) when this sample confirms one, else null.
+  push(s) {
+    const dt = this.last === null ? 0 : Math.min(0.2, Math.max(0, (s.t - this.last) / 1000));
+    this.last = s.t;
+    const hasLinear = s.lx !== undefined && s.lx !== null && Number.isFinite(s.lx);
+    const gNow = hasLinear ? [s.ax - s.lx, s.ay - s.ly, s.az - s.lz] : [s.ax, s.ay, s.az];
+    if (this.g === null) { this.g = gNow; return null; }
+    this.g = this.g.map((v, i) => ema(v, gNow[i], dt, this.p.TAU_GRAVITY));
+
+    // acceleration without gravity, then without its vertical part
+    let a = hasLinear ? [s.lx, s.ly, s.lz] : [s.ax - this.g[0], s.ay - this.g[1], s.az - this.g[2]];
+    const gn = Math.hypot(...this.g) || 1;
+    const down = this.g.map((v) => v / gn);
+    const vert = a[0] * down[0] + a[1] * down[1] + a[2] * down[2];
+    a = a.map((v, i) => v - vert * down[i]);
+
+    this.f1 = this.f1 ? this.f1.map((v, i) => ema(v, a[i], dt, this.p.TAU_SMOOTH)) : a;
+    this.f2 = this.f2 ? this.f2.map((v, i) => ema(v, this.f1[i], dt, this.p.TAU_SMOOTH)) : this.f1;
+    const f = this.f2;
+    this.buf.push([s.t, f[0], f[1], f[2]]);
+    while (this.buf.length && this.buf[0][0] < s.t - this.p.AXIS_WINDOW) this.buf.shift();
+    if (!this.axis || s.t - this.axisAt > 1000) this.findAxis(s.t);
+    if (!this.axis) return null;
+
+    const along = f[0] * this.axis[0] + f[1] * this.axis[1] + f[2] * this.axis[2];
+    this.base = ema(this.base, along, dt, this.p.TAU_BASE);
+    const x = this.x = along - this.base;
+    this.height *= Math.pow(0.5, dt / this.p.SWING_HALF_LIFE);
+
+    // zigzag: follow the extreme until the signal turns back by a full swing
+    if (this.seek * (x - this.ext) > 0) { this.ext = x; this.extAt = s.t; return null; }
+    if (this.seek * (this.ext - x) < this.swing()) return null;
+    const turn = { t: this.extAt, v: this.ext, kind: this.seek };
+    const prev = this.turns[this.turns.length - 1];
+    if (prev) this.height = Math.max(this.height, Math.abs(turn.v - prev.v));
+    this.turns.push(turn);
+    if (this.turns.length > 4) this.turns.shift();
+    this.seek = -this.seek; this.ext = x; this.extAt = s.t;
+    this.vote();
+    if (this.orient === 0 || turn.kind !== -this.orient) return null;   // not a catch
+    if (this.lastStrokeAt !== null && (turn.t - this.lastStrokeAt) / 1000 < this.p.MIN_GAP) return null;
+    this.strokes.push(turn.t);
+    if (this.strokes.length > 12) this.strokes.shift();
+    this.lastStrokeAt = turn.t;
+    this.count++;
+    return turn.t;
+  }
+
+  // One vote per turning point, from the last three: x, y and z. If x and z are
+  // bottoms, forward is +x when x -> y (the drive) is quicker than y -> z.
+  vote() {
+    const n = this.turns.length;
+    if (n < 3) return;
+    const [x, y, z] = this.turns.slice(-3);
+    const d1 = y.t - x.t, d2 = z.t - y.t;
+    if (d1 + d2 > this.p.MAX_GAP * 1000 || Math.abs(d2 - d1) < 0.1 * (d1 + d2)) return;
+    const V = this.p.ORIENT_VOTES;
+    this.votes = Math.max(-V, Math.min(V, this.votes - x.kind * (d1 < d2 ? 1 : -1)));
+    const want = Math.sign(this.votes);
+    if (this.orient === 0 ? Math.abs(this.votes) >= 2 : want === -this.orient && Math.abs(this.votes) >= V / 2) {
+      this.orient = want;
+      this.sign = want > 0 ? 0 : 1;
+    }
+  }
+
+  // Principal axis of the horizontal acceleration (power iteration on 3x3 covariance).
+  findAxis(now) {
+    if (this.buf.length < 60) return;
+    this.axisAt = now;
+    const n = this.buf.length;
+    const m = [0, 0, 0];
+    for (const r of this.buf) for (let i = 0; i < 3; i++) m[i] += r[i + 1] / n;
+    const c = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (const r of this.buf) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) c[i][j] += (r[i + 1] - m[i]) * (r[j + 1] - m[j]) / n;
+    let v = this.axis ? this.axis.slice() : [1, 0.5, 0.25];
+    for (let it = 0; it < 30; it++) {
+      const w = [0, 1, 2].map((i) => c[i][0] * v[0] + c[i][1] * v[1] + c[i][2] * v[2]);
+      const len = Math.hypot(...w);
+      if (!len) return;
+      v = w.map((x) => x / len);
+    }
+    // keep the axis pointing the same way as before so forward stays forward
+    if (this.axis && v[0] * this.axis[0] + v[1] * this.axis[1] + v[2] * this.axis[2] < 0) v = v.map((x) => -x);
+    this.axis = v;
+  }
+
+  // Strokes per minute from the last catch-to-catch interval, or null when unknown.
+  rate(now) {
+    const arr = this.strokes;
+    if (arr.length < 2) return null;
+    const a = arr[arr.length - 2], b = arr[arr.length - 1];
+    if ((now - b) / 1000 > this.p.MAX_GAP) return null;
+    return 60000 / (b - a);
+  }
+}
