@@ -486,7 +486,7 @@ function followOverview() {
   if (t < v[0] || t > v[1]) setOvView([t - w * 0.1, t + w * 0.9], S.plots.overview.data[0].length - 1);
 }
 
-// Stroke rate and split above the timeline's axes: at the mouse while it is over
+// Stroke rate and split under the timeline, by their axes: at the mouse while it is over
 // the plot, else at the playhead.
 function ovReadout() {
   const u = S.plots.overview; if (!u) return;
@@ -496,6 +496,13 @@ function ovReadout() {
   $('ov-rate').textContent = Number.isFinite(r) ? String(Math.round(r)) : '--';
   $('ov-split').textContent = split(Number.isFinite(sp) ? sp : null);
 }
+// Click an entry to hide or show its line, like a legend.
+for (const [id, i] of [['ov-k-rate', 1], ['ov-k-split', 2]]) $(id).addEventListener('click', () => {
+  const u = S.plots.overview; if (!u) return;
+  const show = !u.series[i].show;
+  u.setSeries(i, { show });
+  $(id).setAttribute('aria-pressed', String(show));
+});
 
 function buildPlots() {
   for (const p of Object.values(S.plots)) p.destroy();
@@ -516,8 +523,8 @@ function buildPlots() {
   const ov = $('overview');
   S.plots.overview = new uPlot({
     width: width(ov), height: plotHeight(ov, 'overview'),
-    legend: { show: false }, // the readout above the plot names the lines (ovReadout)
-    cursor: { drag: { x: false, y: false }, points: { show: false } },
+    legend: { show: false }, // the readout under the plot names the lines (ovReadout)
+    cursor: { drag: { x: false, y: false }, points: { size: 8 } }, // dots on the lines under the mouse
     scales: { x: { time: false, range: () => S.ovView || [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
     series: [
       {},
