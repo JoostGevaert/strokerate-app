@@ -245,7 +245,7 @@ main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .map-key select { padding: 2px 6px; font-size: 12px; }
 #key-ramp { display: inline-block; width: clamp(36px, 10vw, 90px); height: 8px; border-radius: 4px; }
 #key-lo, #key-hi { color: var(--text); font-variant-numeric: tabular-nums; }
-.maplibregl-ctrl-attrib { font: 11px var(--ui); }
+.maplibregl-ctrl-attrib { font: 11px/20px var(--ui); } /* 20px = the pill's inner height, so the text sits in its middle */
 .plot-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .plot-head h2 { margin: 0; }
 .plot-head .grow { flex: 1; }
