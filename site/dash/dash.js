@@ -437,6 +437,7 @@ const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 // Acceleration plots keep 0 m/s² in the vertical middle.
 const zeroMid = (u, lo, hi) => { const a = Math.max(Math.abs(lo || 0), Math.abs(hi || 0)) * 1.05 || 1; return [-a, a]; };
 const xAxis = () => axis({
+  size: 30, ticks: { stroke: C.grid, width: 1, size: 6 }, gap: 4, // labels right under the plot, no empty band below them
   splits: (u, i, min, max) => {
     const px = u.bbox.width / devicePixelRatio || 600;
     const step = STEPS.find((st) => (px / (max - min)) * st >= 80) || 3600;
@@ -599,7 +600,8 @@ function buildPlots() {
     return k >= 0 && Number.isFinite(S.ref.spm[k]) && Math.abs(S.ref.t[k] - t) <= 2500 ? S.ref.spm[k] : null;
   });
   const tunedGrid = rateGrid(S.tuned);
-  const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: () => [90, 120, 150, 180, 210], values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
+  // the split axis: fewer labels on a short plot, so they never run into each other
+  const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: (u) => { const h = u.bbox.height / devicePixelRatio; return h >= 110 ? [90, 120, 150, 180, 210] : h >= 55 ? [90, 150, 210] : [150]; }, values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
 
   // Session tab: what you rowed, stroke rate and split over the whole session
   const ov = $('overview');
