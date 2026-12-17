@@ -855,7 +855,7 @@ function drawStrokes(u) {
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 const BLANK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#16180c' } }] };
 // Viridis from 0.3 to 1: perceptually uniform, lightness rising with the value,
-// readable for colour-blind people, and its dark end still shows on a dark map.
+// readable for color-blind people, and its dark end still shows on a dark map.
 const VIRIDIS = ['#355f8d', '#21918c', '#44bf70', '#a0da39', '#fde725'];
 const RAMPS = {
   rate: { key: 'rate', stops: [16, VIRIDIS[0], 20, VIRIDIS[1], 24, VIRIDIS[2], 28, VIRIDIS[3], 32, VIRIDIS[4]], label: (v) => v + ' spm' },
@@ -900,7 +900,7 @@ async function buildMap() {
     map.addSource('strokes', { type: 'geojson', data: strokeData() });
     map.addSource('head', { type: 'geojson', data: headData() });
     map.addLayer({ id: 'track-casing', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#000', 'line-width': 7, 'line-opacity': 0.6 } });
-    map.addLayer({ id: 'track', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trackColour(), 'line-width': 4 } });
+    map.addLayer({ id: 'track', type: 'line', source: 'track', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trackColor(), 'line-width': 4 } });
     map.addLayer({ id: 'strokes', type: 'circle', source: 'strokes', minzoom: 15, paint: { 'circle-radius': 2, 'circle-color': '#000', 'circle-opacity': 0.7 } });
     map.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 7, 'circle-color': '#fff', 'circle-stroke-color': '#000', 'circle-stroke-width': 2 } });
     map.on('click', 'track', (ev) => {
@@ -944,20 +944,20 @@ function headData() {
   const p = posAt(S.t0 + S.at);
   return { type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } }] : [] };
 }
-function trackColour() {
-  const ramp = RAMPS[$('colour-by').value] || RAMPS.speed;
+function trackColor() {
+  const ramp = RAMPS[$('color-by').value] || RAMPS.speed;
   return ['case', ['<', ['get', ramp.key], 0], '#666666', ['interpolate-lab', ['linear'], ['get', ramp.key], ...ramp.stops]];
 }
 function renderKey() {
-  const ramp = RAMPS[$('colour-by').value] || RAMPS.speed;
+  const ramp = RAMPS[$('color-by').value] || RAMPS.speed;
   const st = ramp.stops;
   $('key-ramp').style.background = `linear-gradient(90deg in oklab, ${st.filter((_, i) => i % 2).join(', ')})`;
   $('key-lo').textContent = ramp.label(st[0]);
   $('key-hi').textContent = ramp.label(st[st.length - 2]);
 }
-$('colour-by').addEventListener('change', () => {
+$('color-by').addEventListener('change', () => {
   renderKey();
-  if (S.mapReady) S.map.setPaintProperty('track', 'line-color', trackColour());
+  if (S.mapReady) S.map.setPaintProperty('track', 'line-color', trackColor());
 });
 
 function posAt(t) {
@@ -1005,7 +1005,7 @@ function follow(fromClick) {
 
 // ---------------- the app, embedded ----------------
 // The real app page in replay mode: it shows what we send it, in any of its
-// layouts and colours. Same site, so messages go to and come from that frame only.
+// layouts and colors. Same site, so messages go to and come from that frame only.
 const PHONE = { portrait: [390, 844], landscape: [844, 390] };
 const appWin = () => $('appframe').contentWindow;
 function sizeFrame() {

@@ -294,9 +294,13 @@ main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   background: rgba(0,0,0,.75); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; font-size: 12px; color: var(--dim); flex-wrap: nowrap; white-space: nowrap; }
 .map-key label { display: flex; align-items: center; gap: 6px; }
 .map-key select { padding: 2px 6px; font-size: 12px; }
-/* a narrow map: the colour key moves under the Map | Tables switch instead of running into it
+/* a narrow map: the color key folds into two lines so it stays clear of the Map | Tables switch
    (only where the switch floats over the map; on phones and tablets it sits above it) */
-@media (min-width: 901px) and (min-height: 560px) { @container (max-width: 640px) { .map-key { top: 54px; } } }
+@media (min-width: 901px) and (min-height: 560px) { @container (max-width: 640px) {
+  .map-key { flex-wrap: wrap; row-gap: 6px; width: min-content; max-width: none; }
+  .map-key label { flex-basis: 100%; }
+  #key-ramp { width: auto; flex: 1; min-width: 30px; }
+} }
 #key-ramp { display: inline-block; width: clamp(36px, 10vw, 90px); height: 8px; border-radius: 4px; }
 #key-lo, #key-hi { color: var(--text); font-variant-numeric: tabular-nums; }
 .maplibregl-ctrl-attrib { font: 11px/20px var(--ui); } /* 20px = the pill's inner height, so the text sits in its middle */
@@ -423,7 +427,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
   <section class="tab" id="tab-session" aria-labelledby="t-session">
     <aside>
     <div class="card c-display">
-      <div class="card-head"><h2>The app <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="The real app, fed with this session. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colours."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
+      <div class="card-head"><h2>The app <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="The real app, fed with this session. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colors."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
       <div class="frame" id="frame" data-orient="portrait">
         <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this session" tabindex="-1"></iframe>
       </div>
@@ -436,7 +440,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
       <div class="map-wrap" id="map-wrap">
         <div id="map"></div>
         <div class="map-key">
-          <label>Colour <select id="colour-by"><option value="speed" selected>split</option><option value="rate">rate</option></select></label>
+          <label>Color <select id="color-by"><option value="speed" selected>split</option><option value="rate">rate</option></select></label>
           <span id="key-lo"></span><i id="key-ramp"></i><span id="key-hi"></span>
         </div>
       </div>
@@ -445,7 +449,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
         <div class="seg2 tabs2" id="tables-tabs" role="group" aria-label="Table">
           <button type="button" data-t="strokes" aria-pressed="true">Per stroke</button><button type="button" data-t="pieces" aria-pressed="false">Per 500 m</button><button type="button" data-t="raw" aria-pressed="false">Raw sensor data</button>
         </div>
-        <div class="table-wrap" data-t="raw" hidden><table class="sum pieces raw"><thead><tr><th title="Time since Start (m:ss.s)">Time</th><th title="Acceleration along the phone’s x axis (across the screen), without gravity, m/s²">ax</th><th title="Acceleration along the phone’s y axis (up the screen), without gravity, m/s²">ay</th><th title="Acceleration along the phone’s z axis (out of the screen), without gravity, m/s²">az</th><th title="Acceleration along x including gravity, m/s²">gx</th><th title="Acceleration along y including gravity, m/s²">gy</th><th title="Acceleration along z including gravity, m/s²">gz</th><th title="GPS latitude (degrees), on rows with a GPS fix">Lat</th><th title="GPS longitude (degrees), on rows with a GPS fix">Lon</th><th title="GPS accuracy: the radius in metres the phone reports for this fix">Acc. m</th><th title="Speed the GPS itself reports for this fix, m/s">GPS m/s</th></tr></thead><tbody id="raw-rows"></tbody></table></div>
+        <div class="table-wrap" data-t="raw" hidden><table class="sum pieces raw"><thead><tr><th title="Time since Start (m:ss.s)">Time</th><th title="Acceleration along the phone’s x axis (across the screen), without gravity, m/s²">ax</th><th title="Acceleration along the phone’s y axis (up the screen), without gravity, m/s²">ay</th><th title="Acceleration along the phone’s z axis (out of the screen), without gravity, m/s²">az</th><th title="Acceleration along x including gravity, m/s²">gx</th><th title="Acceleration along y including gravity, m/s²">gy</th><th title="Acceleration along z including gravity, m/s²">gz</th><th title="GPS latitude (degrees), on rows with a GPS fix">Lat</th><th title="GPS longitude (degrees), on rows with a GPS fix">Lon</th><th title="GPS accuracy: the radius in meters the phone reports for this fix">Acc. m</th><th title="Speed the GPS itself reports for this fix, m/s">GPS m/s</th></tr></thead><tbody id="raw-rows"></tbody></table></div>
         <div class="table-wrap" data-t="strokes"><table class="sum pieces"><thead><tr><th title="Stroke number, as counted by the stroke detector">Stroke</th><th title="Time since Start when the stroke was counted">Time</th><th title="Stroke rate the app showed at this stroke, spm">Rate</th><th title="Split the app showed at this stroke, per 500 m">Split</th><th title="GPS distance since Start at this stroke">Distance m</th><th title="GPS distance since the previous stroke">m/stroke</th><th title="Drive time: catch to release, estimated from the boat’s acceleration">Drive s</th><th title="Recovery time: release to the next catch, estimated from the boat’s acceleration">Recovery s</th><th title="Recovery time divided by drive time, as 1 : x">Drive : recovery</th></tr></thead><tbody id="stroke-rows"></tbody></table></div>
         <div class="table-wrap" data-t="pieces" hidden><table class="sum pieces"><thead><tr><th title="The 500 m stretch of the session">Distance</th><th title="Time this 500 m took">Elapsed</th><th title="Time per 500 m over this stretch">Split</th><th title="Average stroke rate over this stretch, leaving out rests (gaps over 6 s), spm">Rate</th><th title="Strokes counted in this stretch">Strokes</th><th title="Distance per stroke over this stretch">m/stroke</th><th title="Median drive time in this stretch, estimated from the boat’s acceleration">Drive s</th><th title="Median recovery : drive ratio in this stretch, as 1 : x">Drive : recovery</th></tr></thead><tbody id="pieces"></tbody></table></div>
       </div>
