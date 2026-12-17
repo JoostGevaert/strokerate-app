@@ -170,8 +170,16 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   /* column widths and the timeline's height can be dragged (the .gutter handles); dash.js sets --lw, --rw and --dock */
   #tab-session { --dock: clamp(190px, 28vh, 280px); --g1: 12px; --g2: 12px; --gd: 12px; grid-template-columns: var(--c1, var(--lw, clamp(290px, 23vw, 420px))) var(--g1) minmax(0, 1fr) var(--g2) var(--c2, var(--rw, auto)); column-gap: 0; }
   /* panels hidden with the top bar's toggles: their tracks and gutters take no room */
-  #tab-session.no-left { --c1: 0px; --g1: 0px; } #tab-session.no-left .right, #tab-session.no-left #g-left { display: none; }
-  #tab-session.no-right { --c2: 0px; --g2: 0px; } #tab-session.no-right aside, #tab-session.no-right #g-right { display: none; }
+  #tab-session.no-left { --c1: 0px; --g1: 40px; } #tab-session.no-left .right { display: none; }
+  #tab-session.no-right { --c2: 0px; --g2: 40px; } #tab-session.no-right aside { display: none; }
+  /* a hidden panel leaves a labelled rail at its edge: click it or drag it out to get the panel back */
+  .gutter.rail { cursor: pointer; }
+  .gutter.rail::after { display: none; }
+  .gutter.rail::before { content: attr(data-label); position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--dim); font: 600 11px var(--ui); letter-spacing: .08em; text-transform: uppercase; transition: color .15s, border-color .15s; }
+  .gutter.rail:hover::before, .gutter.rail:focus-visible::before { color: var(--fg); border-color: var(--fg); }
+  #g-left.rail::before { inset: 0 12px 0 0; writing-mode: vertical-rl; }
+  #g-right.rail::before { inset: 0 0 0 12px; writing-mode: vertical-rl; transform: rotate(180deg); }
+  #g-dock.rail::before { inset: 12px 0 0 0; content: attr(data-label) "  ⌃"; }
   /* playback and the stroke on the left, the map in the middle, the app on the right */
   #tab-session .right { grid-column: 1; grid-row: 1; } #tab-session .center { grid-column: 3; grid-row: 1; } #tab-session aside { grid-column: 5; grid-row: 1; }
   #g-left { grid-column: 2; grid-row: 1; } #g-right { grid-column: 4; grid-row: 1; }
@@ -198,7 +206,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #tab-strokes .c-display { --fh: calc(100svh - 52px - 24px - 74px - 96px); }
   #tab-strokes .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); margin: 0 auto; }
   #dash > #tab-session { grid-template-rows: minmax(0, 1fr) var(--gd) var(--dock); gap: 0; } /* the gutters are the gaps */
-  #dash > #tab-session.no-dock { --gd: 0px; --dock: 0px; } #tab-session.no-dock .dock, #tab-session.no-dock #g-dock { display: none; }
+  #dash > #tab-session.no-dock { --gd: 40px; --dock: 0px; } #tab-session.no-dock .dock { display: none; }
   #g-dock { display: block; grid-column: 1 / -1; grid-row: 2; } .dock { grid-row: 3; }
   /* the phone is as tall as its card's row allows: dash.js sizes it from the card (sizeFrame) */
   #tab-session aside { height: 100%; overflow: hidden; }

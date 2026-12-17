@@ -1234,11 +1234,18 @@ for (const [id, g] of Object.entries(GUTTERS)) {
     const r = $('tab-session').getBoundingClientRect();
     // dragged well past its smallest size, towards the edge: the panel hides
     const panel = { lw: 'left', rw: 'right', dock: 'dock' }[g.key];
-    let raw = Infinity;
-    const move = (ev) => { raw = g.size(r, ev); el.classList.toggle('closing', raw < g.min * 0.5); setSize(g.key, raw, r); };
+    // on a hidden panel's rail: a click brings it back as it was, a drag pulls it out
+    const wasHidden = !!hiddenPanels[panel], x0 = e.clientX, y0 = e.clientY;
+    let raw = Infinity, moved = false;
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      if (!moved) { moved = true; if (wasHidden) togglePanel(panel, false); }
+      raw = g.size(r, ev); el.classList.toggle('closing', raw < g.min * 0.5); setSize(g.key, raw, r);
+    };
     const up = () => {
       el.classList.remove('on', 'closing'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
-      if (raw < g.min * 0.5) { delete sizes[g.key]; applySizes(); togglePanel(panel, true); }
+      if (wasHidden && !moved) togglePanel(panel, false);
+      else if (moved && raw < g.min * 0.5) { delete sizes[g.key]; applySizes(); togglePanel(panel, true); }
       saveSizes();
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
@@ -1246,6 +1253,8 @@ for (const [id, g] of Object.entries(GUTTERS)) {
   const reset = () => { delete sizes[g.key]; applySizes(); saveSizes(); };
   el.addEventListener('dblclick', reset);
   el.addEventListener('keydown', (e) => {
+    const panel = { lw: 'left', rw: 'right', dock: 'dock' }[g.key];
+    if (hiddenPanels[panel]) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePanel(panel, false); } return; }
     const r = $('tab-session').getBoundingClientRect();
     const step = e.shiftKey ? 40 : 10, sign = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (e.key === 'Escape') reset();
@@ -1309,6 +1318,8 @@ addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);
 // Hide or show the three panels around the map (top-bar toggles, or [ \\ ] keys).
 // A hidden panel's column or row takes no room, so the map grows. Remembered here.
 const PANELS_KEY = 'strokerate-dash-panels';
+const RAILS = { left: { id: 'g-left', label: 'Playback & the stroke' }, right: { id: 'g-right', label: 'The app' }, dock: { id: 'g-dock', label: 'Stroke rate and split' } };
+for (const r of Object.values(RAILS)) $(r.id).dataset.resize = $(r.id).getAttribute('aria-label');
 let hiddenPanels = {};
 try { hiddenPanels = JSON.parse(localStorage.getItem(PANELS_KEY)) || {}; } catch (e) {}
 function applyPanels() {
@@ -1316,6 +1327,11 @@ function applyPanels() {
   for (const p of ['left', 'right', 'dock']) {
     tab.classList.toggle('no-' + p, !!hiddenPanels[p]);
     document.querySelector(`#panels [data-p="${p}"]`).setAttribute('aria-pressed', String(!hiddenPanels[p]));
+    const g = $(RAILS[p].id);
+    g.classList.toggle('rail', !!hiddenPanels[p]);
+    g.dataset.label = RAILS[p].label;
+    g.title = hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()} (click, or drag out)` : 'Drag to resize · double-click to reset';
+    g.setAttribute('aria-label', hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()}` : g.dataset.resize);
   }
   sizeFrame();
   requestAnimationFrame(() => { fitPlots(); S.map?.resize(); });
