@@ -144,6 +144,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .seg2 button { border: 0; background: none; color: var(--dim); font-weight: 600; padding: 4px 12px; border-radius: 7px; }
 .seg2 button[aria-pressed="true"] { background: var(--fg); color: #000; }
 .c-pieces { display: flex; flex-direction: column; min-height: 0; padding-top: 14px; }
+.c-pieces th[title] { cursor: help; } /* column notes on hover */
 .c-pieces .plot-head { padding-right: 210px; min-height: 30px; } /* clear of the floating Map | Tables switch */
 .c-pieces thead th { position: sticky; top: 0; background: var(--panel); }
 .c-cycle .caption { color: var(--dim); font-size: 12px; margin: 4px 0 2px; }
@@ -203,7 +204,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   .dock { grid-column: 1 / -1; }
   #g-dock { display: none; }
   #tab-session .map-wrap { display: flex; flex: 1; } #tab-session #map { flex: 1; height: auto; min-height: 300px; }
-  .c-pieces .table-wrap { max-height: 60vh; overflow: auto; }
+.c-pieces .table-wrap { max-height: 60vh; overflow: auto; }
 }
 /* No scrolling: the page is the window, and the cards share it. */
 @media (min-width: 901px) and (min-height: 560px) {
@@ -403,9 +404,9 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
         <div class="seg2 tabs2" id="tables-tabs" role="group" aria-label="Table">
           <button type="button" data-t="strokes" aria-pressed="true">Per stroke</button><button type="button" data-t="pieces" aria-pressed="false">Per 500 m</button><button type="button" data-t="raw" aria-pressed="false">Raw sensor data</button>
         </div>
-        <div class="table-wrap" data-t="raw" hidden><table class="sum pieces raw"><thead><tr><th>Time</th><th>ax</th><th>ay</th><th>az</th><th>gx</th><th>gy</th><th>gz</th><th>Lat</th><th>Lon</th><th>Acc. m</th><th>GPS m/s</th></tr></thead><tbody id="raw-rows"></tbody></table></div>
-        <div class="table-wrap" data-t="strokes"><table class="sum pieces"><thead><tr><th>Stroke</th><th>Time</th><th>Rate</th><th>Split</th><th>Distance m</th><th>m/stroke</th><th>Drive s</th><th>Recovery s</th><th>Drive : recovery</th></tr></thead><tbody id="stroke-rows"></tbody></table></div>
-        <div class="table-wrap" data-t="pieces" hidden><table class="sum pieces"><thead><tr><th>Distance</th><th>Elapsed</th><th>Split</th><th>Rate</th><th>Strokes</th><th>m/stroke</th><th>Drive s</th><th>Drive : recovery</th></tr></thead><tbody id="pieces"></tbody></table></div>
+        <div class="table-wrap" data-t="raw" hidden><table class="sum pieces raw"><thead><tr><th title="Time since Start (m:ss.s)">Time</th><th title="Acceleration along the phone’s x axis (across the screen), without gravity, m/s²">ax</th><th title="Acceleration along the phone’s y axis (up the screen), without gravity, m/s²">ay</th><th title="Acceleration along the phone’s z axis (out of the screen), without gravity, m/s²">az</th><th title="Acceleration along x including gravity, m/s²">gx</th><th title="Acceleration along y including gravity, m/s²">gy</th><th title="Acceleration along z including gravity, m/s²">gz</th><th title="GPS latitude (degrees), on rows with a GPS fix">Lat</th><th title="GPS longitude (degrees), on rows with a GPS fix">Lon</th><th title="GPS accuracy: the radius in metres the phone reports for this fix">Acc. m</th><th title="Speed the GPS itself reports for this fix, m/s">GPS m/s</th></tr></thead><tbody id="raw-rows"></tbody></table></div>
+        <div class="table-wrap" data-t="strokes"><table class="sum pieces"><thead><tr><th title="Stroke number, as counted by the stroke detector">Stroke</th><th title="Time since Start when the stroke was counted">Time</th><th title="Stroke rate the app showed at this stroke, spm">Rate</th><th title="Split the app showed at this stroke, per 500 m">Split</th><th title="GPS distance since Start at this stroke">Distance m</th><th title="GPS distance since the previous stroke">m/stroke</th><th title="Drive time: catch to release, estimated from the boat’s acceleration">Drive s</th><th title="Recovery time: release to the next catch, estimated from the boat’s acceleration">Recovery s</th><th title="Recovery time divided by drive time, as 1 : x">Drive : recovery</th></tr></thead><tbody id="stroke-rows"></tbody></table></div>
+        <div class="table-wrap" data-t="pieces" hidden><table class="sum pieces"><thead><tr><th title="The 500 m stretch of the session">Distance</th><th title="Time this 500 m took">Elapsed</th><th title="Time per 500 m over this stretch">Split</th><th title="Average stroke rate over this stretch, leaving out rests (gaps over 6 s), spm">Rate</th><th title="Strokes counted in this stretch">Strokes</th><th title="Distance per stroke over this stretch">m/stroke</th><th title="Median drive time in this stretch, estimated from the boat’s acceleration">Drive s</th><th title="Median recovery : drive ratio in this stretch, as 1 : x">Drive : recovery</th></tr></thead><tbody id="pieces"></tbody></table></div>
       </div>
     </div>
     <div class="right">
