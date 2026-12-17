@@ -1,7 +1,7 @@
 // Wires the sensors to the display: a session starts on a tap of Start and
 // stops on a one-second hold. During a session every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
-import { StrokeDetector } from './stroke.js';
+import { CatchDetector } from './stroke-catch.js';
 import { SpeedTracker, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when } from './format.js';
 import { howToAllow } from './help.js';
@@ -36,7 +36,7 @@ function onMotion(e) {
   const s = { t, ax: g.x, ay: g.y, az: g.z };
   if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
   if (detector.push(s) !== null) {
-    strokes++;
+    strokes = detector.count;   // the first strokes of a session can arrive together
     $('v-strokes').textContent = strokes;
     flashCatch();
   }
@@ -85,7 +85,7 @@ async function start() {
     try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
     if (res !== 'granted') toast('Motion access was not allowed, so there is no stroke rate. ' + howToAllow('motion'), 0);
   }
-  detector = new StrokeDetector();
+  detector = new CatchDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
   strokes = 0; gotMotion = false;
   $('v-strokes').textContent = '0';

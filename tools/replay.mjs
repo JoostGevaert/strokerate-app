@@ -10,7 +10,7 @@
 // round(median(rate_spm), 1) AS rate FROM 'strokes.csv' GROUP BY ALL ORDER BY 1;
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { StrokeDetector } from '../site/js/stroke.js';
+import { CatchDetector } from '../site/js/stroke-catch.js';
 import { parquetSessionFiles } from '../site/js/parquet.js';
 
 const file = process.argv.find((a, i) => i > 1 && !a.startsWith('--'));
@@ -26,7 +26,7 @@ if (/\.parquet$/i.test(file)) {
 const [head, ...lines] = text.trim().split('\n');
 const col = Object.fromEntries(head.split(',').map((h, i) => [h, i]));
 
-const d = new StrokeDetector();
+const d = new CatchDetector();
 let t0 = null;
 const out = ['t_s,rate_spm'];
 for (const line of lines) {
@@ -37,7 +37,7 @@ for (const line of lines) {
   const s = { t, ax: +c[col.gx], ay: +c[col.gy], az: +c[col.gz] };
   if (linear && c[col.ax] !== '') Object.assign(s, { lx: +c[col.ax], ly: +c[col.ay], lz: +c[col.az] });
   const hit = d.push(s);
-  if (hit !== null) out.push(`${((hit - t0) / 1000).toFixed(2)},${d.rate(t)?.toFixed(1) ?? ""}`);
+  if (hit !== null) for (const h of d.added) out.push(`${((h - t0) / 1000).toFixed(2)},${h === hit ? d.rate(t)?.toFixed(1) ?? '' : ''}`);
 }
 console.log(out.join('\n'));
 console.error(`${d.count} strokes`);

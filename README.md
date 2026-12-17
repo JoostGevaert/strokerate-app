@@ -5,8 +5,9 @@ Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split a
 
 `site/` is the app, served at https://strokerate.app. Mount the phone firmly in the boat at any angle and tap Start: stroke rate comes from the accelerometer, split, average split and distance from GPS. Hold the button for a second to stop. Every session keeps all raw sensor samples on the phone; save one as a single `.parquet` file from the settings panel.
 
-- `site/js/stroke.js`: stroke detection (smooths out hull vibration, finds the boat's fore-aft axis, counts one peak per stroke, rate from the last stroke).
-- `site/js/stroke-catch.js`: a second stroke detector, tried in /dash and not yet used by the app. It counts every stroke at the catch (the boat's sharp braking dip) and decides which way is forward from the stroke's timing, so it never switches between the catch and the drive.
+- `site/js/stroke-catch.js`: the app's stroke detection. Smooths out hull vibration, finds the boat's fore-aft axis, decides which way is forward from the stroke's timing, and counts a stroke at each catch (the boat's sharp braking dip) that is followed by a drive. Ignores the phone being handled.
+- `site/js/rate.js`: stroke rate from the stroke times: the average over the last 3 strokes, starting afresh after a pause of more than 6 s.
+- `site/js/stroke.js`: the earlier detector (one peak per stroke, catch or drive), kept for comparison in /dash.
 - `site/js/speed.js`: GPS speed averaged over 5 s, distance, and the 5 s dropout rule.
 - `site/js/recorder.js`: raw samples to IndexedDB, export as one `.parquet` (or a zip of CSV files).
 - `site/js/app.js`: wires them to the display.
