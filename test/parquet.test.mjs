@@ -72,3 +72,13 @@ test('a .parquet reads back as the same session', async () => {
   assert.equal(back.meta.strokes, 3);
   await assert.rejects(parquetSessionFiles(new File([sessionParquet({ motion: motion(2) }).slice(0, 10)], 'x.parquet')));
 });
+
+test('a .parquet the dashboard cannot use gets a message a person can read', async () => {
+  const { parquetWriteBuffer } = await import('../site/vendor/hyparquet/hyparquet.js');
+  const meta = (o) => [{ key: 'strokerate', value: JSON.stringify(o) }];
+  const write = (cols, kv) => new File([parquetWriteBuffer({ columnData: cols, kvMetadata: kv })], 'x.parquet');
+  await assert.rejects(parquetSessionFiles(new File([new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])], 'x.parquet')), /not a readable \.parquet/);
+  await assert.rejects(parquetSessionFiles(write([{ name: 'a', data: [1, 2], type: 'DOUBLE' }], [])), /not a strokerate session/);
+  await assert.rejects(parquetSessionFiles(write([{ name: 'time', data: [1, 2], type: 'DOUBLE' }], meta({ format: 'strokerate-session', format_version: 1 }))), /missing the gx, gy, gz columns/);
+  await assert.rejects(parquetSessionFiles(write([{ name: 'time', data: [1, 2], type: 'DOUBLE' }], meta({ format: 'strokerate-session', format_version: 99 }))), /newer strokerate\.app/);
+});

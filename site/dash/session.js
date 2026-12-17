@@ -89,6 +89,7 @@ export async function readFiles(files) {
     if (!s.name) s.name = name.replace(/-(motion|gps)\.csv$/i, '');
   }
   if (!s.motion) throw new Error('No motion.csv found');
+  if (s.motion.n < 2) throw new Error('This session has no motion data to show');
   if (!s.gps) s.gps = [];
   return s;
 }
