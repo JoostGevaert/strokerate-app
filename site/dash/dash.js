@@ -8,6 +8,7 @@ import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { clock, split, when } from '../js/format.js';
+import { splitSeconds } from '../js/speed.js';
 import { listSessions, sessionFiles, download } from '../js/recorder.js';
 import { readFiles, runDetector, replaySpeed, referenceRate, rateAt, score, matchStrokes, lastAtOrBefore, sessionStats, pieces, strokePhases, rhythm, cycleBand, strokeTrace } from './session.js';
 
@@ -165,11 +166,12 @@ function retune() {
 function strokeSplits() {
   S.speed.speed = replaySpeed(S.sess.gps, S.t0, S.t1, S.speed.stepMs, S.tuned.strokes).speed;
 }
-// split in s/500 m per second of the session; nothing below 1 m/s (resting), so rests don't squash the scale
+// The split the app showed, in s/500 m, per second of the session (gaps where it showed -:--.-).
 function splitGrid(n) {
   return Array.from({ length: n }, (_, s) => {
     const v = S.speed.speed[Math.min(S.speed.speed.length - 1, Math.round(s * 1000 / S.speed.stepMs))];
-    return Number.isFinite(v) && v >= 1 ? 500 / v : null;
+    const sec = splitSeconds(Number.isFinite(v) ? v : null);
+    return sec !== null && sec < 600 ? sec : null;
   });
 }
 
