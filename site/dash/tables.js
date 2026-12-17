@@ -119,6 +119,7 @@ function renderRaw() {
     const sec = (tt - S.t0) / 1000, ts = clock(Math.floor(sec)) + '.' + String(Math.floor((sec % 1) * 1000)).padStart(3, '0');
     if (f) { tr.className = 'gps'; tr.append(cell(ts), ...Array.from({ length: 6 }, () => cell('')), cell(f.lat.toFixed(6)), cell(f.lon.toFixed(6)), cell(fix(f.accuracy, 1)), cell(fix(f.speed, 2))); }
     else tr.append(cell(ts), cell(fix(m.lx[i], 2)), cell(fix(m.ly[i], 2)), cell(fix(m.lz[i], 2)), cell(fix(m.gx[i], 2)), cell(fix(m.gy[i], 2)), cell(fix(m.gz[i], 2)), cell(''), cell(''), cell(''), cell(''));
+    tr.onclick = () => seek(tt - S.t0, true);
     if (Math.abs(tt - t) < best) { best = Math.abs(tt - t); now = tr; }
     frag.append(tr);
   }
