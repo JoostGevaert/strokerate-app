@@ -1153,7 +1153,6 @@ function fitCycle() {
   // drive : recovery) and the plot; 2: the plot or the numbers, with the switch
   const was = card.classList.contains('tight') ? 2 : card.classList.contains('one-row') ? 1 : 0;
   const cs = getComputedStyle(card);
-  const plotW = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   // the plot's height at a level, measured without painting in between
   const plotH = (lvl) => {
     card.classList.remove('tight'); card.classList.toggle('one-row', lvl === 1);
@@ -1162,7 +1161,8 @@ function fitCycle() {
     return inner - [...card.children].filter((c) => c.id !== 'cycle').reduce((h, c) => h + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop) + parseFloat(getComputedStyle(c).marginBottom), 0);
   };
   // a little slack either way so it doesn't flip back and forth at the edge
-  const fits = (lvl) => plotH(lvl) >= (was > lvl ? 190 : 170) && plotW >= (was === 2 ? 230 : 210);
+  // only height decides: a narrow card has room for the numbers above the plot
+  const fits = (lvl) => plotH(lvl) >= (was > lvl ? 190 : 170);
   const lvl = fits(0) ? 0 : fits(1) ? 1 : 2;
   card.classList.toggle('one-row', lvl === 1);
   card.classList.toggle('tight', lvl === 2);
