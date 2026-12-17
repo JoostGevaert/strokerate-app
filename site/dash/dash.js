@@ -56,6 +56,7 @@ const K = () => KINDS[S.kind];
 
 const S = {
   sess: null,          // { motion, gps, meta, name }
+  key: null,           // which session is open: its id in this browser, "example", or null for a file
   t0: 0, t1: 0,        // ms
   xs: null,            // motion time in s from start
   kind: 'catch', saved: { catch: { ...CATCH_DEFAULTS }, peak: { ...DEFAULTS } }, linear: true,
@@ -99,6 +100,7 @@ async function loadFiles(files, opts = {}) {
     status('Reading…'); await tick();
     const sess = await readFiles(files);
     if (opts.example || sess.meta?.source === 'example' || sess.meta?.id === 'example') sess.example = true;
+    S.key = opts.key || (sess.example ? 'example' : null);
     S.files = files;
     history.replaceState(null, '', location.pathname + (opts.query || '') + location.hash);
     await open(sess);
@@ -1188,7 +1190,34 @@ const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeou
 for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
 
 // opening files
-$('open').addEventListener('click', () => { if (S.sess) { $('dash').hidden = true; $('tabs').hidden = true; $('save').hidden = true; $('stats').hidden = true; setSaveMenu(false); $('empty').hidden = false; setPlay(false); fitHeader(); } else $('file').click(); });
+// The date in the top bar is a menu of sessions: this browser's, newest first, then
+// the example, then a file. A file can also be dropped anywhere on the page.
+const openMenu = $('open-menu');
+function setOpenMenu(open) {
+  openMenu.hidden = !open; $('open').setAttribute('aria-expanded', String(open));
+  if (open) fillOpenMenu();
+}
+async function fillOpenMenu() {
+  let list = [];
+  try { list = await listSessions(); } catch (e) {}
+  const box = $('open-list'); box.textContent = '';
+  const item = (title, sub, current, fn) => {
+    const b = document.createElement('button'); b.type = 'button';
+    const sm = document.createElement('small'); sm.textContent = sub;
+    b.append(title, sm);
+    if (current) b.setAttribute('aria-current', 'true');
+    b.onclick = () => { setOpenMenu(false); fn(); };
+    box.append(b);
+  };
+  const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
+  if (list.length) head('In this browser');
+  for (const x of list) item(when(new Date(x.startedAt)), sessionLine(x), S.key === x.id, () => openDevice(x));
+  if (!$('example').hidden) { head('Example'); item('Example session', 'A real outing on the water, to try the dashboard', S.key === 'example', openExample); }
+}
+$('open').addEventListener('click', (e) => { e.stopPropagation(); setSaveMenu(false); setOpenMenu(openMenu.hidden); });
+$('open-file').addEventListener('click', () => { setOpenMenu(false); $('file').click(); });
+document.addEventListener('click', (e) => { if (!openMenu.hidden && !openMenu.contains(e.target)) setOpenMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !openMenu.hidden) { setOpenMenu(false); $('open').focus(); } });
 $('drop').addEventListener('click', () => $('file').click());
 $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); });
 $('file').addEventListener('change', () => { if ($('file').files.length) openFile($('file').files); $('file').value = ''; });
@@ -1277,6 +1306,11 @@ for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click',
 });
 
 // sessions recorded in this browser (on strokerate.app itself)
+const sessionLine = (x) => [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · ');
+async function openDevice(x) {
+  setPlay(false);
+  loadFiles(await sessionFiles(x), { query: '?session=' + encodeURIComponent(x.id), key: x.id });
+}
 async function listDevice() {
   let list = [];
   try { list = await listSessions(); } catch (e) { return; }
@@ -1289,9 +1323,9 @@ async function listDevice() {
     const b = document.createElement('b');
     b.textContent = when(new Date(x.startedAt));
     const sp = document.createElement('span');
-    sp.append(b, ' · ' + [x.distance_m !== undefined ? x.distance_m + ' m' : null, x.strokes !== undefined ? x.strokes + ' strokes' : null, (x.motion || 0).toLocaleString('en') + ' samples'].filter(Boolean).join(' · '));
+    sp.append(b, ' · ' + sessionLine(x));
     const view = document.createElement('button'); view.type = 'button'; view.className = 'primary'; view.textContent = 'View';
-    view.onclick = async () => loadFiles(await sessionFiles(x), { query: '?session=' + encodeURIComponent(x.id) });
+    view.onclick = () => openDevice(x);
     li.append(sp, view); ul.append(li);
   }
   return list;
@@ -1301,6 +1335,7 @@ async function listDevice() {
 // once fetched (the browser's cache). Its row hides if the file isn't there.
 const EXAMPLE_URL = '../public/example-session.parquet';
 async function openExample() {
+  setPlay(false);
   try {
     status('Fetching the example…'); await tick();
     const res = await fetch(EXAMPLE_URL);
@@ -1322,7 +1357,7 @@ async function openFromAddress() {
   const list = await listDevice();
   if (id === null) return;
   const x = (list || []).find((s) => s.id === id);
-  if (x) loadFiles(await sessionFiles(x), { query: '?session=' + encodeURIComponent(x.id) });
+  if (x) openDevice(x);
   else toast('That session is not in this browser. Sessions stay on the phone they were rowed with.', 8000);
 }
 

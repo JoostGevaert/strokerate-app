@@ -63,6 +63,12 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu button small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
 .menu button:hover { background: var(--panel); color: var(--fg); }
 .menu button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.pick-menu { max-height: min(70vh, 520px); overflow: auto; max-width: calc(100vw - 16px); }
+.pick-menu #open-list:not(:empty) { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.pick-menu h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.menu button[aria-current="true"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
+.menu button.mi { font-weight: 500; }
+@media (pointer: coarse) { #open-file small { display: none; } } /* no dropping on a phone */
 .save .menu { left: auto; right: 0; min-width: 0; max-width: calc(100vw - 16px); }
 .summary { margin-left: auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
 #open { display: flex; align-items: center; gap: 6px; background: none; border-color: transparent; padding: 6px 8px; font: 600 17px var(--ui); white-space: nowrap; }
@@ -365,7 +371,13 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
     </div>
   </div>
   <div class="summary">
-    <button id="open" type="button" title="Open another session"><span id="meta"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="dd pick">
+      <button id="open" type="button" title="Open another session" aria-haspopup="true" aria-expanded="false" aria-controls="open-menu"><span id="meta"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="menu pick-menu" id="open-menu" hidden>
+        <div id="open-list"></div>
+        <button type="button" class="mi" id="open-file">Open a .parquet file…<small>Or drop one anywhere on this page</small></button>
+      </div>
+    </div>
     <div class="stats" id="stats" hidden></div>
     <div class="dd save" id="save" hidden>
       <button id="parquet" type="button" class="icon" title="Download this session" aria-label="Download" aria-haspopup="true" aria-expanded="false" aria-controls="save-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
