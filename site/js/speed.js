@@ -1,10 +1,17 @@
 // Speed, split and distance from GPS fixes.
 // Each fix is { t (ms), lat, lon, accuracy (m), speed (m/s or null) }.
-// Speed is averaged over the last WINDOW ms. When no usable fix has arrived for
+// The boat speeds up and slows down within every stroke, and a phone gives one
+// fix a second, so an average over a few seconds swings with the strokes (on a
+// real session a 5 s average moved the split ~10 s every second). So while
+// rowing, the speed is the average over whole strokes: from the catch of up to
+// 3 strokes ago to the last catch (strokeSpeed), the same strokes as the rate.
+// It changes once per stroke. Without strokes (paddling light, drifting) it is
+// the average over the last WINDOW ms. When no usable fix has arrived for
 // STALE ms, speed is unknown (null) and distance stops growing.
 
-export const WINDOW = 5000;
+export const WINDOW = 10000;
 export const STALE = 5000;
+const KEEP = 30000;      // ms of fixes kept, enough for 3 slow strokes
 const MAX_ACCURACY = 25;  // m; worse fixes are ignored for distance and speed
 
 const R = 6371008.8;
@@ -37,16 +44,32 @@ export class SpeedTracker {
     }
     this.prev = f;
     if (v !== null) this.fixes.push({ t: f.t, v });
-    while (this.fixes.length && this.fixes[0].t < f.t - WINDOW) this.fixes.shift();
+    while (this.fixes.length && this.fixes[0].t < f.t - KEEP) this.fixes.shift();
   }
 
   // Average speed in m/s over the window, or null when GPS is stale.
-  speed(now) {
+  speed(now) { return this.speedBetween(now - WINDOW, now, now); }
+
+  // Average speed of the fixes from a to b (ms), or null when GPS is stale at now.
+  speedBetween(a, b, now) {
     if (!this.prev || now - this.prev.t > STALE) return null;
-    const recent = this.fixes.filter((x) => x.t >= now - WINDOW);
-    if (!recent.length) return null;
-    return recent.reduce((a, x) => a + x.v, 0) / recent.length;
+    const r = this.fixes.filter((x) => x.t >= a && x.t <= b);
+    if (!r.length) return null;
+    return r.reduce((s, x) => s + x.v, 0) / r.length;
   }
+}
+
+// Speed in m/s to show at now. catches: the catch times of the current piece,
+// oldest first, at most 4 (StrokeRate.times). From the 2nd stroke on, the
+// average from the first to the last of them; otherwise, or once the last
+// stroke is more than maxGap ms old, the plain time average.
+export function strokeSpeed(tracker, catches, now, maxGap = 6000) {
+  const k = catches.length - 1;
+  if (k >= 1 && now - catches[k] <= maxGap) {
+    const v = tracker.speedBetween(catches[0], catches[k], now);
+    if (v !== null || tracker.speed(now) === null) return v;
+  }
+  return tracker.speed(now);
 }
 
 // 500 m split in seconds, or null when not moving.

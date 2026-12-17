@@ -66,20 +66,27 @@ const S = {
 };
 
 // ---------------- loading ----------------
-const status = (t) => { $('status').textContent = t || ''; };
+// #status is a small toast at the bottom of the screen: status() shows work in
+// progress until the next call, toast() a result that fades out by itself.
+let statusTimer = 0;
+const status = (t) => { clearTimeout(statusTimer); const el = $('status'); el.classList.remove('out'); el.textContent = t || ''; };
+const toast = (t, ms = 4000) => {
+  status(t);
+  statusTimer = setTimeout(() => { $('status').classList.add('out'); statusTimer = setTimeout(() => status(''), 400); }, ms);
+};
 const tick = () => new Promise((r) => setTimeout(r, 30));
 
 // A session file from the app's Save button: one .parquet.
 async function openFile(list) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
-  if (!f) { status('That is not a session file. Drop the .parquet from strokerate.app\'s Save button.'); return; }
+  if (!f) { toast('That is not a session file. Drop the .parquet from strokerate.app\'s Save button.'); return; }
   try {
     status('Reading…'); await tick();
     const { parquetSessionFiles } = await import('../js/parquet.js');
     await loadFiles(await parquetSessionFiles(f));
   } catch (e) {
     console.error(e);
-    status('Could not open that: ' + e.message);
+    toast('Could not open that: ' + e.message, 8000);
   }
 }
 
@@ -92,7 +99,7 @@ async function loadFiles(files) {
     await open(sess);
   } catch (e) {
     console.error(e);
-    status('Could not open that: ' + e.message);
+    toast('Could not open that: ' + e.message, 8000);
   }
 }
 
@@ -116,6 +123,7 @@ async function open(sess) {
   const bc = runDetector(CatchDetector, m, CATCH_DEFAULTS, { linear: true });
   S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
+  strokeSplits();
   S.cyc = strokePhases(m, S.tuned);
   $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('parquet').hidden = false; $('stats').hidden = false;
   showMeta();
@@ -153,14 +161,27 @@ function retune() {
   }, 200);
 }
 
+// The split follows the detector's strokes (as in the app), so it is redone when they change.
+function strokeSplits() {
+  S.speed.speed = replaySpeed(S.sess.gps, S.t0, S.t1, S.speed.stepMs, S.tuned.strokes).speed;
+}
+// split in s/500 m per second of the session; nothing below 1 m/s (resting), so rests don't squash the scale
+function splitGrid(n) {
+  return Array.from({ length: n }, (_, s) => {
+    const v = S.speed.speed[Math.min(S.speed.speed.length - 1, Math.round(s * 1000 / S.speed.stepMs))];
+    return Number.isFinite(v) && v >= 1 ? 500 / v : null;
+  });
+}
+
 function refreshTuned() {
+  strokeSplits();
   $('lagnote').textContent = S.tuned.lag ? `, drawn ${(S.tuned.lag / 1000).toFixed(1)} s earlier to undo the smoothing's delay` : '';
   const d = S.plots.detail;
   d.setData([S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg), d.data[5]], false);
   d.setScale('x', d.scales.x.min !== undefined ? { min: d.scales.x.min, max: d.scales.x.max } : winAround(S.at));
   const tunedGrid = rateGrid(S.tuned);
   const o = S.plots.overview, c = S.plots.compare;
-  o.setData([o.data[0], tunedGrid, o.data[2]], false); o.redraw();
+  o.setData([o.data[0], tunedGrid, splitGrid(o.data[0].length)], false); o.redraw();
   c.setData([c.data[0], c.data[1], c.data[2], tunedGrid], false); c.redraw();
   drawStrokeDots();
   renderSummary();
@@ -391,11 +412,6 @@ function buildPlots() {
     const k = lastAtOrBefore(S.ref.t, t + 2500);
     return k >= 0 && Number.isFinite(S.ref.spm[k]) && Math.abs(S.ref.t[k] - t) <= 2500 ? S.ref.spm[k] : null;
   });
-  // split in s/500 m; nothing below 1 m/s (resting), so rests don't squash the scale
-  const splitGrid = sec.map((s) => {
-    const v = S.speed.speed[Math.min(S.speed.speed.length - 1, Math.round(s * 1000 / S.speed.stepMs))];
-    return Number.isFinite(v) && v >= 1 ? 500 / v : null;
-  });
   const tunedGrid = rateGrid(S.tuned);
   const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: () => [90, 120, 150, 180, 210], values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
 
@@ -413,7 +429,7 @@ function buildPlots() {
     ],
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), splitAxis],
     hooks: { draw: [playheadHook] },
-  }, [sec, tunedGrid, splitGrid], ov);
+  }, [sec, tunedGrid, splitGrid(n)], ov);
   S.ovView = null; $('ov-reset').hidden = true;
   clickToSeek(S.plots.overview, true);
   zoomable(S.plots.overview, n - 1);
@@ -1026,16 +1042,34 @@ document.addEventListener('drop', (e) => {
 });
 
 // One tidy GeoParquet file per session. The writer loads only when asked for.
+// Where the browser can (desktop Chrome and Edge), it asks where to save; it has
+// to ask straight after the click, so before the file is written. Elsewhere
+// (Firefox, Safari, phones, or inside a frame) it is a normal download.
 async function saveParquet(files) {
+  let handle = null;
+  const name = (S.sess?.name || 'strokerate-session').replace(/\.parquet$/i, '') + '.parquet';
+  if (window.showSaveFilePicker) {
+    try {
+      handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'GeoParquet session', accept: { 'application/vnd.apache.parquet': ['.parquet'] } }] });
+    } catch (e) {
+      if (e.name === 'AbortError') return; // cancelled
+      handle = null;                       // not allowed here: download instead
+    }
+  }
   try {
     status('Writing Parquet…'); await tick();
     const { sessionParquetFile } = await import('../js/parquet.js');
     const file = await sessionParquetFile(files);
-    download([file]);
-    status('Saved ' + file.name);
+    if (handle) {
+      const w = await handle.createWritable(); await w.write(file); await w.close();
+      toast('Saved ' + handle.name);
+    } else {
+      download([file]);
+      toast('Saved ' + file.name + ' to your downloads');
+    }
   } catch (e) {
     console.error(e);
-    status('Parquet failed: ' + e.message);
+    toast('Saving failed: ' + e.message, 8000);
   }
 }
 $('parquet').addEventListener('click', () => { if (S.files) saveParquet(S.files); });

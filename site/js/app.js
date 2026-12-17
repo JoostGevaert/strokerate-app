@@ -2,7 +2,7 @@
 // stops on a one-second hold. During a session every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { CatchDetector } from './stroke-catch.js';
-import { SpeedTracker, splitSeconds, avgSplitSeconds } from './speed.js';
+import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listSessions, deleteSession, saveSession } from './recorder.js';
@@ -57,7 +57,7 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: tracker.speed(t), dist: tracker.distance });
+  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: strokeSpeed(tracker, detector.rater.times, t, detector.rater.maxGap), dist: tracker.distance });
 }
 
 // Each number is as wide as the tile allows (see .val in index.html). --w is its

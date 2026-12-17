@@ -7,7 +7,8 @@
 // treated as untrusted. Only numbers are taken from them; nothing from them
 // is ever put into the page as HTML.
 
-import { SpeedTracker } from '../js/speed.js';
+import { SpeedTracker, strokeSpeed } from '../js/speed.js';
+import { StrokeRate } from '../js/rate.js';
 
 export const MAX_ROWS = 2_000_000; // ~9 hours at 60 Hz; more than that is refused
 
@@ -151,15 +152,19 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
 }
 
 // The app's speed, split and distance, replayed every stepMs.
-export function replaySpeed(fixes, t0, t1, stepMs = 250) {
+// catches: stroke times (ms, ascending); the speed then follows the strokes as
+// the app's does (strokeSpeed). Without them it is the plain time average.
+export function replaySpeed(fixes, t0, t1, stepMs = 250, catches = []) {
   const n = Math.max(1, Math.ceil((t1 - t0) / stepMs) + 1);
   const speed = new Float32Array(n), dist = new Float32Array(n);
   const tr = new SpeedTracker(); tr.counting = true;
-  let j = 0;
+  const rater = new StrokeRate();
+  let j = 0, c = 0;
   for (let i = 0; i < n; i++) {
     const t = t0 + i * stepMs;
     while (j < fixes.length && fixes[j].t <= t) tr.push(fixes[j++]);
-    const v = tr.speed(t);
+    while (c < catches.length && catches[c] <= t) rater.stroke(catches[c++]);
+    const v = strokeSpeed(tr, rater.times, t, rater.maxGap);
     speed[i] = v === null ? NaN : v;
     dist[i] = tr.distance;
   }

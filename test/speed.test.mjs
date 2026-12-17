@@ -51,3 +51,17 @@ test('average split over the session', () => {
   assert.equal(avgSplitSeconds(5, 8), null);
   assert.equal(avgSplitSeconds(0, 0), null);
 });
+
+test('while rowing, the speed is the average over whole strokes', async () => {
+  const { strokeSpeed } = await import('../site/js/speed.js');
+  const s = new SpeedTracker();
+  // the boat surges every 3 s stroke: 3.0, 4.5, 3.6 m/s, one fix a second
+  const v = [3.0, 4.5, 3.6];
+  for (let i = 0; i <= 30; i++) s.push({ t: i * 1000, ...at(i * 3.7), accuracy: 5, speed: v[i % 3] });
+  const catches = [18500, 21500, 24500, 27500]; // 3 strokes
+  for (const now of [28000, 29000, 30000]) assert.ok(Math.abs(strokeSpeed(s, catches, now) - 3.7) < 1e-9);
+  // one stroke so far: the plain time average
+  assert.equal(strokeSpeed(s, [27500], 30000), s.speed(30000));
+  // stopped rowing more than 6 s ago: the plain time average too
+  assert.equal(strokeSpeed(s, catches, 34000), s.speed(34000));
+});
