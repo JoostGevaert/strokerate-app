@@ -147,7 +147,8 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-cycle .caption { color: var(--dim); font-size: 12px; margin: 4px 0 2px; }
 .c-cycle { container-type: inline-size; }
 /* too small for both: one or the other, with a switch in the head (dash.js fitCycle) */
-.c-cycle #cycle-view { margin: 0; padding: 2px; } .c-cycle #cycle-view button { padding: 2px 9px; font-size: 12px; }
+.c-cycle .plot-head { gap: 4px 8px; } .c-cycle .plot-head h2 { white-space: nowrap; } /* the switch sits beside the title, on its own line only when there is no room */
+.c-cycle #cycle-view { margin: 0 0 0 auto; align-self: center; flex: none; padding: 2px; } .c-cycle #cycle-view button { padding: 2px 7px; font-size: 12px; }
 .c-cycle.tight.show-plot #rhythm, .c-cycle.tight.show-numbers .caption, .c-cycle.tight.show-numbers #cycle { display: none; }
 .c-cycle.tight.show-numbers #rhythm { margin-top: 6px; }
 .c-cycle #rhythm { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 10px; margin-bottom: 6px; }
