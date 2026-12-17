@@ -54,17 +54,47 @@ const KINDS = {
 };
 const K = () => KINDS[S.kind];
 
+// Settings this browser remembers. Never throws: where storage is blocked the
+// dashboard still works, it only forgets. Strings are stored as they are.
+const KEYS = { params: 'strokerate-dash-params', table: 'strokerate-dash-table', orient: 'strokerate-dash-orient', sizes: 'strokerate-dash-sizes', panels: 'strokerate-dash-panels' };
+function stored(key, fallback) {
+  let raw = null;
+  try { raw = localStorage.getItem(key); } catch (e) {}
+  if (raw === null) return fallback;
+  let v = raw;
+  try { v = JSON.parse(raw); } catch (e) {}
+  return v === null || (fallback !== null && typeof v !== typeof fallback) ? fallback : v;
+}
+function store(key, v) { try { localStorage.setItem(key, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {} }
+
+// All the dashboard's state. Caches and timers stay next to the code that uses
+// them: they only save work, and nothing else reads them.
 const S = {
+  // the open session
   sess: null,          // { motion, gps, meta, name }
   key: null,           // which session is open: its id in this browser, "example", or null for a file
+  files: null,         // what it was read from, for Save
   t0: 0, t1: 0,        // ms
   xs: null,            // motion time in s from start
+  // the detectors and what they found
   kind: 'catch', saved: { catch: { ...CATCH_DEFAULTS }, peak: { ...DEFAULTS } }, linear: true,
   get params() { return this.saved[this.kind]; },
-  tuned: null, old: null, ref: null, speed: null,
+  tuned: null, old: null, cyc: null,       // the tuned detector's run and its stroke phases; the old detector's run
+  base: null, baseCatch: null,             // both detectors' defaults, scored
+  ref: null, catches: null,                // reference rate; catches found with hindsight
+  speed: null,                             // the app's speed, split and distance, replayed (replaySpeed)
+  // playback
   play: false, pace: 4, at: 0,   // playhead, ms from start
-  win: 30,
-  plots: {}, map: null,
+  win: 30,                       // s shown in the detail plots
+  // the view
+  table: 'strokes',              // raw | strokes | pieces
+  ovView: null,                  // timeline zoom [from, to] s, or null for the whole session
+  cycle: null, cycleAt: null,    // the stroke card: band and current stroke, and the catch it was drawn for
+  sizes: stored(KEYS.sizes, {}), // dragged sizes of the session tab's panels, px: { lw, rw, dock }
+  hidden: stored(KEYS.panels, {}), // hidden panels: { left, right, dock }
+  plots: {},
+  map: null, mapReady: false, fit: null, userMoved: false,
+  appReady: false, lastCount: -1, // the embedded app: loaded, and the stroke count it last showed
 };
 
 // ---------------- loading ----------------
@@ -249,14 +279,14 @@ function renderRower() {
 
 // Tables, next to the map: raw sensor data around the playhead, one row per
 // stroke, and every 500 m. Only the table on show is kept up to date.
-let tableTab = 'strokes', nowRow = null, rawKey = '';
+let nowRow = null, rawKey = '';
 function setTable(t, quiet) {
   if (!['raw', 'strokes', 'pieces'].includes(t)) return;
-  tableTab = t;
+  S.table = t;
   for (const b of document.querySelectorAll('#tables-tabs button')) b.setAttribute('aria-pressed', String(b.dataset.t === t));
   for (const w of document.querySelectorAll('#tables-card .table-wrap')) w.hidden = w.dataset.t !== t;
   $('table-hint').hidden = t === 'raw';
-  if (!quiet) try { localStorage.setItem('strokerate-dash-table', t); } catch (e) {}
+  if (!quiet) store(KEYS.table, t);
   nowRow = null; rawKey = ''; renderTables();
 }
 const tablesShown = () => S.sess && !$('tables-card').hidden && !$('tab-session').hidden;
@@ -324,10 +354,10 @@ function scrollRowIntoView(tr, centre) {
 // Marks the row of the stroke or 500 m at the playhead, and keeps it in view.
 function renderTables() {
   if (!tablesShown()) return;
-  if (tableTab === 'raw') { renderRaw(); return; }
-  const tb = $(tableTab === 'strokes' ? 'stroke-rows' : 'pieces');
+  if (S.table === 'raw') { renderRaw(); return; }
+  const tb = $(S.table === 'strokes' ? 'stroke-rows' : 'pieces');
   let k = -1;
-  if (tableTab === 'strokes') k = lastAtOrBefore(S.tuned.strokes, S.t0 + S.at);
+  if (S.table === 'strokes') k = lastAtOrBefore(S.tuned.strokes, S.t0 + S.at);
   else { let at = 0; for (const tr of tb.rows) { if (S.at / 1000 >= at) k++; at += +tr.dataset.sec || 0; } }
   const tr = tb.rows[k] || null;
   if (tr === nowRow) return;
@@ -798,7 +828,6 @@ const RAMPS = {
   rate: { key: 'rate', stops: [16, VIRIDIS[0], 20, VIRIDIS[1], 24, VIRIDIS[2], 28, VIRIDIS[3], 32, VIRIDIS[4]], label: (v) => v + ' spm' },
   speed: { key: 'speed', stops: [2.5, VIRIDIS[0], 3, VIRIDIS[1], 3.5, VIRIDIS[2], 4, VIRIDIS[3], 4.5, VIRIDIS[4]], label: (v) => split(500 / v).replace(/\.\d$/, '') },
 };
-let mapReady = false;
 
 async function mapStyle() {
   try {
@@ -813,7 +842,7 @@ async function mapStyle() {
 
 async function buildMap() {
   if (S.map) { S.map.remove(); S.map = null; }
-  mapReady = false;
+  S.mapReady = false;
   const fixes = S.sess.gps;
   const good = fixes.filter((f) => f.accuracy === null || f.accuracy <= 25);
   const pts = good.length ? good : fixes;
@@ -847,7 +876,7 @@ async function buildMap() {
     });
     map.on('mouseenter', 'track', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'track', () => { map.getCanvas().style.cursor = ''; });
-    mapReady = true;
+    S.mapReady = true;
     renderKey();
     renderDisplay();
   });
@@ -891,7 +920,7 @@ function renderKey() {
 }
 $('colour-by').addEventListener('change', () => {
   renderKey();
-  if (mapReady) S.map.setPaintProperty('track', 'line-color', trackColour());
+  if (S.mapReady) S.map.setPaintProperty('track', 'line-color', trackColour());
 });
 
 function posAt(t) {
@@ -910,7 +939,7 @@ function fixTimes() {
 }
 
 function drawStrokeDots() {
-  if (!mapReady) return;
+  if (!S.mapReady) return;
   S.map.getSource('strokes').setData(strokeData());
   S.map.getSource('track').setData(trackData());
 }
@@ -941,7 +970,6 @@ function follow(fromClick) {
 // The real app page in replay mode: it shows what we send it, in any of its
 // layouts and colours. Same site, so messages go to and come from that frame only.
 const PHONE = { portrait: [390, 844], landscape: [844, 390] };
-let appReady = false, lastCount = -1;
 const appWin = () => $('appframe').contentWindow;
 function sizeFrame() {
   const f = $('frame'), [w, h] = PHONE[f.dataset.orient] || PHONE.portrait;
@@ -966,7 +994,7 @@ new ResizeObserver(sizeFrame).observe(document.querySelector('.c-display'));
 FILL.addEventListener('change', sizeFrame);
 // The app says when it's ready; if it loaded before this script ran, its load event tells us instead.
 const onAppLoad = () => {
-  appReady = true; lastCount = -1;
+  S.appReady = true; S.lastCount = -1;
   renderDisplay();
 };
 $('appframe').addEventListener('load', onAppLoad);
@@ -978,11 +1006,11 @@ window.addEventListener('message', (e) => {
 // Rotate the phone: portrait or landscape, remembered.
 function setOrient(o) {
   $('frame').dataset.orient = o;
-  try { localStorage.setItem('strokerate-dash-orient', o); } catch (e) {}
+  store(KEYS.orient, o);
   sizeFrame();
 }
 $('rotate').addEventListener('click', () => setOrient($('frame').dataset.orient === 'portrait' ? 'landscape' : 'portrait'));
-try { const o = localStorage.getItem('strokerate-dash-orient'); if (PHONE[o]) $('frame').dataset.orient = o; } catch (e) {}
+{ const o = stored(KEYS.orient, null); if (PHONE[o]) $('frame').dataset.orient = o; }
 
 // the session time sits centred under the slider's dot, kept inside the slider's ends;
 // placed again whenever the slider changes width (panel resized)
@@ -1004,14 +1032,14 @@ function renderDisplay() {
   const count = lastAtOrBefore(S.tuned.strokes, t) + 1;
   const k = stepAt(S.t0 + S.at);
   const v = Number.isFinite(S.speed.speed[k]) ? S.speed.speed[k] : null;
-  if (appReady) {
+  if (S.appReady) {
     appWin().postMessage({
       type: 'strokerate-replay', elapsed: S.at / 1000, rate: rateAt(S.tuned, t), speed: v,
-      dist: S.speed.dist[k], strokes: count, catch: S.play && count === lastCount + 1,
+      dist: S.speed.dist[k], strokes: count, catch: S.play && count === S.lastCount + 1,
     }, '*');
   }
-  lastCount = count;
-  if (mapReady) {
+  S.lastCount = count;
+  if (S.mapReady) {
     const hd = headData();
     S.map.getSource('head').setData(hd);
     const c = hd.features[0]?.geometry.coordinates;
@@ -1044,10 +1072,8 @@ function jumpStroke(dir) {
 
 // ---------------- tuning panel ----------------
 // Tuned values are kept in this browser, so a reload keeps them.
-const STORE = 'strokerate-dash-params';
 function loadParams() {
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
+  let saved = stored(KEYS.params, null);
   if (!saved || typeof saved !== 'object') return;
   // before the catch detector, the peak detector's values were saved flat
   if (!saved.catch && !saved.peak) saved = { peak: saved, linear: saved.linear };
@@ -1063,7 +1089,7 @@ function loadParams() {
   if (saved.linear === false) S.linear = false;
 }
 function saveParams() {
-  try { localStorage.setItem(STORE, JSON.stringify({ kind: S.kind, catch: S.saved.catch, peak: S.saved.peak, linear: S.linear })); } catch (e) {}
+  store(KEYS.params, { kind: S.kind, catch: S.saved.catch, peak: S.saved.peak, linear: S.linear });
 }
 
 // ---------------- tabs ----------------
@@ -1077,7 +1103,7 @@ function showTab() {
   // the app's display and the playhead controls go with you
   const aside = $('tab-' + name).querySelector('aside');
   const disp = document.querySelector('.c-display');
-  if (disp.parentElement !== aside) { appReady = false; aside.prepend(disp); } // moving the frame reloads the app
+  if (disp.parentElement !== aside) { S.appReady = false; aside.prepend(disp); } // moving the frame reloads the app
   // playback sits in the session tab's dock; elsewhere it goes under the display
   const home = $('tab-' + name).querySelector('.player-home') || disp;
   if ($('player').parentElement !== home) home.append($('player'));
@@ -1155,8 +1181,10 @@ function fitPlots() {
   }
   if (S.map) { S.map.resize(); if (S.fit) S.fit(); }
 }
-// The stroke card: when the plot would get too small to read beside the numbers,
-// it shows one of the two, with a Plot | Numbers switch in its head.
+// The stroke card, on a one-screen layout: when its plot would get too short to
+// read, it drops the bottom row of numbers, then the plot. JS, not a container
+// query, because the numbers' height depends on how their labels wrap.
+const CYCLE_PLOT_MIN = 170, CYCLE_SLACK = 20; // px; the slack stops it flipping back and forth at the edge
 function fitCycle() {
   const card = document.querySelector('.c-cycle'); if (!card || !card.offsetParent) return;
   // level 0: all four numbers and the plot; 1: only the top row of numbers (m/stroke,
@@ -1171,9 +1199,8 @@ function fitCycle() {
     card.classList.remove('tight'); card.classList.toggle('one-row', lvl === 1);
     return FILL.matches ? inner() - used((c) => c.id === 'cycle') : Infinity;
   };
-  // a little slack either way so it doesn't flip back and forth at the edge;
   // only height decides: a narrow card has room for the numbers above the plot
-  const fits = (lvl) => plotH(lvl) >= (was > lvl ? 190 : 170);
+  const fits = (lvl) => plotH(lvl) >= CYCLE_PLOT_MIN + (was > lvl ? CYCLE_SLACK : 0);
   const lvl = fits(0) ? 0 : fits(1) ? 1 : 2;
   card.classList.toggle('tight', lvl === 2);
   card.classList.toggle('one-row', lvl === 1);
@@ -1369,20 +1396,18 @@ for (const b of document.querySelectorAll('#view button')) b.addEventListener('c
   nowRow = null; renderTables();
 });
 for (const b of document.querySelectorAll('#tables-tabs button')) b.addEventListener('click', () => setTable(b.dataset.t));
-try { const t = localStorage.getItem('strokerate-dash-table'); if (t) setTable(t, true); } catch (e) {}
+setTable(stored(KEYS.table, 'strokes'), true);
 
 // Drag the gutters to resize the session tab's columns and the timeline; remembered here.
 // Double-click (or Escape while focused) resets one. Arrow keys move a focused gutter.
-const SIZES_KEY = 'strokerate-dash-sizes';
-const sizes = (() => { try { return JSON.parse(localStorage.getItem(SIZES_KEY)) || {}; } catch (e) { return {}; } })();
 function applySizes() {
   const tab = $('tab-session');
   for (const k of ['lw', 'rw', 'dock']) {
-    if (Number.isFinite(sizes[k])) tab.style.setProperty('--' + k, sizes[k] + 'px'); else tab.style.removeProperty('--' + k);
+    if (Number.isFinite(S.sizes[k])) tab.style.setProperty('--' + k, S.sizes[k] + 'px'); else tab.style.removeProperty('--' + k);
   }
   sizeFrame();
 }
-function saveSizes() { try { localStorage.setItem(SIZES_KEY, JSON.stringify(sizes)); } catch (e) {} }
+function saveSizes() { store(KEYS.sizes, S.sizes); }
 const GUTTERS = {
   'g-left': { key: 'lw', panel: 'left', size: (r, e) => e.clientX - r.left - 12 - 6, min: 220, max: (r) => r.width * 0.45 },
   'g-right': { key: 'rw', panel: 'right', size: (r, e) => r.right - 12 - e.clientX - 6, min: 150, max: (r) => r.width * 0.5 },
@@ -1391,7 +1416,7 @@ const GUTTERS = {
 const current = { lw: () => document.querySelector('#tab-session .right').offsetWidth, rw: () => $('tab-session').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
 function setSize(key, v, r) {
   const g = Object.values(GUTTERS).find((x) => x.key === key);
-  sizes[key] = Math.round(Math.max(g.min, Math.min(g.max(r), v)));
+  S.sizes[key] = Math.round(Math.max(g.min, Math.min(g.max(r), v)));
   applySizes();
 }
 for (const [id, g] of Object.entries(GUTTERS)) {
@@ -1402,7 +1427,7 @@ for (const [id, g] of Object.entries(GUTTERS)) {
     // dragged well past its smallest size, towards the edge: the panel hides
     const panel = g.panel;
     // on a hidden panel's rail: a click brings it back as it was, a drag pulls it out
-    const wasHidden = !!hiddenPanels[panel], x0 = e.clientX, y0 = e.clientY;
+    const wasHidden = !!S.hidden[panel], x0 = e.clientX, y0 = e.clientY;
     // while dragging, the panel hides as soon as it is pulled well past its smallest
     // size, and comes back when dragged out again
     let moved = false;
@@ -1410,7 +1435,7 @@ for (const [id, g] of Object.entries(GUTTERS)) {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
       moved = true;
       const raw = g.size(r, ev), gone = raw < g.min * 0.5;
-      if (gone !== !!hiddenPanels[panel]) togglePanel(panel, gone);
+      if (gone !== !!S.hidden[panel]) togglePanel(panel, gone);
       if (!gone) setSize(g.key, raw, r);
     };
     const up = () => {
@@ -1420,11 +1445,11 @@ for (const [id, g] of Object.entries(GUTTERS)) {
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('lostpointercapture', up);
   });
-  const reset = () => { delete sizes[g.key]; applySizes(); saveSizes(); };
+  const reset = () => { delete S.sizes[g.key]; applySizes(); saveSizes(); };
   el.addEventListener('dblclick', reset);
   el.addEventListener('keydown', (e) => {
     const panel = g.panel;
-    if (hiddenPanels[panel]) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); togglePanel(panel, false); } return; }
+    if (S.hidden[panel]) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); togglePanel(panel, false); } return; }
     const r = $('tab-session').getBoundingClientRect();
     const step = e.shiftKey ? 40 : 10, sign = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (e.key === 'Escape') reset();
@@ -1443,8 +1468,10 @@ buildParams();
 showTab();
 openFromAddress();
 
-// The top bar is one line when everything fits. If it doesn't, it stacks: menu,
-// date and Save on the first line, the totals on the second (header.stacked).
+// The top bar in up to four steps, the first that fits: one line; the date and
+// the totals beside the menu, one above the other; the totals in two rows of
+// three; the whole block below the menu. JS, because whether it fits depends on
+// the session's date and totals (and the font), not on a fixed width.
 function fitHeader() {
   const h = document.querySelector('header'), sum = h.querySelector('.summary');
   h.classList.remove('stacked', 'three', 'wrapped');
@@ -1494,27 +1521,24 @@ addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);
 // Hide or show the three panels around the map: drag a handle past the panel's
 // smallest size, or Shift + [ \\ ]; a hidden panel leaves a rail to get it back.
 // A hidden panel's column or row takes no room, so the map grows. Remembered here.
-const PANELS_KEY = 'strokerate-dash-panels';
 const RAILS = { left: { id: 'g-left', label: 'Playback & the stroke', key: '[' }, right: { id: 'g-right', label: 'The app', key: ']' }, dock: { id: 'g-dock', label: 'Stroke rate and split', key: '\\' } };
 for (const r of Object.values(RAILS)) $(r.id).dataset.resize = $(r.id).getAttribute('aria-label');
-let hiddenPanels = {};
-try { hiddenPanels = JSON.parse(localStorage.getItem(PANELS_KEY)) || {}; } catch (e) {}
 function applyPanels() {
   const tab = $('tab-session');
   for (const p of ['left', 'right', 'dock']) {
-    tab.classList.toggle('no-' + p, !!hiddenPanels[p]);
+    tab.classList.toggle('no-' + p, !!S.hidden[p]);
     const g = $(RAILS[p].id);
-    g.classList.toggle('rail', !!hiddenPanels[p]);
+    g.classList.toggle('rail', !!S.hidden[p]);
     g.dataset.label = RAILS[p].label;
-    g.title = hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()} (click, drag out, or Shift+${RAILS[p].key})` : `Drag to resize · double-click to reset · Shift+${RAILS[p].key} hides`;
-    g.setAttribute('aria-label', hiddenPanels[p] ? `Show ${RAILS[p].label.toLowerCase()}` : g.dataset.resize);
+    g.title = S.hidden[p] ? `Show ${RAILS[p].label.toLowerCase()} (click, drag out, or Shift+${RAILS[p].key})` : `Drag to resize · double-click to reset · Shift+${RAILS[p].key} hides`;
+    g.setAttribute('aria-label', S.hidden[p] ? `Show ${RAILS[p].label.toLowerCase()}` : g.dataset.resize);
   }
   sizeFrame();
   requestAnimationFrame(() => { fitPlots(); S.map?.resize(); });
 }
-function togglePanel(p, hide = !hiddenPanels[p]) {
-  if (hide) hiddenPanels[p] = true; else delete hiddenPanels[p];
-  try { localStorage.setItem(PANELS_KEY, JSON.stringify(hiddenPanels)); } catch (e) {}
+function togglePanel(p, hide = !S.hidden[p]) {
+  if (hide) S.hidden[p] = true; else delete S.hidden[p];
+  store(KEYS.panels, S.hidden);
   applyPanels();
 }
 

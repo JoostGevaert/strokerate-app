@@ -64,15 +64,25 @@ function render() {
 // width in em: measured from what it shows, in whatever font the phone has (the
 // condensed web font, or a wider fallback offline), so 1:01:12 or 1188 strokes
 // still fit. Never below the tile's own --w, so short values don't jump in size.
+// Digits are tabular, so the width in em only changes when the value's shape
+// does (9:59 -> 10:00, 999 -> 1000) or the font does: only then is it measured,
+// not on every frame. The layout and the tile's size don't change it either.
+let fitShapes = new WeakMap();
 function fitVal(el) {
+  const shape = el.innerHTML.replace(/\d/g, '0');
+  if (fitShapes.get(el) === shape || !el.offsetParent) return; // unchanged, or not shown in this layout
   const base = parseFloat(getComputedStyle(el.closest('.m')).getPropertyValue('--w')) || 1;
   const px = parseFloat(getComputedStyle(el).fontSize);
-  if (!px || !el.offsetParent) return; // tile not shown in this layout
+  if (!px) return;
   const em = el.getBoundingClientRect().width / px;
   const now = parseFloat(el.style.getPropertyValue('--w')) || base;
   const want = Math.max(base, Math.ceil(em * 20) / 20); // in steps of 0.05 em, so it settles
   if (Math.abs(want - now) >= 0.05) el.style.setProperty('--w', want.toFixed(2));
+  fitShapes.set(el, shape);
 }
+const FIT_IDS = ['v-time', 'v-dist', 'v-speed', 'v-split', 'v-strokes'];
+// the web font arriving (or failing) changes every width
+document.fonts?.addEventListener('loadingdone', () => { fitShapes = new WeakMap(); for (const id of FIT_IDS) fitVal($(id)); });
 function setStrokes(n) { const el = $('v-strokes'); el.textContent = n; fitVal(el); }
 
 // The two splits change a tenth with nearly every GPS fix, which is too busy to
@@ -87,7 +97,7 @@ function showSplits() {
   splitShown = performance.now(); splitElapsed = elapsed; splitKnown = speed !== null;
   $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
   $('v-split').innerHTML = P(split(splitSeconds(speed)));
-  for (const id of ['v-speed', 'v-split']) fitVal($(id));
+  fitVal($('v-speed')); fitVal($('v-split'));
 }
 function updateSplits(v) {
   splitLatest = v;
@@ -102,7 +112,7 @@ function show({ elapsed, rate, speed, dist }) {
   $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
   updateSplits({ elapsed, speed, dist });
   $('v-dist').textContent = Math.floor(dist);
-  for (const id of ['v-time', 'v-dist']) fitVal($(id));
+  fitVal($('v-time')); fitVal($('v-dist'));
 }
 
 function flashCatch() {
