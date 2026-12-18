@@ -1,0 +1,125 @@
+// The Publish menu on /dash. The publishing itself, the records this browser keeps
+// and the confirm step are shared with the app: ../js/publish.js.
+import { addToOpenData as addToOpen, askPublish, openDataCheck, openDataText, copyText, enabled, getPublished, publishOuting, shareLink, unpublishOuting } from '../js/publish.js';
+import { status, toast } from './open.js';
+import { $, S } from './state.js';
+import { outingStats } from './outing.js';
+import { totals } from '../js/format.js';
+
+const menu = $('publish-menu'), btn = $('publish');
+let pub = null;  // this outing's publication: { id, token, listed, url }, or null
+let busy = false;
+
+// Called whenever an outing opens: shows the button (not for the example or a
+// published outing opened by its link) and whether this one is published.
+export async function showPublish() {
+  const own = S.outing && !S.outing.example && !String(S.key || '').startsWith('pub:');
+  btn.hidden = !own || !enabled();
+  pub = null;
+  if (own && S.key) { try { pub = (await getPublished(S.key)) || null; } catch (e) {} }
+  mark();
+}
+function mark() {
+  btn.classList.toggle('on', Boolean(pub));
+  const t = pub ? (pub.listed ? 'Published to open data' : 'Shared by link') : 'Publish this outing';
+  btn.title = t; btn.setAttribute('aria-label', t);
+}
+
+export function setPublishMenu(open) {
+  if (open) fillMenu();
+  menu.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+  menu.style.right = '';
+  if (open) { const r = menu.getBoundingClientRect(); if (r.left < 8) menu.style.right = (r.left - 8) + 'px'; }
+}
+let armed = false; // Unpublish tapped once: tap again to unpublish
+function fillMenu() {
+  menu.textContent = '';
+  const item = (title, sub, fn, cls) => {
+    const b = document.createElement('button'); b.type = 'button';
+    if (cls) b.className = cls;
+    b.append(title);
+    if (sub) { const s = document.createElement('small'); s.textContent = sub; b.append(s); }
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
+    menu.append(b);
+  };
+  if (!pub) {
+    armed = false;
+    item('Publish to open data', 'Anonymized, public and listed in the open data catalog', () => { setPublishMenu(false); confirmPublish(true); });
+    item('Share by link', 'Anonymized and public, but only for people with the link', () => { setPublishMenu(false); confirmPublish(false); });
+    return;
+  }
+  const h = document.createElement('h3'); h.textContent = pub.listed ? 'Published to open data' : 'Shared by link'; menu.append(h);
+  item('Copy link', 'Opens this outing on strokerate.app/dash', () => { setPublishMenu(false); copy(shareLink(pub.id), 'Link copied'); });
+  if (!pub.listed) item('Add to open data', 'List it in the open data catalog too', () => { setPublishMenu(false); addToOpenData(); });
+  item(armed ? 'Tap again to unpublish' : 'Unpublish', 'Deletes it from strokerate.app. Copies people already downloaded stay theirs', (b) => {
+    if (!armed) { armed = true; fillMenu(); return; }
+    armed = false; setPublishMenu(false); unpublish();
+  }, 'danger');
+}
+
+async function copy(text, done) {
+  if (await copyText(text)) toast(done); else toast(text, 12000); // no clipboard here: show it to copy by hand
+}
+
+async function confirmPublish(listed) {
+  if (listed && S.files) {
+    const bad = await openDataCheck(S.files).catch(() => []);
+    if (bad.length) { toast(openDataText(bad), 9000); return; }
+  }
+  let check;
+  try { check = await askPublish(listed); } catch (e) { toast(e.message, 8000); return; }
+  if (check !== null) publish(listed, check);
+}
+
+async function publish(listed, check) {
+  if (busy || !S.outing || !S.key) return;
+  busy = true;
+  const key = S.key;
+  try {
+    // what the list shows if the outing later leaves this browser
+    const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+    const info = { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), line: totals({ distance_m: st.dist, sec: st.sec }) };
+    const rec = await publishOuting({ key, files: S.files, listed, check, info, onStep: status });
+    if (S.key === key) { pub = rec; mark(); }
+    if (listed) toast('Published to open data');
+    else await copy(shareLink(rec.id), 'Shared. The link is copied');
+  } catch (e) {
+    console.error(e);
+    toast('Publishing failed: ' + e.message, 8000);
+  } finally { busy = false; }
+}
+
+async function addToOpenData() {
+  if (!pub || busy) return;
+  busy = true;
+  const key = S.key;
+  try {
+    status('Adding to open data…');
+    const rec = await addToOpen(key, pub);
+    if (S.key === key) { pub = rec; mark(); }
+    toast('Added to open data');
+  } catch (e) { toast('That did not work: ' + e.message, 8000); }
+  finally { busy = false; }
+}
+
+function unpublish() { if (pub) unpublishRecord(S.key, pub); }
+
+// Also used by the home list, for outings published from here that are no longer
+// in this browser. Returns true once it is gone.
+export async function unpublishRecord(key, p) {
+  if (busy) return false;
+  busy = true;
+  try {
+    status('Unpublishing…');
+    await unpublishOuting(key, p);
+    if (S.key === key) { pub = null; mark(); }
+    toast('Unpublished. The link no longer works');
+    return true;
+  } catch (e) { toast('Unpublishing failed: ' + e.message, 8000); return false; }
+  finally { busy = false; }
+}
+export const copyLink = (id) => copy(shareLink(id), 'Link copied');
+
+btn.addEventListener('click', (e) => { e.stopPropagation(); setPublishMenu(menu.hidden); });
+document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) setPublishMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setPublishMenu(false); btn.focus(); } });

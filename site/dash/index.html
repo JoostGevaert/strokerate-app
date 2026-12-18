@@ -37,7 +37,7 @@
         <a role="tab" id="t-strokes" href="#strokes" aria-controls="tab-strokes" aria-selected="false">Stroke detection<small>Tune the detector against a reference</small></a>
       </nav>
       <a class="mi" href="../">Go to strokerate.app</a>
-      <a class="mi" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a>
+      <div class="mi-row"><a class="mi" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a><a class="mi gh" href="https://github.com/JoostGevaert/strokerate-app" target="_blank" rel="noopener" title="The code on GitHub" aria-label="The code on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a></div>
     </div>
   </div>
   <div class="summary">
@@ -54,9 +54,12 @@
       <button id="parquet" type="button" class="icon" title="Download this outing" aria-label="Download" aria-haspopup="true" aria-expanded="false" aria-controls="save-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
       <div class="menu" id="save-menu" hidden>
         <button type="button" data-get="parquet">Outing .parquet<small>Every sample and GPS fix, one GeoParquet file</small></button>
-        <button type="button" data-get="strokes">Per stroke (.csv)<small>One row per stroke, for a spreadsheet</small></button>
-        <button type="button" data-get="pieces">Per 500 m (.csv)<small>One row per 500 m, for a spreadsheet</small></button>
+        <button type="button" data-get="anon">Anonymized outing .parquet<small>The same, moved to Null Island on 1 Jan 1970</small></button>
+        <button type="button" data-get="strokes">Per stroke .csv<small>One row per stroke, for a spreadsheet</small></button>
+        <button type="button" data-get="pieces">Per 500 m .csv<small>One row per 500 m, for a spreadsheet</small></button>
       </div>
+      <button id="publish" type="button" class="icon" title="Publish this outing" aria-label="Publish this outing" aria-haspopup="true" aria-expanded="false" aria-controls="publish-menu" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5H6a4 4 0 0 1-.5-7.97A6 6 0 0 1 17.3 9 4.5 4.5 0 0 1 18 18.5h-1"/><path d="M12 20v-8m-3.5 3.5L12 12l3.5 3.5"/></svg></button>
+      <div class="menu" id="publish-menu" hidden></div>
     </div>
   </div>
   <input id="file" type="file" accept=".parquet" hidden>
@@ -66,7 +69,7 @@
 
 <section id="empty">
   <h1>Outing dashboard</h1>
-  <p>Look at a recorded outing: the GPS track, the accelerometer, what strokerate.app showed, and how the stroke detector reads it. Everything stays in this browser.</p>
+  <p>See an outing's track, splits, strokes and what strokerate.app showed.<br>Everything stays in this browser until you publish it.</p>
   <div class="drop" id="drop" tabindex="0">
     <b>Open an outing .parquet</b><br>
     <span class="hint">Tap to choose one, or drop it here</span>

@@ -72,7 +72,7 @@ export function parseMeta(text) {
   if (!j || typeof j !== 'object') return {};
   const str = (v) => (typeof v === 'string' ? v.slice(0, 300) : undefined);
   const nr = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
-  return { id: str(j.id), startedAt: str(j.startedAt), endedAt: str(j.endedAt), ua: str(j.ua), source: str(j.source), strokes: nr(j.strokes), distance_m: nr(j.distance_m) };
+  return { id: str(j.id), startedAt: str(j.startedAt), endedAt: str(j.endedAt), ua: str(j.ua), source: str(j.source), strokes: nr(j.strokes), distance_m: nr(j.distance_m), ...(str(j.boat) ? { boat: str(j.boat) } : {}) };
 }
 
 // Picks motion/gps/outing files out of a list of { name, text() } by name or header.
@@ -95,7 +95,7 @@ export async function readFiles(files) {
 }
 
 // Runs a detector over the motion data and keeps a trace of what it saw.
-// Works with the catch detector (stroke-catch.js), the peak detector (stroke.js) and the old one.
+// Works with the catch detector (stroke-detector.js), the peak detector (stroke-peak.js) and the old one.
 export function runDetector(Detector, m, options = {}, { linear = true, oldMinPeak = 0.35 } = {}) {
   const d = new Detector(options);
   const n = m.n;

@@ -1,11 +1,13 @@
 // Wires the sensors to the display: an outing starts on a tap of Start and
 // stops on a one-second hold. During an outing every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
-import { CatchDetector } from './stroke-catch.js';
+import { StrokeDetector } from './stroke-detector.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listOutings, deleteOuting } from './recorder.js';
+import { outingTools } from './outing-tools.js';
+import { BOATS, BOAT_CODES, boatText } from './boats.js';
 
 const $ = (id) => document.getElementById(id);
 const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
@@ -142,17 +144,18 @@ async function keepAwake() {
 }
 
 async function start() {
+  if (!boat) { askBoat(); return; } // every outing has its boat
   if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
     let res = 'denied';
     try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
     if (res !== 'granted') warn('Motion is blocked: no stroke rate.', 'motion');
   }
-  detector = new CatchDetector();
+  detector = new StrokeDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
   strokes = 0; gotMotion = false;
   setStrokes(0);
   startedAt = now();
-  try { await recorder.start({ source: 'app' }); }
+  try { await recorder.start({ source: 'app', ...(boat ? { boat } : {}) }); }
   catch (e) { toast('This browser blocks storage here, so the outing will not be saved.', 0); }
   window.addEventListener('devicemotion', onMotion);
   if ('geolocation' in navigator) watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
@@ -211,36 +214,96 @@ stopBtn.addEventListener('pointerdown', () => {
 stopBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start(); });
 
+// ---------- the boat ----------
+// Saved with each outing (and kept when it is published). Remembered for the
+// next outing; changing it while recording changes the outing being recorded.
+// Start asks for it the first time: an outing always has a boat.
+let boat = null;
+const REPLAY_BOAT = window.parent !== window && new URLSearchParams(location.search).has('replay');
+try { if (!REPLAY_BOAT) boat = localStorage.getItem('strokerate-boat'); } catch (e) {}
+if (!BOAT_CODES.includes(boat)) boat = null;
+function drawBoats() {
+  const box = $('boats'); box.textContent = '';
+  for (const [code, name] of BOATS) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn';
+    b.setAttribute('aria-pressed', String(code === boat));
+    b.disabled = REPLAY_BOAT; // replaying on /dash: the outing's own boat, not changeable
+    b.append(code === 'other' ? 'Other' : code);
+    if (name && code !== 'other') { const sm = document.createElement('small'); sm.textContent = name; b.append(sm); }
+    b.onclick = (e) => {
+      e.stopPropagation();
+      boat = code;
+      try { localStorage.setItem('strokerate-boat', boat); } catch (err) {}
+      if (recorder.s) recorder.s.boat = boat;
+      $('boats').classList.remove('ask');
+      drawBoats();
+    };
+    box.append(b);
+  }
+}
+drawBoats();
+function askBoat() {
+  if ($('sheet').hidden) $('gear').click();
+  $('boats').classList.add('ask');
+  $('boats').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  toast('Pick your boat first, then tap Start', 5000);
+}
+
 // ---------- outings in the settings sheet ----------
+// Each finished outing: View (on the dashboard) on the left; Download, Publish and
+// Delete as icons on the right (outing-tools.js, the same as on /dash). The
+// publishing code loads only when the list is drawn, so the rowing screen never waits for it.
+const tools = outingTools({ toast });
 let armed = null;
+
 async function renderOutings() {
   let list = [];
   try { list = await listOutings(); } catch (e) { return; }
+  const lib = await tools.loadPub();
+  const on = lib && lib.enabled();
+  let pubs = [];
+  if (on) { try { pubs = await lib.listPublished(); } catch (e) {} }
+  const pubOf = new Map(pubs.map((p) => [p.key, p]));
+  const ids = new Set(list.map((x) => x.id));
+  const gone = pubs.filter((p) => !ids.has(p.key) && !p.key.startsWith('file:')).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
+  tools.closePop();
   const ul = $('outings'); ul.textContent = '';
-  $('no-outings').hidden = list.length > 0;
-  for (const x of list) {
+  $('no-outings').hidden = list.length + gone.length > 0;
+  const item = (title, line, status) => {
     const li = document.createElement('li');
     const head = document.createElement('div');
-    const b = document.createElement('b');
-    const st = new Date(x.startedAt);
-    b.textContent = when(st);
-    const meta = document.createElement('div'); meta.className = 'meta';
-    meta.textContent = x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00' : (startedAt ? 'recording' : 'interrupted');
+    const b = document.createElement('b'); b.textContent = title;
+    const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = line;
     head.append(b, meta);
+    if (status) { const st = document.createElement('div'); st.className = 'meta pub'; st.textContent = status; head.append(st); }
     const row = document.createElement('div'); row.className = 'actions';
-    const mk = (label, fn) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = label; btn.onclick = fn; row.append(btn); return btn; };
-    if (!(startedAt && !x.endedAt)) {
-      // View opens the outing in the dashboard (same site, so it reads the same
-      // phone storage); the downloads are there.
-      const view = document.createElement('a'); view.className = 'btn'; view.textContent = 'View';
-      view.href = 'dash/?outing=' + encodeURIComponent(x.id);
-      row.append(view);
-      mk(armed === x.id ? 'Tap again to delete' : 'Delete', async () => {
-        if (armed !== x.id) { armed = x.id; renderOutings(); return; }
-        armed = null; await deleteOuting(x.id); renderOutings();
-      });
-    }
     li.append(head, row); ul.append(li);
+    return row;
+  };
+  const viewLink = (href) => { const a = document.createElement('a'); a.className = 'btn'; a.textContent = 'View'; a.href = href; return a; };
+  const box = () => { const t = document.createElement('div'); t.className = 'tools'; return t; };
+  for (const x of list) {
+    const st = new Date(x.startedAt);
+    const rec = pubOf.get(x.id);
+    const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00'].filter(Boolean).join(' · ') : '';
+    const row = item(when(st), x.endedAt ? line : (startedAt ? 'recording' : 'interrupted'), on ? lib.publishedText(rec) : '');
+    if (startedAt && !x.endedAt) continue;
+    // View opens the outing in the dashboard (same site, so it reads the same phone storage)
+    row.append(viewLink('dash/?outing=' + encodeURIComponent(x.id)));
+    const t = box(); row.append(t);
+    const getFiles = async () => (await import('./recorder.js')).outingFiles(x);
+    t.append(tools.download({ getFiles }));
+    if (on) t.append(tools.publish(lib, { key: x.id, rec, getFiles, info: { startedAt: x.startedAt, line }, redraw: renderOutings }));
+    t.append(tools.bin({ armed: armed === x.id, published: Boolean(rec),
+      arm: () => { armed = x.id; renderOutings(); },
+      remove: async () => { armed = null; await deleteOuting(x.id); renderOutings(); } }));
+  }
+  // published from this phone, then deleted here: the public copy is all that is left
+  for (const p of gone) {
+    const row = item(p.startedAt ? when(new Date(p.startedAt)) : 'Published outing', p.line || '', lib.publishedText(p) + ' · no longer on this phone');
+    row.append(viewLink('dash/?pub=' + encodeURIComponent(p.id)));
+    const t = box(); row.append(t);
+    t.append(tools.publish(lib, { key: p.key, rec: p, redraw: renderOutings }));
   }
 }
 
@@ -256,6 +319,8 @@ if (REPLAY) {
     show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0 });
     setStrokes(finite(d.strokes) ?? 0);
     if (d.catch === true) flashCatch();
+    const b = BOAT_CODES.includes(d.boat) ? d.boat : null;
+    if (b !== boat) { boat = b; drawBoats(); }
   });
   window.parent.postMessage({ type: 'strokerate-ready' }, '*');
 } else {

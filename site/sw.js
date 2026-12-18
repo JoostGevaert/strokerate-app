@@ -15,13 +15,20 @@ const SHELL = [
   'index.html',
   'record/',
   'js/app.js',
-  'js/stroke-catch.js',
+  'js/stroke-detector.js',
   'js/rate.js',
   'js/speed.js',
   'js/format.js',
   'js/recorder.js',
   'js/zip.js',
   'js/parquet.js',
+  'js/anonymize.js',
+  'js/publish.js',
+  'js/boats.js',
+  'js/names.js',
+  'js/summary.js',
+  'js/outing-tools.js',
+  'dash/files.js',
   'vendor/hyparquet/hyparquet.js',
   'js/help.js',
   'manifest.webmanifest',
@@ -95,6 +102,11 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Other origins (the web fonts): cache first.
+  // Published sessions, the publish service and Turnstile: always the network,
+  // so the list of open data and an unpublished file are never served stale.
+  const host = new URL(req.url).hostname;
+  if (/(^|\.)strokerate\.app$/.test(host) || host === 'challenges.cloudflare.com') return;
+
+  // Other origins (the web fonts, map tiles): cache first.
   e.respondWith(fromCache(req).then((hit) => hit || fetchAndCache(req)));
 });

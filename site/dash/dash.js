@@ -15,6 +15,7 @@ import { renderKey, trackColor } from './map.js';
 import { openFile, openMenu, route, setOpenMenu } from './open.js';
 import { follow, jumpStroke, placeClock, seek, setPlay } from './playback.js';
 import { saveCsv, saveMenu, saveParquet, setSaveMenu } from './save.js';
+import './publish.js';
 import { $, FILL, K, KEYS, S, stored } from './state.js';
 import { setTable } from './tables.js';
 import { buildParams, loadParams, saveParams } from './tuning.js';
@@ -62,7 +63,7 @@ $('copy').addEventListener('click', async () => {
   const changed = PARAMS.filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (default ${DEFAULTS[k]})`);
   const s = S.tuned ? score(S.tuned, S.ref, S.speed.dist[S.speed.dist.length - 1]) : null;
   const text = [
-    S.kind === 'catch' ? 'Detector: at the catch (stroke-catch.js).' : 'Detector: at the peak (stroke.js, PR 12).',
+    S.kind === 'catch' ? 'Detector: at the catch (stroke-detector.js).' : 'Detector: at the peak (stroke-peak.js, PR 12).',
     changed.length ? changed.join('\n') : 'Default values.',
     S.linear ? '' : 'Without the browser\'s gravity-free acceleration.',
     s ? `Result: ${s.strokes} strokes, ${s.mPerStroke.toFixed(1)} m/stroke, ${Math.round(s.within * 100)}% within 1.5 spm of the reference.` : '',
@@ -101,7 +102,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !saveMen
 for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click', () => {
   setSaveMenu(false);
   if (!S.outing) return;
-  if (b.dataset.get === 'parquet') saveParquet(S.files); else saveCsv(b.dataset.get);
+  if (b.dataset.get === 'parquet') saveParquet(S.files);
+  else if (b.dataset.get === 'anon') saveParquet(S.files, true);
+  else saveCsv(b.dataset.get);
 });
 window.addEventListener('popstate', route);
 menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });

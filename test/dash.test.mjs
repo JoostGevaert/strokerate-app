@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { parseMotion, parseGps, parseMeta, runDetector, replaySpeed, referenceRate, rateAt, score } from '../site/dash/outing.js';
-import { StrokeDetector, DEFAULTS } from '../site/js/stroke.js';
+import { PeakDetector, DEFAULTS } from '../site/js/stroke-peak.js';
 import { StrokeDetector as OldDetector } from '../site/dash/stroke-v0.js';
 
 const csv = gunzipSync(readFileSync(new URL('./fixtures/2026-12-16-rate18.csv.gz', import.meta.url))).toString();
@@ -11,8 +11,8 @@ const csv = gunzipSync(readFileSync(new URL('./fixtures/2026-12-16-rate18.csv.gz
 test('the dashboard replays the same strokes as the detector on its own', () => {
   const m = parseMotion(csv);
   assert.ok(m.n > 15000);
-  const run = runDetector(StrokeDetector, m);
-  const d = new StrokeDetector();
+  const run = runDetector(PeakDetector, m);
+  const d = new PeakDetector();
   let n = 0;
   for (let i = 0; i < m.n; i++) {
     const s = { t: m.t[i], ax: m.gx[i], ay: m.gy[i], az: m.gz[i] };
@@ -25,9 +25,9 @@ test('the dashboard replays the same strokes as the detector on its own', () => 
 
 test('options change the detector, and no options means the defaults', () => {
   const m = parseMotion(csv);
-  const a = runDetector(StrokeDetector, m, {});
-  const b = runDetector(StrokeDetector, m, { ...DEFAULTS });
-  const c = runDetector(StrokeDetector, m, { MIN_PEAK: 5 });
+  const a = runDetector(PeakDetector, m, {});
+  const b = runDetector(PeakDetector, m, { ...DEFAULTS });
+  const c = runDetector(PeakDetector, m, { MIN_PEAK: 5 });
   assert.equal(a.strokes.length, b.strokes.length);
   assert.ok(c.strokes.length < a.strokes.length / 4);
   assert.ok(runDetector(OldDetector, m).strokes.length > 0);
@@ -35,7 +35,7 @@ test('options change the detector, and no options means the defaults', () => {
 
 test('the reference rate finds 18 spm in the steady excerpt', () => {
   const m = parseMotion(csv);
-  const run = runDetector(StrokeDetector, m);
+  const run = runDetector(PeakDetector, m);
   const ref = referenceRate(m.t, run.x);
   const mid = ref.spm.filter(Number.isFinite).sort((a, b) => a - b);
   assert.ok(Math.abs(mid[mid.length >> 1] - 18) < 1.5, `median ${mid[mid.length >> 1]}`);
@@ -79,7 +79,7 @@ test('stroke cycle: catch, drive, release, recovery on real data', async () => {
   const { strokePhases, rhythm } = await import('../site/dash/outing.js');
   for (const [name, lo, hi] of [['2026-12-16-rate18', 1.4, 2.2], ['2026-12-16-rate24', 1.0, 1.6]]) {
     const m = parseMotion(gunzipSync(readFileSync(new URL('./fixtures/' + name + '.csv.gz', import.meta.url))).toString());
-    const run = runDetector(StrokeDetector, m);
+    const run = runDetector(PeakDetector, m);
     const { phases } = strokePhases(m, run);
     const r = rhythm(phases.filter((p) => p.catch > 15000));
     assert.ok(r.drive > 0.8 && r.drive < 1.4, `${name} drive ${r.drive}`);

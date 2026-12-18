@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSpeedCoach, synthesize, trackAt, COURSE, COURSE_M } from '../tools/synth-outing.mjs';
-import { CatchDetector } from '../site/js/stroke-catch.js';
+import { StrokeDetector } from '../site/js/stroke-detector.js';
 import { csvColumns } from '../site/js/parquet.js';
 
 // A SpeedCoach-shaped export: 60 strokes at 20 spm, a 20 s rest, 60 at 26 spm.
@@ -44,7 +44,7 @@ test("the app's catch detector finds the synthetic strokes on the catch", () => 
   const { motion, gps, meta } = synthesize(sc, { seed: 7, startMs: 0 });
   assert.equal(meta.strokes, 120);
   const m = csvColumns(motion, ['t_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz']);
-  const d = new CatchDetector();
+  const d = new StrokeDetector();
   const found = [];
   for (let i = 0; i < m.rows; i++) {
     d.push({ t: m.t_ms[i], ax: m.gx[i], ay: m.gy[i], az: m.gz[i], lx: m.ax[i], ly: m.ay[i], lz: m.az[i] });

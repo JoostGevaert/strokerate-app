@@ -53,6 +53,9 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu a:hover { background: var(--panel); }
 .menu a:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .menu .mi { font-weight: 500; color: var(--dim); }
+#meta .boat { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; color: var(--fg); }
+.menu .mi-row { display: flex; } .menu .mi-row .mi:first-child { flex: 1; }
+.menu .mi.gh { width: auto; display: grid; place-items: center; padding: 8px 12px; } .menu .mi.gh svg { width: 20px; height: 20px; }
 .menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; font-weight: 600; }
 .menu button small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
 .menu button:hover { background: var(--panel); color: var(--fg); }
@@ -60,11 +63,18 @@ header svg { width: 16px; height: 16px; flex: none; }
 .pick-menu { max-height: min(70vh, 520px); overflow: auto; max-width: calc(100vw - 16px); }
 .pick-menu #open-list:not(:empty) { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 .pick-menu #open-example:not(:empty) { padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); }
+.pick-menu .scroll5 { max-height: calc(5 * 3.6em); overflow-y: auto; overscroll-behavior: contain; }
 .pick-menu h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .menu button[aria-current="true"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
 .menu button.mi { font-weight: 500; }
 @media (pointer: coarse) { #open-file small { display: none; } } /* no dropping on a phone */
 .save .menu { left: auto; right: 0; min-width: 0; max-width: calc(100vw - 16px); }
+.save .menu h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
+.menu button.danger:hover { color: #ff6b6b; }
+/* published: the cloud turns the display color, with a dot */
+#publish { position: relative; }
+#publish.on { color: var(--fg); }
+#publish.on::after { content: ""; position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--bg); }
 .summary { margin-left: auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
 #open { display: flex; align-items: center; gap: 6px; background: none; border-color: transparent; padding: 6px 8px; font: 600 17px var(--ui); white-space: nowrap; }
 #open:hover { border-color: var(--line); background: var(--panel); }
@@ -106,7 +116,7 @@ h2:has(.info) { display: inline-flex; align-items: center; gap: 4px; }
 #tip { position: fixed; z-index: var(--z-tip); max-width: min(340px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--text); font: 400 13px/1.45 var(--ui); text-transform: none; letter-spacing: 0; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); }
 
 /* ---------- empty state ---------- */
-#empty { max-width: 640px; margin: 8vh auto; padding: 0 20px; text-align: center; }
+#empty { max-width: 640px; margin: 3vh auto 8vh; padding: 0 20px; text-align: center; }
 #empty h1 { font-size: 26px; margin: 0 0 6px; }
 #empty p { color: var(--dim); }
 .drop {
@@ -118,6 +128,20 @@ body.dragging .drop { border-color: var(--fg); color: var(--fg); }
 .outings-list li span { flex: 1; color: var(--dim); }
 .outings-list li b { color: var(--text); display: block; }
 .outings-list li .file { display: block; font-size: 12px; overflow-wrap: anywhere; }
+/* Download, Publish and Delete on each outing (js/outing-tools.js, as in the app) */
+.outings-list li { position: relative; }
+.outings-list .tools { display: flex; gap: 6px; }
+button.tool { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--text); position: relative; }
+button.tool svg { width: 18px; height: 18px; }
+button.tool.on { color: var(--fg); border-color: var(--fg); }
+button.tool.on::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--fg); }
+button.tool.armed { width: auto; padding: 5px 12px; color: #ff6b6b; border-color: #ff6b6b; }
+.outings-list .pop { position: absolute; right: 0; top: calc(100% - 4px); z-index: var(--z-menu); min-width: 250px; padding: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
+.outings-list .pop h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
+.outings-list .pop button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; font-weight: 600; }
+.outings-list .pop button small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
+.outings-list .pop button:hover { background: var(--panel); color: var(--fg); }
+.outings-list .pop button.danger:hover { color: #ff6b6b; }
 .list-head { margin: 22px 0 -10px; text-align: left; }
 
 /* ---------- dashboard ---------- */
@@ -377,6 +401,6 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 @media (max-width: 599px) { #tab-outing .c-cycle { order: 2; } #tab-outing .dock { order: 3; } }
 @media (max-width: 480px) {
   .card { padding: 10px; border-radius: 12px; }
-  #empty { margin-top: 4vh; }
+  #empty { margin-top: 2vh; }
   .drop { padding: 30px 14px; }
 }

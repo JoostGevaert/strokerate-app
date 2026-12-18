@@ -10,7 +10,7 @@
 // round(median(rate_spm), 1) AS rate FROM 'strokes.csv' GROUP BY ALL ORDER BY 1;
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { CatchDetector } from '../site/js/stroke-catch.js';
+import { StrokeDetector } from '../site/js/stroke-detector.js';
 import { parquetOutingFiles } from '../site/js/parquet.js';
 
 const file = process.argv.find((a, i) => i > 1 && !a.startsWith('--'));
@@ -26,7 +26,7 @@ if (/\.parquet$/i.test(file)) {
 const [head, ...lines] = text.trim().split('\n');
 const col = Object.fromEntries(head.split(',').map((h, i) => [h, i]));
 
-const d = new CatchDetector();
+const d = new StrokeDetector();
 let t0 = null;
 const out = ['t_s,rate_spm'];
 for (const line of lines) {

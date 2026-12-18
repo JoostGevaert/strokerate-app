@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { CatchDetector, DEFAULTS } from '../site/js/stroke-catch.js';
-import { StrokeDetector } from '../site/js/stroke.js';
+import { StrokeDetector, DEFAULTS } from '../site/js/stroke-detector.js';
+import { PeakDetector } from '../site/js/stroke-peak.js';
 import { parseMotion, runDetector, strokePhases, matchStrokes } from '../site/dash/outing.js';
 
 const dir = new URL('./fixtures/', import.meta.url);
@@ -17,7 +17,7 @@ for (const name of ['2026-12-16-rate24', '2026-12-16-rate18']) {
   const scored = (run) => [...run.strokes].filter((t) => t / 1000 >= ref.from_s && t / 1000 < ref.to_s);
 
   for (const linear of [true, false]) {
-    const run = runDetector(CatchDetector, m, DEFAULTS, { linear });
+    const run = runDetector(StrokeDetector, m, DEFAULTS, { linear });
     const label = linear ? '' : ' (without gravity-free acceleration)';
 
     test(`${name}${label}: catch count within 3% of the strokes rowed`, () => {
@@ -35,8 +35,8 @@ for (const name of ['2026-12-16-rate24', '2026-12-16-rate18']) {
   // The point of this detector: it always counts at the same moment. The
   // offline stroke phases (worked out with hindsight) give the catch.
   test(`${name}: the count lands on the catch, and the forward direction never flips`, () => {
-    const run = runDetector(CatchDetector, m, DEFAULTS);
-    const { phases } = strokePhases(m, runDetector(StrokeDetector, m));
+    const run = runDetector(StrokeDetector, m, DEFAULTS);
+    const { phases } = strokePhases(m, runDetector(PeakDetector, m));
     const catches = phases.map((p) => p.catch);
     const mine = scored(run);
     const { both } = matchStrokes(mine, catches, 350);
@@ -50,7 +50,7 @@ for (const name of ['2026-12-16-rate24', '2026-12-16-rate18']) {
 test('catch detector: a clean synthetic stroke pattern', () => {
   // 24 spm: a sharp dip at the catch, a push 0.8 s later, a slow recovery
   const T = 2500, hz = 60, out = [];
-  const d = new CatchDetector();
+  const d = new StrokeDetector();
   for (let i = 0; i < 60 * hz; i++) {
     const t = i * 1000 / hz, ph = (t % T) / 1000;
     const acc = -4 * Math.exp(-(((ph - 0.1) / 0.12) ** 2)) + 2.5 * Math.exp(-(((ph - 0.8) / 0.3) ** 2)) - 0.3;

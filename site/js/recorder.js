@@ -46,6 +46,19 @@ export function db() {
 const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
+// Chunks are stored gzipped (about a third of the CSV text: ~4 MB an hour of
+// rowing instead of ~11) where the browser can (CompressionStream: Chrome 80,
+// Safari 16.4, Firefox 113); else, and in outings saved before, as plain text.
+const GZ = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+async function chunk(outing, kind, text) {
+  if (!GZ) return { outing, kind, text };
+  try {
+    const gz = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    return { outing, kind, gz };
+  } catch (e) { return { outing, kind, text }; }
+}
+const unzipChunk = (c) => (c.gz ? new Response(new Blob([c.gz]).stream().pipeThrough(new DecompressionStream('gzip'))).blob() : c.text);
+
 export const num = (x, n) => (x === null || x === undefined || Number.isNaN(x)) ? '' : (n === undefined ? String(x) : x.toFixed(n));
 
 export class Recorder {
@@ -68,10 +81,12 @@ export class Recorder {
     const m = this.m, g = this.g, snap = Object.assign({}, this.s);
     this.m = []; this.g = [];
     this.chain = this.chain.then(async () => {
+      const mc = m.length ? await chunk(snap.id, 'motion', m.join('\n')) : null;
+      const gc = g.length ? await chunk(snap.id, 'gps', g.join('\n')) : null;
       const d = await db();
       const tx = d.transaction(['chunks', 'outings'], 'readwrite');
-      if (m.length) tx.objectStore('chunks').add({ outing: snap.id, kind: 'motion', text: m.join('\n') });
-      if (g.length) tx.objectStore('chunks').add({ outing: snap.id, kind: 'gps', text: g.join('\n') });
+      if (mc) tx.objectStore('chunks').add(mc);
+      if (gc) tx.objectStore('chunks').add(gc);
       tx.objectStore('outings').put(snap);
       await done(tx);
     }).catch((e) => this.onError(e));
@@ -110,9 +125,10 @@ export async function deleteOuting(id) {
 export async function outingFiles(outing) {
   const d = await db();
   const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(outing.id)));
+  const plain = await Promise.all(chunks.map(unzipChunk)); // Blobs or strings, in order
   const parts = (head, k) => {
     const out = [head];
-    for (const c of chunks) if (c.kind === k) out.push('\n', c.text);
+    chunks.forEach((c, i) => { if (c.kind === k) out.push('\n', plain[i]); });
     out.push('\n');
     return out;
   };

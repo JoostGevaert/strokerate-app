@@ -7,15 +7,21 @@ const DB_NAME = 'strokerate-dash';
 let dbp = null;
 function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
-    const r = indexedDB.open(DB_NAME, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' });
+    const r = indexedDB.open(DB_NAME, 2);
+    r.onupgradeneeded = () => {
+      const names = r.result.objectStoreNames;
+      if (!names.contains('files')) r.result.createObjectStore('files', { keyPath: 'id' });
+      // sessions this browser published (publish.js): { key, id, token, listed, url, at },
+      // keyed by the session's key (its recording id, or "file:<id>")
+      if (!names.contains('published')) r.result.createObjectStore('published', { keyPath: 'key' });
+    };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
   return dbp;
 }
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-const store = async (mode) => (await db()).transaction('files', mode).objectStore('files');
+const store = async (mode, name = 'files') => (await db()).transaction(name, mode).objectStore(name);
 
 // The same file opened twice is kept once: its name, size and date make the id.
 export const fileId = (f) => [f.name, f.size, f.lastModified || 0].join(':');
@@ -43,3 +49,9 @@ export async function getFile(id) {
 export async function forgetFile(id) {
   await req((await store('readwrite')).delete(id));
 }
+
+// Publications: the id and delete token the publish service gave for a session.
+export async function getPublished(key) { return req((await store('readonly', 'published')).get(key)); }
+export async function keepPublished(key, rec) { await req((await store('readwrite', 'published')).put({ ...rec, key })); }
+export async function forgetPublished(key) { await req((await store('readwrite', 'published')).delete(key)); }
+export async function listPublished() { return req((await store('readonly', 'published')).getAll()); }

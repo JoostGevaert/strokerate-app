@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { StrokeDetector } from '../site/js/stroke.js';
+import { PeakDetector } from '../site/js/stroke-peak.js';
 
 // Seeded random numbers so failures repeat.
 function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -25,7 +25,7 @@ function rotation(r) {
 
 // Simulate `secs` of rowing at `spm` and return the detector's result.
 function row({ spm, secs = 90, seed = 1, hz = 60, noise = 0.3, withLinear = false, jitter = 0.03 }) {
-  const r = rng(seed), R = rotation(r), d = new StrokeDetector();
+  const r = rng(seed), R = rotation(r), d = new PeakDetector();
   const gauss = () => (r() + r() + r() + r() - 2) * 0.87;
   let t = 0, p = 0, period = 60 / spm, strokes = 0;
   const rates = [];
@@ -68,7 +68,7 @@ test('uses acceleration without gravity when the browser gives it', () => {
 });
 
 test('no strokes when the boat sits still in waves', () => {
-  const r = rng(9), d = new StrokeDetector();
+  const r = rng(9), d = new PeakDetector();
   let n = 0;
   for (let i = 0; i < 60 * 60; i++) {
     const t = i / 60;
