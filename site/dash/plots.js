@@ -29,6 +29,19 @@ const xAxis = () => axis({
   },
   values: (u, splits) => splits.map((v) => (v < 0 ? '' : fmtT(v))),
 });
+// The hover crosshair and dots are for a mouse. A tap on a touch screen also sends
+// mouse events, and nothing ever "leaves" after it, so the dots would stay stuck where
+// you tapped, next to the playhead. uPlot only sees mouse events that come from a mouse.
+let lastPointer = 'mouse';
+for (const ev of ['pointerdown', 'pointermove']) addEventListener(ev, (e) => { lastPointer = e.pointerType; }, { capture: true, passive: true });
+const fromMouse = (ev) => ev === 'mouseleave' || ev === 'mouseup' || ev === 'dblclick';
+const mouseOnly = Object.fromEntries(['mousedown', 'mouseup', 'mousemove', 'mouseenter', 'mouseleave', 'dblclick', 'click'].map((ev) => [ev,
+  (u, targ, handler) => (e) => { if (fromMouse(ev) || lastPointer !== 'touch') handler(e); }]));
+// After a touch, hide any crosshair that is showing (readouts fall back to the playhead).
+function hideCursorOnTouch(u) {
+  u.over.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') u.setCursor({ left: -10, top: -10 }); });
+}
+
 export const winAround = (atMs) => {
   const c = atMs / 1000, h = S.win / 2;
   return { min: c - h, max: c + h };
@@ -180,7 +193,7 @@ export function buildPlots() {
   S.plots.overview = new uPlot({
     width: width(ov), height: plotHeight(ov, 'overview'),
     legend: { show: false }, // the readout under the plot names the lines (ovReadout)
-    cursor: { drag: { x: false, y: false }, points: { size: 8 } }, // dots on the lines under the mouse
+    cursor: { bind: mouseOnly, drag: { x: false, y: false }, points: { size: 8 } }, // dots on the lines under the mouse
     scales: { x: { time: false, range: () => S.ovView || [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
     series: [
       {},
@@ -191,7 +204,7 @@ export function buildPlots() {
     hooks: { draw: [playheadHook], setCursor: [() => ovReadout()] },
   }, [sec, tunedGrid, splitGrid(n)], ov);
   S.ovView = null; $('ov-reset').hidden = true;
-  clickToSeek(S.plots.overview, true);
+  hideCursorOnTouch(S.plots.overview); clickToSeek(S.plots.overview, true);
   zoomable(S.plots.overview, n - 1);
 
   // Outing tab: the average stroke around the playhead
@@ -214,7 +227,7 @@ export function buildPlots() {
   S.plots.compare = new uPlot({
     width: width(cm), height: plotHeight(cm, 'overview'),
     legend: { live: false },
-    cursor: { drag: { x: false, y: false }, points: { show: false } },
+    cursor: { bind: mouseOnly, drag: { x: false, y: false }, points: { show: false } },
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] } },
     series: [
       {},
@@ -236,14 +249,14 @@ export function buildPlots() {
       }],
     },
   }, [sec, rateGrid(S.old), refGrid, tunedGrid], cm);
-  clickToSeek(S.plots.compare, true);
+  hideCursorOnTouch(S.plots.compare); clickToSeek(S.plots.compare, true);
 
   // detail: fore-aft signal, thresholds, strokes
   const det = $('detail');
   const old = nulls(S.old.x);
   S.plots.detail = new uPlot({
     width: width(det), height: plotHeight(det, 'detail'),
-    cursor: { sync: { key: 'detail' }, drag: { x: true, y: false } },
+    cursor: { bind: mouseOnly, sync: { key: 'detail' }, drag: { x: true, y: false } },
     scales: { x: { time: false }, y: { range: zeroMid } },
     legend: { live: true },
     series: [
@@ -268,7 +281,7 @@ export function buildPlots() {
       }],
     },
   }, [S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg), old], det);
-  clickToSeek(S.plots.detail);
+  hideCursorOnTouch(S.plots.detail); clickToSeek(S.plots.detail);
 
   // raw accelerometer
   const m = S.outing.motion;
@@ -276,7 +289,7 @@ export function buildPlots() {
   const rp = $('rawplot');
   S.plots.raw = new uPlot({
     width: width(rp), height: plotHeight(rp, 'raw'),
-    cursor: { sync: { key: 'detail' }, drag: { x: false, y: false } },
+    cursor: { bind: mouseOnly, sync: { key: 'detail' }, drag: { x: false, y: false } },
     scales: { x: { time: false }, y: lin ? { range: zeroMid } : {} },
     series: [
       { label: 'time', value: timeVal },
@@ -287,7 +300,7 @@ export function buildPlots() {
     axes: [xAxis(), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
     hooks: { draw: [playheadHook] },
   }, [S.xs, nulls(lin ? m.lx : m.gx), nulls(lin ? m.ly : m.gy), nulls(lin ? m.lz : m.gz)], rp);
-  clickToSeek(S.plots.raw);
+  hideCursorOnTouch(S.plots.raw); clickToSeek(S.plots.raw);
 }
 
 // Tuned strokes as dots on the smoothed signal, old strokes as ticks at the bottom.
