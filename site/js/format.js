@@ -10,7 +10,7 @@ export function split(sec) {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
-// An outing in a list: "11.88 km · 1:11:10 · 2:37.6 /500m". Leaves out what isn't known.
+// An outing in a list: "11.88 km · 1:11:10 · 2:35.1 /500m". Leaves out what isn't known.
 // split_s: the average split while rowing (rests left out, as on the dashboard),
 // where known; otherwise time / distance (older outings).
 export function totals({ distance_m, sec, split_s } = {}) {

@@ -158,7 +158,7 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
 // rate: { maxGap (s), strokes }, the detector's own MAX_GAP and RATE_STROKES.
 export function replaySpeed(fixes, t0, t1, stepMs = 250, catches = [], rate = {}) {
   const n = Math.max(1, Math.ceil((t1 - t0) / stepMs) + 1);
-  const speed = new Float32Array(n), dist = new Float32Array(n);
+  const speed = new Float32Array(n), dist = new Float32Array(n), rowSec = new Float32Array(n), rowDist = new Float32Array(n);
   const tr = new SpeedTracker(); tr.counting = true;
   const rater = new StrokeRate(rate);
   let j = 0, c = 0;
@@ -168,9 +168,9 @@ export function replaySpeed(fixes, t0, t1, stepMs = 250, catches = [], rate = {}
     while (c < catches.length && catches[c] <= t) rater.stroke(catches[c++]);
     const v = strokeSpeed(tr, rater.times, t, rater.maxGap);
     speed[i] = v === null ? NaN : v;
-    dist[i] = tr.distance;
+    dist[i] = tr.distance; rowSec[i] = tr.rowSec; rowDist[i] = tr.rowDist;
   }
-  return { t0, stepMs, speed, dist };
+  return { t0, stepMs, speed, dist, rowSec, rowDist };
 }
 
 // Offline reference rate: autocorrelation of a fore-aft signal over 20 s
@@ -255,12 +255,12 @@ export function matchStrokes(a, b, tol = 400) {
 
 // ---------------- what a rower wants to know ----------------
 // Distance (m) at time t from the replayed speed, linear between steps.
-export function distAt(sp, t) {
-  const f = (t - sp.t0) / sp.stepMs, n = sp.dist.length;
-  if (f <= 0) return sp.dist[0];
-  if (f >= n - 1) return sp.dist[n - 1];
+export function distAt(sp, t, arr = sp.dist) {
+  const f = (t - sp.t0) / sp.stepMs, n = arr.length;
+  if (f <= 0) return arr[0];
+  if (f >= n - 1) return arr[n - 1];
   const i = Math.floor(f);
-  return sp.dist[i] + (sp.dist[i + 1] - sp.dist[i]) * (f - i);
+  return arr[i] + (arr[i + 1] - arr[i]) * (f - i);
 }
 // First time (ms) the distance reaches d, or null.
 function timeAtDist(sp, d) {
@@ -282,25 +282,18 @@ function rowingRate(strokes, i0, i1, maxGap = 6000) {
 }
 const firstAtOrAfter = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; };
 
-// Time (s) and distance (m) while rowing: catch to catch, only gaps of a rowing
-// stroke (rests left out), as RowingAverage does in the app. Only what falls
-// between a and b (ms) counts, so a stroke across a 500 m mark is split there.
-function rowingTime(strokes, sp, a = -Infinity, b = Infinity, maxGap = 6000) {
-  let sec = 0, dist = 0;
-  for (let i = 1; i < strokes.length; i++) {
-    const g = strokes[i] - strokes[i - 1];
-    if (!(g > 0 && g <= maxGap)) continue;
-    const x = Math.max(a, strokes[i - 1]), y = Math.min(b, strokes[i]);
-    if (y > x) { sec += (y - x) / 1000; dist += Math.max(0, distAt(sp, y) - distAt(sp, x)); }
-  }
-  return { sec, dist };
+// Time (s) and distance (m) while rowing, from a to b (ms): GPS speed of at
+// least MOVING m/s (speed.js), as in the app. Not from the strokes.
+export function rowingTime(sp, a, b) {
+  if (!sp.rowSec) return { sec: (b - a) / 1000, dist: distAt(sp, b) - distAt(sp, a) };
+  return { sec: distAt(sp, b, sp.rowSec) - distAt(sp, a, sp.rowSec), dist: distAt(sp, b, sp.rowDist) - distAt(sp, a, sp.rowDist) };
 }
 
 // Whole-outing numbers, like a rowing computer's summary. time and distance are
 // Start to Stop; the split is the average while rowing (rowSec, rowDist).
 export function outingStats(strokes, sp, t0, t1) {
   const sec = (t1 - t0) / 1000, dist = distAt(sp, t1) - distAt(sp, t0), n = strokes.length;
-  const row = rowingTime(strokes, sp);
+  const row = rowingTime(sp, t0, t1);
   return { sec, dist, rowSec: row.sec, rowDist: row.dist, strokes: n, split: row.dist >= 10 ? row.sec * 500 / row.dist : NaN, rate: rowingRate(strokes, 0, n), mPerStroke: n ? dist / n : NaN };
 }
 
@@ -313,7 +306,7 @@ export function pieces(strokes, sp, t0, t1, every = 500) {
     const to = Math.min(total, from + every);
     const tb = to >= total ? t1 : timeAtDist(sp, d0 + to) ?? t1;
     const i0 = firstAtOrAfter(strokes, ta), i1 = firstAtOrAfter(strokes, tb), n = i1 - i0, sec = (tb - ta) / 1000;
-    const row = rowingTime(strokes, sp, ta, tb);
+    const row = rowingTime(sp, ta, tb);
     out.push({ from, to, sec, rowSec: row.sec, rowDist: row.dist, split: row.dist >= 10 ? row.sec * 500 / row.dist : NaN, strokes: n, rate: rowingRate(strokes, i0 + 1, i1), mPerStroke: n ? (to - from) / n : NaN });
     from = to; ta = tb;
   }

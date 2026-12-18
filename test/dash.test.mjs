@@ -69,7 +69,9 @@ test('rower numbers: summary and 500 m pieces', async () => {
   assert.equal(Math.round(s.rate), 20);
   assert.equal(s.mPerStroke, 12);
   // a 100 s rest in the middle, standing still: time grows, the average split does not
-  const sp2 = { t0: 0, stepMs, speed: new Float32Array(n), dist: Float32Array.from({ length: n }, (_, i) => { const t = i * stepMs; return 4 * (t < 100000 ? t : t < 200000 ? 100000 : t - 100000) / 1000; }) };
+  const rowing = (t) => (t < 100000 ? t : t < 200000 ? 100000 : t - 100000);
+  const sp2 = { t0: 0, stepMs, speed: new Float32Array(n), dist: Float32Array.from({ length: n }, (_, i) => 4 * rowing(i * stepMs) / 1000) };
+  sp2.rowDist = sp2.dist; sp2.rowSec = Float32Array.from({ length: n }, (_, i) => rowing(i * stepMs) / 1000);
   const st2 = Float64Array.from([...Array(33)].map((_, i) => 1500 + i * 3000).concat([...Array(33)].map((_, i) => 201500 + i * 3000)));
   const s2 = outingStats(st2, sp2, 0, 300000);
   assert.equal(Math.round(s2.sec), 300);

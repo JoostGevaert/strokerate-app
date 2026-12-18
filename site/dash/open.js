@@ -255,7 +255,7 @@ async function renderHome() {
     row(p.startedAt ? when(new Date(p.startedAt)) : 'Published outing', p.line || '', () => openPublished(p.id),
       publishedText(p) + ' · no longer in this browser', on ? [tools.publish(lib, { key: p.key, rec: p, redraw: renderHome })] : []);
   }
-  if (exampleOk) row('Example outing', '1x · 11.88 km · 1:11:10 · 2:37.6 /500m', openExample, 'A real outing on the water, to try the dashboard');
+  if (exampleOk) row('Example outing', '1x · 11.88 km · 1:11:10 · 2:35.1 /500m', openExample, 'A real outing on the water, to try the dashboard');
 }
 
 // The example outing, published with the site: always on offer, also offline

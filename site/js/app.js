@@ -2,7 +2,7 @@
 // stops on a one-second hold. During an outing every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { StrokeDetector } from './stroke-detector.js';
-import { SpeedTracker, RowingAverage, strokeSpeed, splitSeconds } from './speed.js';
+import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listOutings, deleteOuting } from './recorder.js';
@@ -16,7 +16,7 @@ const now = () => ORIGIN + performance.now();
 const HOLD_MS = 1000;
 
 const recorder = new Recorder((e) => toast('Could not save data: ' + e.message + '. Is the phone full?'));
-let detector = null, tracker = null, rowing = null, startedAt = null, watchId = null, wake = null, ticker = null;
+let detector = null, tracker = null, startedAt = null, watchId = null, wake = null, ticker = null;
 let strokes = 0, gotMotion = false;
 
 function toast(text, ms = 7000) {
@@ -54,7 +54,6 @@ function onMotion(e) {
   const s = { t, ax: g.x, ay: g.y, az: g.z };
   if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
   if (detector.push(s) !== null) {
-    for (const c of detector.rater.times.slice(-(detector.count - strokes))) rowing.stroke(c, tracker.distance);
     strokes = detector.count;   // the first strokes of an outing can arrive together
     setStrokes(strokes);
     flashCatch();
@@ -76,7 +75,7 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: strokeSpeed(tracker, detector.rater.times, t, detector.rater.maxGap), dist: tracker.distance, avg: rowing.split() });
+  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: strokeSpeed(tracker, detector.rater.times, t, detector.rater.maxGap), dist: tracker.distance, avg: avgSplitSeconds(tracker.rowSec, tracker.rowDist) });
 }
 
 // Each number is as wide as the tile allows (see .val in index.html). --w is its
@@ -153,7 +152,6 @@ async function start() {
   }
   detector = new StrokeDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
-  rowing = new RowingAverage(detector.rater.maxGap);
   strokes = 0; gotMotion = false;
   setStrokes(0);
   startedAt = now();
@@ -174,7 +172,7 @@ async function stop() {
   watchId = null;
   clearInterval(ticker);
   render();
-  const avg = rowing.split();
+  const avg = avgSplitSeconds(tracker.rowSec, tracker.rowDist);
   const summary = { strokes, distance_m: Math.round(tracker.distance), ...(avg ? { avg_split_s: Math.round(avg * 10) / 10 } : {}) };
   startedAt = null;
   try { if (wake) await wake.release(); } catch (e) {}

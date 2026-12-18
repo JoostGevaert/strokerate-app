@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeedTracker, RowingAverage, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
+import { SpeedTracker, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
 import { split, clock } from '../site/js/format.js';
 
 const at = (m) => ({ lat: 52 + m / 111195, lon: 4.9 });  // m metres north
@@ -52,17 +52,21 @@ test('average split over the outing', () => {
   assert.equal(avgSplitSeconds(0, 0), null);
 });
 
-test('the average split counts only time and distance while rowing', () => {
-  const r = new RowingAverage(6000);
-  // 20 strokes 3 s apart at 4 m/s: 57 s, 228 m
-  for (let i = 0; i < 20; i++) r.stroke(i * 3000, i * 12);
-  assert.equal(split(r.split()), '2:05.0');
-  // a 2 minute rest, drifting 30 m, then 20 more strokes at 4 m/s
-  for (let i = 0; i < 20; i++) r.stroke(177000 + i * 3000, 258 + i * 12);
-  assert.equal(r.sec, 114);
-  assert.equal(r.dist, 456);
-  assert.equal(split(r.split()), '2:05.0', 'the rest and the drift are left out');
-  assert.equal(new RowingAverage().split(), null);
+test('the average split counts only time and distance while moving at 1.5 m/s or more', () => {
+  const tr = new SpeedTracker(); tr.counting = true;
+  // one fix a second going north: 60 s at 4 m/s, 120 s drifting at 0.5 m/s, 60 s at 4 m/s
+  const m = 1 / 111195; // degrees of latitude per metre
+  let y = 0;
+  for (let t = 0; t <= 240; t++) {
+    const v = t <= 60 || t > 180 ? 4 : 0.5;
+    if (t) y += v;
+    tr.push({ t: t * 1000, lat: 52 + y * m, lon: 5, accuracy: 3, speed: v });
+  }
+  // 120 s at 4 m/s, plus the one step into the rest and the one out of it (both average 2.25 m/s)
+  assert.equal(tr.rowSec, 121);
+  assert.ok(Math.abs(tr.distance - 540) < 1);
+  assert.ok(Math.abs(tr.rowDist - 480.5) < 1);
+  assert.equal(split(avgSplitSeconds(tr.rowSec, tr.rowDist)), '2:05.9', 'the rest and the drift are left out');
 });
 
 test('while rowing, the speed is the average over whole strokes', async () => {
