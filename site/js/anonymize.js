@@ -109,7 +109,7 @@ export function anonymityProblems(md) {
   if (extraKeys.length) bad.push('unexpected file metadata: ' + extraKeys.join(', '));
   let info = null;
   try { info = JSON.parse(kv.strokerate); } catch (e) {}
-  if (!info || info.format !== 'strokerate-session') return [...bad, 'not a strokerate outing'];
+  if (!info || !['strokerate-outing', 'strokerate-session'].includes(info.format)) return [...bad, 'not a strokerate outing'];
   const s = info.session || {};
   const extra = Object.keys(s).filter((k) => !ANON_META_KEYS.includes(k));
   if (extra.length) bad.push('outing info has ' + extra.join(', '));
