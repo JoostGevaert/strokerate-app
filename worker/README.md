@@ -59,7 +59,7 @@ Published data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4
    requests run the tests and a dry-run bundle. It needs two repository secrets
    (GitHub: Settings → Secrets and variables → Actions):
    - `CLOUDFLARE_API_TOKEN`: Cloudflare → My Profile → API Tokens → Create Token →
-     template **Edit Cloudflare Workers**, limited to your account and the strokerate.app zone.
+     template **Edit Cloudflare Workers**, limited to your account and the strokerate.app zone; add **Zone → DNS → Edit** so deploys can create custom domains (publish., share.).
    - `CLOUDFLARE_ACCOUNT_ID`: Workers & Pages overview, right-hand column.
    The Turnstile secret stays on Cloudflare; deploys keep it. By hand still works:
    `npx wrangler deploy` from this folder.

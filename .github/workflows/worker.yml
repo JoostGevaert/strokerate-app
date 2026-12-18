@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test test/worker.test.mjs test/anonymize.test.mjs test/names.test.mjs test/summary.test.mjs
+      - run: node --test test/*.mjs  # all: Worker tests come and go
       - name: Bundle (dry run)
         working-directory: worker
         run: npx --yes wrangler@4 deploy --dry-run --outdir dist
