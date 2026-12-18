@@ -49,8 +49,8 @@ test('the share page has the outing\'s own title, numbers and picture, and sends
   assert.equal(res.status, 200);
   assert.match(res.headers.get('Content-Type'), /text\/html/);
   let html = await res.text();
-  assert.match(html, /<meta property="og:title" content="4x\+ · 1.20 km in 5:00">/);
-  assert.match(html, /og:description" content="Avg split 2:05 \/500m · 18.0 spm · 90 strokes · 13.3 m per stroke\./);
+  assert.match(html, /<meta property="og:title" content="4x\+ · 1.20 km · 5 min · 2:05 \/500m">/);
+  assert.match(html, /og:description" content="18.0 spm · 90 strokes · 13.3 m per stroke\./);
   assert.match(html, /og:url" content="https:\/\/share.strokerate.app\//);
   assert.match(html, /og:image" content="https:\/\/strokerate.app\/share.png"/, 'no card yet: the generic picture');
   const to = 'https://strokerate.app/dash/?pub=' + out.id;
@@ -88,8 +88,8 @@ test('text in the summary is escaped, and odd paths are not share pages', async 
 
 test('shareText leaves out what is unknown', () => {
   assert.deepEqual(shareText({}), { title: 'A rowing outing', description: 'Map, rate, split and every stroke on strokerate.app.' });
-  assert.equal(shareText({ distance_m: 11875, sec: 4270, boat: '1x' }).title, '1x · 11.9 km in 1:11:10');
-  assert.match(shareText({ distance_m: 11875, sec: 4270 }).description, /^Avg split 2:59 \/500m\./);
+  assert.equal(shareText({ distance_m: 11875, sec: 4270, boat: '1x' }).title, '1x · 11.9 km · 1:11 hr · 2:59 /500m');
+  assert.equal(shareText({ distance_m: 11875, sec: 4270 }).description, 'Map, rate, split and every stroke on strokerate.app.');
 });
 
 test('cardProblem takes only a 1200×630 PNG that is not too big', () => {
@@ -101,9 +101,10 @@ test('cardProblem takes only a 1200×630 PNG that is not too big', () => {
 
 test('the card\'s numbers and track', () => {
   const n = cardNumbers(meta);
-  assert.deepEqual([n.distance, n.time, n.split, n.rate, n.strokes, n.perStroke], ['1.20', '5:00', '2:05', '18.0', '90', '13.3']);
+  assert.deepEqual([n.distance, n.time, n.split, n.rate, n.strokes, n.perStroke], ['1.20', '5', '2:05', '18.0', '90', '13.3']);
   assert.equal(cardNumbers({ distance_m: 1000, sec: 240 }).split, '2:00', 'split from distance and time without a summary');
   assert.equal(cardNumbers({}).rate, '–');
+  assert.deepEqual([cardNumbers({ sec: 4270 }).time, cardNumbers({ sec: 4270 }).timeUnit], ['1:11', 'hr']);
   const pts = trackPoints(gps);
   assert.equal(pts.length, 10);
   assert.deepEqual([pts[0].x, pts[0].y], [0, 0]);

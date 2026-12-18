@@ -14,7 +14,7 @@
 // The picture is drawn in the publisher's browser (site/js/card.js) from the
 // anonymized track and summary, and only checked here (size, PNG header), so
 // the Worker needs no image library and stays well inside its CPU time.
-import { clock, split } from '../../site/js/format.js';
+import { duration, split } from '../../site/js/format.js';
 import { boatText } from '../../site/js/boats.js';
 
 export const SITE = 'https://strokerate.app';
@@ -25,16 +25,14 @@ export const cardKey = (id) => '.cards/' + id + '.png';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fin = Number.isFinite;
 
-// "1x · 11.9 km in 1:11:10" and "Avg split 2:59 /500m · 20.2 spm · 1,188 strokes · 10.0 m per stroke".
+// "1x · 11.9 km · 1:11 hr · 2:59 /500m" and "20.2 spm · 1,188 strokes · 10.0 m per stroke".
 // info: the summary the Worker stored with the file (publish.js summary()).
 export function shareText(info = {}) {
   const km = fin(info.distance_m) && info.distance_m > 0 ? (info.distance_m / 1000).toFixed(info.distance_m < 10000 ? 2 : 1) + ' km' : '';
-  const t = fin(info.sec) && info.sec > 0 ? clock(info.sec) : '';
-  const boat = boatText(info.boat);
-  const title = [boat, [km, t].filter(Boolean).join(' in ')].filter(Boolean).join(' · ') || 'A rowing outing';
+  const t = fin(info.sec) && info.sec > 0 ? duration(info.sec).text() : '';
   const sp = fin(info.split_s_per_500m) ? info.split_s_per_500m : info.distance_m > 0 && info.sec > 0 ? info.sec / (info.distance_m / 500) : NaN;
+  const title = [boatText(info.boat), km, t, fin(sp) && sp < 600 ? split(sp).replace(/\.\d$/, '') + ' /500m' : ''].filter(Boolean).join(' · ') || 'A rowing outing';
   const nums = [
-    fin(sp) && sp < 600 ? 'Avg split ' + split(sp).replace(/\.\d$/, '') + ' /500m' : '',
     fin(info.rate_spm) ? info.rate_spm.toFixed(1) + ' spm' : '',
     fin(info.strokes) ? info.strokes.toLocaleString('en-US') + ' strokes' : '',
     fin(info.m_per_stroke) ? info.m_per_stroke.toFixed(1) + ' m per stroke' : '',

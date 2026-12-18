@@ -3,7 +3,7 @@
 // Drawn in the browser when an outing is published, from the anonymized track
 // (only its shape is drawn, so where it was rowed doesn't matter), and stored
 // next to the outing by the publish Worker, which serves the share page.
-import { clock, split } from './format.js';
+import { duration, split } from './format.js';
 import { BOATS, boatText } from './boats.js';
 
 export const CARD_W = 1200, CARD_H = 630;
@@ -56,7 +56,7 @@ export function cardNumbers({ summary: s = {}, distance_m, sec } = {}) {
   const f = (x, fn) => (Number.isFinite(x) ? fn(x) : '–');
   return {
     distance: f(dist, (m) => (m / 1000).toFixed(m < 10000 ? 2 : 1)), distanceUnit: 'km',
-    time: f(dur, clock),
+    time: f(dur, (x) => duration(x).value), timeUnit: Number.isFinite(dur) ? duration(dur).unit : '',
     split: f(sp, (x) => split(x).replace(/\.\d$/, '')), splitUnit: '/500m',
     rate: f(s.rate_spm, (x) => x.toFixed(1)), rateUnit: 'spm',
     strokes: f(s.strokes, (x) => x.toLocaleString('en-US')),
@@ -186,7 +186,7 @@ const LAYOUTS = {
     drawBoat(ctx, boat, 1140, 100, opts.boatStyle);
     const cols = [600, 880], rows = [262, 412, 562];
     const s = [
-      { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time },
+      { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time, unit: n.timeUnit },
       { label: 'Avg split', value: n.split, unit: n.splitUnit }, { label: 'Avg rate', value: n.rate, unit: n.rateUnit },
       { label: 'Strokes', value: n.strokes }, { label: 'Per stroke', value: n.perStroke, unit: n.perStrokeUnit },
     ];
@@ -200,7 +200,7 @@ const LAYOUTS = {
     stat(ctx, 640, 360, { label: 'Avg rate', value: n.rate, unit: n.rateUnit, size: 200, labelSize: 30 });
     ctx.fillStyle = '#1d1f0c'; ctx.fillRect(0, 440, CARD_W, 190);
     const s = [
-      { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time },
+      { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time, unit: n.timeUnit },
       { label: 'Strokes', value: n.strokes }, { label: 'Per stroke', value: n.perStroke, unit: n.perStrokeUnit },
     ];
     s.forEach((st, i) => stat(ctx, 60 + i * 285, 580, { size: 76, color: WHITE, ...st }));
@@ -212,7 +212,7 @@ const LAYOUTS = {
     brand(ctx, 40, 72, 44);
     if (boat) { ctx.font = `600 48px ${NUM}`; ctx.fillStyle = WHITE; ctx.textAlign = 'right'; ctx.fillText(boat, 1160, 70); ctx.textAlign = 'left'; }
     const s = [
-      { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time },
+      { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time, unit: n.timeUnit },
       { label: 'Avg split', value: n.split, unit: n.splitUnit }, { label: 'Avg rate', value: n.rate, unit: n.rateUnit },
     ];
     const xs = [40, 330, 590, 920];
