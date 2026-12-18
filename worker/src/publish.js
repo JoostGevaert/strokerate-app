@@ -136,7 +136,7 @@ function summary(id, md, bytes, env) {
     bbox: bbox.every(Number.isFinite) ? bbox : null,
     distance_m: Number.isFinite(s.distance_m) ? s.distance_m : null,
     sec: Number.isFinite(sec) ? Math.round(sec) : null,
-    strokes: Number.isFinite(s.summary?.strokes) ? s.summary.strokes : Number.isFinite(s.strokes) ? s.strokes : null,
+    strokes: Number.isFinite(s.summary?.strokes) ? s.summary.strokes : null,
     rate_spm: s.summary?.rate_spm ?? null,
     split_s_per_500m: s.summary?.split_s_per_500m ?? null,
     m_per_stroke: s.summary?.m_per_stroke ?? null,

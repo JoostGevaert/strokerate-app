@@ -43,9 +43,9 @@ test('times start at 1 Jan 1970 and the GPS clock lines up with the motion clock
   assert.equal(+g[3][0], 3005);
 });
 
-test('outing info keeps only start, end, strokes, distance, moving time and the phone type', () => {
+test('outing info keeps only start, end, distance, moving time and the phone type', () => {
   const { meta: m } = anonymize({ motion, gps, meta });
-  assert.deepEqual(m, { id: 'anonymized', startedAt: '1970-01-01T00:00:00.000Z', endedAt: new Date(Math.round(899 * 16.7)).toISOString(), ua: 'iOS', source: 'anonymized', strokes: 7, distance_m: 300, moving_s: 14 });
+  assert.deepEqual(m, { id: 'anonymized', startedAt: '1970-01-01T00:00:00.000Z', endedAt: new Date(Math.round(899 * 16.7)).toISOString(), ua: 'iOS', source: 'anonymized', distance_m: 300, moving_s: 14 });
 });
 
 test('anonymityProblems passes an anonymized file and names what is wrong with a full one', () => {
@@ -93,4 +93,7 @@ test('open data takes rowing, not jetty taps or car rides', () => {
   assert.deepEqual(openDataProblems({ ...ok, distance_m: 30000 }), ['faster on average than any rowing boat']);
   // a long rest doesn't hide it: the average counts only the time moving
   assert.deepEqual(openDataProblems({ distance_m: 20000, sec: 7200, moving_s: 2000, strokes: 100 }), ['faster on average than any rowing boat']);
+  // the Worker passes the boat; open data needs one
+  assert.deepEqual(openDataProblems({ ...ok, boat: null }), ['no boat type']);
+  assert.deepEqual(openDataProblems({ ...ok, boat: '1x' }), []);
 });
