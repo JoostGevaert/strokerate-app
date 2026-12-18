@@ -95,6 +95,8 @@ header.stacked.three #stats { display: grid; grid-template-columns: repeat(3, ma
 #stats .short { display: none; }
 /* below the menu (phones): two lines of three, with short labels */
 header.stacked.wrapped #stats { grid-template-columns: repeat(3, auto); justify-content: space-between; width: 100%; }
+header.stacked.wrapped .summary { margin-left: 0; width: 100%; grid-template-columns: max-content 1fr; } /* the whole width under the menu, not pushed right */
+header.stacked.wrapped .save { justify-self: end; } /* date on the left, Download and Publish on the right */
 header.stacked.wrapped #stats .long { display: none; }
 header.stacked.wrapped #stats .short { display: inline; }
 header.stacked .dd { margin-top: 2px; }
