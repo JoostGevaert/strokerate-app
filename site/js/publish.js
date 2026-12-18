@@ -22,7 +22,9 @@ export const API = stored('strokerate-publish-api', 'https://publish.strokerate.
 export const DATA = stored('strokerate-publish-data', 'https://data.strokerate.app');
 // Cloudflare Turnstile's public site key (the secret is in the Worker). While it is
 // empty, Publish stays hidden, unless the API is pointed elsewhere for testing.
-const TURNSTILE_SITEKEY = '';
+const TURNSTILE_SITEKEY = '0x4AAAAAAG2CyJ5Y7NQDrr00';
+// The 'demo' service needs no check (and Turnstile only works on strokerate.app).
+const CHECK_KEY = API === 'demo' ? '' : TURNSTILE_SITEKEY;
 export const enabled = () => Boolean(TURNSTILE_SITEKEY) || API !== 'https://publish.strokerate.app';
 export const fileUrl = (id) => DATA + '/outings/' + encodeURIComponent(id) + '/' + encodeURIComponent(id) + '.parquet';
 
@@ -167,7 +169,7 @@ export function askPublish(listed) {
     ? 'It is listed in the open data catalog, where anyone can find, download and analyze it.'
     : 'It is not listed anywhere. Anyone with the link can open it, so share the link only with people you want to.';
   go.textContent = listed ? 'Publish' : 'Make link';
-  go.disabled = Boolean(TURNSTILE_SITEKEY);
+  go.disabled = Boolean(CHECK_KEY);
   let token = '';
   return new Promise((resolve) => {
     const done = (v) => { d.close(); go.onclick = null; d.querySelector('.pub-cancel').onclick = null; d.oncancel = null; resolve(v); };
@@ -175,7 +177,7 @@ export function askPublish(listed) {
     d.querySelector('.pub-cancel').onclick = () => done(null);
     d.oncancel = () => done(null);
     d.showModal();
-    if (TURNSTILE_SITEKEY) renderTurnstile(d.querySelector('.pub-check'), (t) => { token = t; go.disabled = !t; });
+    if (CHECK_KEY) renderTurnstile(d.querySelector('.pub-check'), (t) => { token = t; go.disabled = !t; });
   });
 }
 function loadTurnstile() {
@@ -191,7 +193,7 @@ async function renderTurnstile(el, onToken) {
   const ts = await loadTurnstile();
   if (widget !== null) { ts.reset(widget); return; }
   widget = ts.render(el, {
-    sitekey: TURNSTILE_SITEKEY, theme: 'dark', action: 'publish',
+    sitekey: CHECK_KEY, theme: 'dark', action: 'publish',
     appearance: 'interaction-only', // shows only when Cloudflare wants a click; usually nothing
     callback: (t) => onToken(t), 'expired-callback': () => onToken(''),
   });
