@@ -219,13 +219,15 @@ go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start
 // next outing; changing it while recording changes the outing being recorded.
 // Start asks for it the first time: an outing always has a boat.
 let boat = null;
-try { boat = localStorage.getItem('strokerate-boat'); } catch (e) {}
+const REPLAY_BOAT = window.parent !== window && new URLSearchParams(location.search).has('replay');
+try { if (!REPLAY_BOAT) boat = localStorage.getItem('strokerate-boat'); } catch (e) {}
 if (!BOAT_CODES.includes(boat)) boat = null;
 function drawBoats() {
   const box = $('boats'); box.textContent = '';
   for (const [code, name] of BOATS) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn';
     b.setAttribute('aria-pressed', String(code === boat));
+    b.disabled = REPLAY_BOAT; // replaying on /dash: the outing's own boat, not changeable
     b.append(code === 'other' ? 'Other' : code);
     if (name && code !== 'other') { const sm = document.createElement('small'); sm.textContent = name; b.append(sm); }
     b.onclick = (e) => {
@@ -317,6 +319,8 @@ if (REPLAY) {
     show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0 });
     setStrokes(finite(d.strokes) ?? 0);
     if (d.catch === true) flashCatch();
+    const b = BOAT_CODES.includes(d.boat) ? d.boat : null;
+    if (b !== boat) { boat = b; drawBoats(); }
   });
   window.parent.postMessage({ type: 'strokerate-ready' }, '*');
 } else {

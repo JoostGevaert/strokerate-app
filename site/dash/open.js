@@ -135,6 +135,8 @@ function showMeta() {
     : when(start, { year: true }) || name;
   const sec = (S.t1 - S.t0) / 1000;
   el.append(b);
+  const boat = boatText(meta.boat);
+  if (boat) { const k = document.createElement('span'); k.className = 'boat'; k.textContent = boat; el.append(k); }
   // the technical details stay one hover away
   const hz = motion.n / sec, phone = (meta.ua || '').match(/Android [\d.]+|iPhone OS [\d_]+/);
   el.title = [motion.n.toLocaleString('en') + ' motion samples (' + hz.toFixed(0) + ' Hz)', gps.length.toLocaleString('en') + ' GPS fixes', phone ? phone[0].replace(/_/g, '.') : null].filter(Boolean).join(' · ');
