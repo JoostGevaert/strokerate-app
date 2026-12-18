@@ -69,6 +69,9 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu button.mi { font-weight: 500; }
 @media (pointer: coarse) { #open-file small { display: none; } } /* no dropping on a phone */
 .save .menu { left: auto; right: 0; min-width: 0; max-width: calc(100vw - 16px); }
+.menu p.thanks, .pop p.thanks { margin: 0 10px 6px; color: var(--dim); font-size: 12.5px; line-height: 1.35; text-align: left; }
+.open-totals { margin: 14px 0 0; font-size: 14px; }
+.open-totals b { color: var(--fg); }
 .save .menu h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
 .menu button.danger:hover { color: #ff6b6b; }
 /* published: the cloud turns the display color, with a dot */

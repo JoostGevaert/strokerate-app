@@ -28,6 +28,7 @@ const SHELL = [
   'js/names.js',
   'js/summary.js',
   'js/outing-tools.js',
+  'js/after-outing.js',
   'dash/files.js',
   'vendor/hyparquet/hyparquet.js',
   'js/help.js',

@@ -7,6 +7,7 @@ import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listOutings, deleteOuting, addAvgSplits } from './recorder.js';
 import { outingTools } from './outing-tools.js';
+import { afterOuting } from './after-outing.js';
 import { BOATS, BOAT_CODES, boatText, rememberedBoat, withBoat } from './boats.js';
 
 const $ = (id) => document.getElementById(id);
@@ -145,6 +146,7 @@ async function keepAwake() {
 
 async function start() {
   if (!boat) { askBoat(); return; } // every outing has its boat
+  after.hide();
   if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
     let res = 'denied';
     try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
@@ -178,9 +180,11 @@ async function stop() {
   try { if (wake) await wake.release(); } catch (e) {}
   wake = null;
   setBtn(false);
-  try { await recorder.stop(summary); toast('Outing kept. View it from the settings panel.'); }
+  let kept = null;
+  try { kept = await recorder.stop(summary); toast('Outing kept. View it from the settings panel.'); }
   catch (e) { toast('Could not save the outing: ' + e.message, 0); }
-  renderOutings();
+  await renderOutings();
+  if (kept) after.ask({ ...kept, boat: kept.boat || boat });
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -256,6 +260,16 @@ function askBoat() {
 // publishing code loads only when the list is drawn, so the rowing screen never waits for it.
 const tools = outingTools({ toast });
 let armed = null;
+const after = afterOuting({ $, loadPub: tools.loadPub, toast, redraw: () => renderOutings() });
+
+// How much is in open data (when online): what publishing adds to.
+async function showTotals(lib) {
+  const t = lib ? lib.totalsText(await lib.openDataTotals()) : '', el = $('open-totals');
+  el.hidden = !t;
+  if (!t) return;
+  const b = document.createElement('b'); b.textContent = t;
+  el.replaceChildren(b, '.', document.createElement('br'), 'Publishing yours helps make stroke detection more accurate.');
+}
 
 async function renderOutings() {
   let list = [];
@@ -264,6 +278,7 @@ async function renderOutings() {
   if (!startedAt && list.some((x) => x.endedAt && !('avg_split_s' in x))) addAvgSplits().then((ch) => ch && renderOutings()).catch(() => {});
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();
+  if (on && !startedAt) showTotals(lib);
   let pubs = [];
   if (on) { try { pubs = await lib.listPublished(); } catch (e) {} }
   const pubOf = new Map(pubs.map((p) => [p.key, p]));
@@ -290,7 +305,8 @@ async function renderOutings() {
     const st = new Date(x.startedAt);
     const rec = pubOf.get(x.id);
     const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000, split_s: x.avg_split_s }) || '0:00'].filter(Boolean).join(' · ') : '';
-    const row = item(when(st), x.endedAt ? line : (startedAt ? 'recording' : 'interrupted'), on ? lib.publishedText(rec) : '');
+    const row = item(when(st), x.endedAt ? line : (startedAt ? 'recording' : 'interrupted'),
+      on ? lib.thanksText(rec) : '');
     if (startedAt && !x.endedAt) continue;
     // View opens the outing in the dashboard (same site, so it reads the same phone storage)
     row.append(viewLink('dash/?outing=' + encodeURIComponent(x.id)));
@@ -329,4 +345,5 @@ if (REPLAY) {
   window.parent.postMessage({ type: 'strokerate-ready' }, '*');
 } else {
   renderOutings();
+  after.showSetting();
 }

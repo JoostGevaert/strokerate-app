@@ -15,7 +15,7 @@ import { buildPlots } from './plots.js';
 import { showPublish } from './publish.js';
 import { outingTools } from '../js/outing-tools.js';
 import { boatText, rememberedBoat, withBoat } from '../js/boats.js';
-import { fetchPublished, publishedText } from '../js/publish.js';
+import { fetchPublished, openDataTotals, publishedText, thanksText, totalsText } from '../js/publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
 
@@ -93,6 +93,16 @@ function showHome() {
   $('empty').hidden = false;
   setOpenMenu(false);
   renderHome();
+  showTotals();
+}
+// How much is in open data, under the intro: what publishing adds to.
+// Fetched each time the home list shows; hidden offline.
+async function showTotals() {
+  const t = totalsText(await openDataTotals()), el = $('open-totals');
+  el.hidden = !t;
+  if (!t) return;
+  const b = document.createElement('b'); b.textContent = t;
+  el.replaceChildren(b, '.', document.createElement('br'), 'Publish yours to help make stroke detection more accurate.');
 }
 
 async function open(outing) {
@@ -245,13 +255,13 @@ async function renderHome() {
   };
   for (const x0 of rec) {
     const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat(x0.id) };
-    row(when(new Date(x.startedAt)), outingLine(x), () => openDevice(x), publishedText(pubOf.get(x.id)),
+    row(when(new Date(x.startedAt)), outingLine(x), () => openDevice(x), thanksText(pubOf.get(x.id)),
       icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: outingLine(x) }, remove: () => deleteOuting(x.id) }));
   }
   for (const x0 of kept) {
     const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat('file:' + x0.id) };
     const original = async () => { const f = await getFile(x.id); if (!f) throw new Error('it is no longer in this browser'); return f; };
-    row(keptTitle(x), keptLine(x), () => openKept(x.id), [x.name, publishedText(pubOf.get('file:' + x.id))].filter(Boolean).join(' · '),
+    row(keptTitle(x), keptLine(x), () => openKept(x.id), [x.name, thanksText(pubOf.get('file:' + x.id))].filter(Boolean).join(' · '),
       icons({ key: 'file:' + x.id, original, files: async () => (await import('../js/parquet.js')).parquetOutingFiles(await original()),
         info: { startedAt: x.startedAt, line: keptLine(x) }, remove: () => forgetFile(x.id) }));
   }

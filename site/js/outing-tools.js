@@ -25,6 +25,7 @@ export function outingTools({ toast, cls = 'btn icon' }) {
     const m = document.createElement('div'); m.className = 'pop';
     for (const it of items) {
       if (typeof it === 'string') { const h = document.createElement('h3'); h.textContent = it; m.append(h); continue; }
+      if (it.thanks) { const p = document.createElement('p'); p.className = 'thanks'; p.textContent = it.thanks; m.append(p); continue; }
       const [title, sub, fn, c] = it;
       const b = document.createElement('button'); b.type = 'button'; if (c) b.className = c;
       b.append(title);
@@ -79,22 +80,22 @@ export function outingTools({ toast, cls = 'btn icon' }) {
       if (!ok) return;
       try {
         const r = await lib.publishOuting({ key, files, listed, check: ok.check, boat: ok.boat, info, onStep: (t) => toast(t, 0) });
-        if (listed) toast('Published to open data', 4000); else await copyLink(lib, r.id, 'Shared. The link is copied');
+        await copyLink(lib, r.id, listed ? 'Published as open data. Thank you! The link is copied' : 'Shared. The link is copied');
         redraw();
       } catch (e) { toast('Publishing failed: ' + e.message); }
     }
     b.onclick = (e) => {
       e.stopPropagation();
       if (!rec) return pop(b, [
-        ['Publish to open data', 'Anonymized, public and listed in the open data catalog', () => publishIt(true)],
+        ['Publish as open data', lib.WHY + '. Anonymized, public and listed in the open data catalog', () => publishIt(true)],
         ['Share by link', 'Anonymized and public, but only for people with the link', () => publishIt(false)],
       ]);
       let sure = false;
-      const items = () => [lib.publishedText(rec),
+      const items = () => [lib.publishedText(rec), ...(rec.listed ? [{ thanks: 'Thank you: this outing helps tune stroke detection.' }] : []),
         ['Copy link', 'Opens this outing on strokerate.app/dash', () => { closePop(); copyLink(lib, rec.id); }],
-        ...(rec.listed ? [] : [['Add to open data', 'List it in the open data catalog too', async () => {
-          closePop(); toast('Adding to open data…', 0);
-          try { await lib.addToOpenData(key, rec); toast('Added to open data', 4000); redraw(); } catch (err) { toast('That did not work: ' + err.message); }
+        ...(rec.listed ? [] : [['Also publish as open data', lib.WHY + '. Lists it in the open data catalog too', async () => {
+          closePop(); toast('Publishing as open data…', 0);
+          try { await lib.addToOpenData(key, rec); toast('Published as open data. Thank you!', 4000); redraw(); } catch (err) { toast('That did not work: ' + err.message); }
         }]]),
         [sure ? 'Tap again to unpublish' : 'Unpublish', 'Deletes it from strokerate.app. Copies people already downloaded stay theirs', async () => {
           if (!sure) { sure = true; pop(b, items()); return; }

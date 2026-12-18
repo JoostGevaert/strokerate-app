@@ -23,7 +23,7 @@ import { parquetMetadata } from '../../site/vendor/hyparquet/hyparquet.js';
 import { anonymityProblems, openDataProblems } from '../../site/js/anonymize.js';
 import { outingFileName, outingSlug } from '../../site/js/names.js';
 import { cardImage, cardKey, cardProblem, sharePage } from './share.js';
-import { CATALOG_AGENTS, CATALOG_README, COLLECTION, COLLECTION_AGENTS, COLLECTION_README, catalogJson, collectionJson, collectionKey, fileKey, itemJson, itemKey, itemTitle, multihash } from './catalog.js';
+import { CATALOG_AGENTS, CATALOG_README, COLLECTION, COLLECTION_AGENTS, COLLECTION_README, catalogJson, collectionJson, collectionKey, fileKey, itemJson, itemKey, itemTitle, linkItem, multihash } from './catalog.js';
 
 const MAX_BYTES = 32 * 1024 * 1024; // a 3-hour outing is ~13 MB
 // <boat>_<km>_<time>_<split>_<random> (names.js outingSlug), or older 16-character random ids
@@ -96,7 +96,7 @@ async function updateCollection(env, change, opts = {}) {
     let items = [];
     if (obj) {
       const old = await obj.json();
-      items = (old.links || []).filter((l) => l.rel === 'item').map((l) => ({ id: l.href.split('/')[1], title: l.title }));
+      items = (old.links || []).filter((l) => l.rel === 'item').map(linkItem);
     }
     items = change(items);
     const put = await env.BUCKET.put(collectionKey, JSON.stringify(collectionJson(items, { licence: env.LICENCE, thumb: await thumbInfo(opts) }), null, 1), {
@@ -112,7 +112,7 @@ async function updateCollection(env, change, opts = {}) {
 async function addItem(env, info, opts) {
   await ensureCatalog(env, opts);
   await env.BUCKET.put(itemKey(info.id), JSON.stringify(itemJson(info), null, 1), { httpMetadata: { ...JSON_META, contentType: 'application/geo+json' } });
-  await updateCollection(env, (items) => [...items.filter((x) => x.id !== info.id), { id: info.id, title: itemTitle(info) }], opts);
+  await updateCollection(env, (items) => [...items.filter((x) => x.id !== info.id), { id: info.id, title: itemTitle(info), distance_m: info.distance_m, sec: info.sec }], opts);
   if (info.checksum) await env.BUCKET.put(dedupeKey(info.checksum), info.id);
 }
 
@@ -186,11 +186,11 @@ async function publish(req, env, h, opts) {
 const dedupeKey = (checksum) => '.dedupe/' + checksum;
 async function openDataNo(env, info, checksum, h, self) {
   const bad = openDataProblems(info);
-  if (bad.length) return json({ error: 'This outing can\'t go to open data: ' + bad.join(', ') + '. Share by link still works.', problems: bad }, 422, h);
+  if (bad.length) return json({ error: 'This outing can\'t be published as open data: ' + bad.join(', ') + '. Share by link still works.', problems: bad }, 422, h);
   const dup = checksum && await env.BUCKET.get(dedupeKey(checksum));
   if (dup) {
     const other = await dup.text();
-    if (other !== self && await env.BUCKET.head(fileKey(other))) return json({ error: 'This outing is already in open data.', id: other }, 409, h);
+    if (other !== self && await env.BUCKET.head(fileKey(other))) return json({ error: 'This outing is already published as open data.', id: other }, 409, h);
   }
   return null;
 }

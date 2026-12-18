@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { handle } from '../worker/src/publish.js';
 import { outingParquet } from '../site/js/parquet.js';
 import { anonymize } from '../site/js/anonymize.js';
+import { collectionTotals, linkItem } from '../worker/src/catalog.js';
 
 const T0 = Date.parse('2026-12-16T10:00:00Z');
 const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
@@ -139,4 +140,22 @@ test('CORS preflight answers for the site, and unknown paths are 404', async () 
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'http://localhost:8000');
   assert.equal((await handle(req('GET', '/nope'), env())).status, 404);
+});
+
+test('collection.json adds up the open data: outings, distance and time', async () => {
+  const e = env();
+  await Promise.all([1, 2].map((i) => handle(req('POST', '/outings?listed=1', anon({ distance_m: 1200 + i })), e)));
+  await handle(req('POST', '/outings?listed=0', anon({ distance_m: 1300 })), e); // by link only: not counted
+  const c = await collection(e);
+  assert.equal(c['strokerate:totals'].outings, 2);
+  assert.equal(c['strokerate:totals'].distance_m, 2403);
+  assert.ok(c['strokerate:totals'].duration_s > 0);
+  for (const l of c.links.filter((x) => x.rel === 'item')) assert.ok(l['strokerate:distance_m'] > 1200);
+});
+
+test('links written before the totals existed are read back from their titles', () => {
+  assert.deepEqual(linkItem({ href: './abc/abc.json', title: '1x · 11.90 km · 1:11:10 · published 2026-12-18' }), { id: 'abc', title: '1x · 11.90 km · 1:11:10 · published 2026-12-18', distance_m: 11900, sec: 4270 });
+  assert.deepEqual(linkItem({ href: './abc/abc.json', title: '0.80 km · 4:05' }), { id: 'abc', title: '0.80 km · 4:05', distance_m: 800, sec: 245 });
+  assert.equal(linkItem({ href: './abc/abc.json', title: 'x', 'strokerate:distance_m': 5, 'strokerate:duration_s': 6 }).distance_m, 5);
+  assert.deepEqual(collectionTotals([{ distance_m: 1000, sec: 60 }, { distance_m: 500.4 }, {}]), { outings: 3, distance_m: 1500, duration_s: 60 });
 });

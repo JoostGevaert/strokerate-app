@@ -78,8 +78,10 @@ export function catalogJson(base) {
   };
 }
 
-// The collection, with an item link for every listed outing: [{ id, title }].
-// thumb: { size, checksum } of thumbnail.png, when known.
+// The collection, with an item link for every listed outing:
+// [{ id, title, distance_m, sec }]. thumb: { size, checksum } of thumbnail.png, when known.
+// Each link carries the outing's distance and duration, and 'strokerate:totals'
+// adds them up, so a page can show how much open rowing data there is with one fetch.
 export function collectionJson(items, { licence = 'CC-BY-4.0', updated = new Date().toISOString(), thumb } = {}) {
   return {
     type: 'Collection',
@@ -95,6 +97,7 @@ export function collectionJson(items, { licence = 'CC-BY-4.0', updated = new Dat
     extent: { spatial: { bbox: [BBOX] }, temporal: { interval: [[T0, T1]] } },
     'table:primary_geometry': 'geometry',
     'table:columns': COLUMNS,
+    'strokerate:totals': collectionTotals(items),
     assets: {
       thumbnail: { href: './thumbnail.png', type: 'image/png', title: 'Example outing', description: 'The track of an example outing as it looks after anonymizing, around Null Island.', roles: ['thumbnail'], ...(thumb ? { 'file:size': thumb.size, 'file:checksum': thumb.checksum } : {}) },
     },
@@ -104,9 +107,31 @@ export function collectionJson(items, { licence = 'CC-BY-4.0', updated = new Dat
       { rel: 'license', href: 'https://creativecommons.org/licenses/by/4.0/', type: 'text/html', title: 'CC BY 4.0: credit "strokerate.app contributors"' },
       md('agents', 'Guidance for AI agents'),
       md('describedby', 'Human-readable documentation'),
-      ...items.map((x) => ({ rel: 'item', href: `./${x.id}/${x.id}.json`, type: 'application/geo+json', title: x.title })),
+      ...items.map((x) => ({ rel: 'item', href: `./${x.id}/${x.id}.json`, type: 'application/geo+json', title: x.title,
+        ...(Number.isFinite(x.distance_m) ? { 'strokerate:distance_m': Math.round(x.distance_m) } : {}),
+        ...(Number.isFinite(x.sec) ? { 'strokerate:duration_s': Math.round(x.sec) } : {}) })),
     ],
   };
+}
+
+// How much is in open data: { outings, distance_m, duration_s }.
+export function collectionTotals(items) {
+  const sum = (k) => Math.round(items.reduce((a, x) => a + (Number.isFinite(x[k]) ? x[k] : 0), 0));
+  return { outings: items.length, distance_m: sum('distance_m'), duration_s: sum('sec') };
+}
+// An item link of collection.json back to { id, title, distance_m, sec }. Links
+// written before these numbers were added have them only in the title ("11.90 km · 1:11:10").
+export function linkItem(l) {
+  const x = { id: l.href.split('/')[1], title: l.title };
+  let d = l['strokerate:distance_m'], s = l['strokerate:duration_s'];
+  if (!Number.isFinite(d)) { const m = /([\d.]+) km/.exec(l.title || ''); if (m) d = Math.round(parseFloat(m[1]) * 1000); }
+  if (!Number.isFinite(s)) {
+    const m = /(?:^|· )(?:(\d+):)?(\d+):(\d\d)(?: ·|$)/.exec(l.title || '');
+    if (m) s = (m[1] ? +m[1] * 3600 : 0) + +m[2] * 60 + +m[3];
+  }
+  if (Number.isFinite(d)) x.distance_m = d;
+  if (Number.isFinite(s)) x.sec = s;
+  return x;
 }
 
 const km = (m) => (Number.isFinite(m) ? (m / 1000).toFixed(2) + ' km' : null);

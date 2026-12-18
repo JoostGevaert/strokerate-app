@@ -36,7 +36,32 @@ export const SHARE = 'https://share.strokerate.app';
 export const shareLink = (id) => (API === 'https://publish.strokerate.app'
   ? SHARE + '/' + encodeURIComponent(id)
   : new URL('../dash/?pub=' + encodeURIComponent(id), import.meta.url).href);
-export const publishedText = (p) => (p ? (p.listed ? 'Published to open data' : 'Shared by link') : '');
+export const publishedText = (p) => (p ? (p.listed ? 'Published as open data' : 'Shared by link') : '');
+// Why open data matters, said wherever people choose to publish.
+export const WHY = 'Helps make stroke detection more accurate';
+// The line under an outing that is in open data: what it gives back.
+export const thanksText = (p) => (p && p.listed ? 'Published as open data · helping tune stroke detection' : publishedText(p));
+
+// How much is in open data so far, from the catalog: { outings, distance_m,
+// duration_s }, or null when it can't be reached (offline, or nothing yet).
+export async function openDataTotals() {
+  try {
+    const res = await fetch(DATA + '/outings/collection.json', { cache: 'no-cache' });
+    if (!res.ok) return null;
+    const c = await res.json();
+    if (c['strokerate:totals']) return c['strokerate:totals'];
+    // a catalog written before the totals existed: the item titles say "11.88 km"
+    const items = (c.links || []).filter((l) => l.rel === 'item');
+    const km = items.reduce((a, l) => a + (parseFloat((/([\d.]+) km/.exec(l.title || '') || [])[1]) || 0), 0);
+    return { outings: items.length, distance_m: Math.round(km * 1000) };
+  } catch (e) { return null; }
+}
+// "12 outings, 84 km of rowing published as open data" (or '' when there is nothing to say).
+export function totalsText(t) {
+  if (!t || !t.outings) return '';
+  const km = t.distance_m / 1000;
+  return t.outings + (t.outings === 1 ? ' outing, ' : ' outings, ') + (km < 100 ? km.toFixed(1) : Math.round(km).toLocaleString('en')) + ' km of rowing published as open data';
+}
 
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
@@ -108,7 +133,7 @@ export async function openDataCheck(files) {
   return openDataProblems({ distance_m: m.distance_m, sec: (Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 1000, moving_s, strokes: m.strokes });
 }
 export { filesBoat };
-export const openDataText = (bad) => 'This outing can\'t go to open data: ' + bad.join(', ') + '. Share by link still works.';
+export const openDataText = (bad) => 'This outing can\'t be published as open data: ' + bad.join(', ') + '. Share by link still works.';
 
 // Publishes the outing's files (motion.csv, gps.csv, outing.json). key: where the
 // record is kept; info: { startedAt, line } for the list once the outing is gone.
@@ -162,6 +187,8 @@ const CSS = `
 .pub-dialog ul { margin: 0 0 10px; padding-left: 20px; }
 .pub-dialog li { margin-bottom: 3px; }
 .pub-dialog a { color: #eaff00; }
+.pub-dialog .pub-why { padding: 10px 12px; border-left: 3px solid #eaff00; background: #1a1d08; border-radius: 6px; }
+.pub-dialog .pub-why:empty { display: none; }
 .pub-dialog .pub-hint { color: #9aa080; font-size: 13px; }
 .pub-dialog .pub-check:not(:empty) { margin: 12px 0 4px; min-height: 65px; }
 .pub-dialog .pub-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
@@ -176,12 +203,19 @@ const CSS = `
 .pub-dialog .pub-boats button { padding: 6px 4px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .pub-dialog .pub-boats button small { font: 500 11px/1.1 "Barlow", system-ui, sans-serif; opacity: .75; }
 .pub-dialog .pub-boats button[aria-pressed="true"] { border-color: #eaff00; color: #eaff00; }`;
-let dlg = null, widget = null;
+let dlg = null, styled = false;
+const widgets = new Map(); // Turnstile widget id per element it is drawn in
+function styles() {
+  if (styled) return;
+  styled = true;
+  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+}
 function dialog() {
   if (dlg) return dlg;
-  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  styles();
   dlg = document.createElement('dialog'); dlg.className = 'pub-dialog';
   dlg.innerHTML = `<h2></h2>
+    <p class="pub-why"></p>
     <p>An anonymized copy of this outing goes to strokerate.app. <span class="pub-where"></span></p>
     <ul>
       <li>The track is moved to start at 0° N 0° E (<a href="https://en.wikipedia.org/wiki/Null_Island" target="_blank" rel="noopener">Null Island</a>), with its shape and length kept.</li>
@@ -199,7 +233,10 @@ function dialog() {
 }
 export function askPublish(listed, { boat = null } = {}) {
   const d = dialog(), go = d.querySelector('.pub-go');
-  d.querySelector('h2').textContent = listed ? 'Publish to open data' : 'Share by link';
+  d.querySelector('h2').textContent = listed ? 'Publish as open data' : 'Share by link';
+  d.querySelector('.pub-why').textContent = listed
+    ? 'Thank you! Your outing helps make stroke detection more accurate.'
+    : '';
   d.querySelector('.pub-where').textContent = listed
     ? 'It is listed in the open data catalog, where anyone can find, download and analyze it.'
     : 'It is not listed anywhere. Anyone with the link can open it, so share the link only with people you want to.';
@@ -251,18 +288,18 @@ function loadTurnstile() {
     document.head.append(s);
   });
 }
-// The widget is made once and reset for each later dialog, so its callbacks go
-// through `on`, which each dialog points at itself.
+// The widget is made once and reset for each later dialog, so its
+// callbacks go through `on`, which each dialog points at itself.
 const on = { token: () => {}, fail: () => {} };
 async function renderTurnstile(el, onToken, onFail) {
   on.token = onToken; on.fail = onFail;
   const ts = await loadTurnstile();
-  if (widget !== null) { ts.reset(widget); return; }
-  widget = ts.render(el, {
+  if (widgets.has(el)) { ts.reset(widgets.get(el)); return; }
+  widgets.set(el, ts.render(el, {
     sitekey: CHECK_KEY, theme: 'dark', action: 'publish',
     appearance: 'interaction-only', // shows only when Cloudflare wants a click; usually nothing
     callback: (t) => on.token(t), 'expired-callback': () => on.token(''),
     'error-callback': () => { on.fail('Cloudflare could not finish it.'); return true; },
     'timeout-callback': () => on.fail('it took too long.'),
-  });
+  }));
 }
