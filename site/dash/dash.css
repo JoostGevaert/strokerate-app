@@ -62,6 +62,7 @@ header svg { width: 16px; height: 16px; flex: none; }
 .pick-menu { max-height: min(70vh, 520px); overflow: auto; max-width: calc(100vw - 16px); }
 .pick-menu #open-list:not(:empty) { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 .pick-menu #open-example:not(:empty) { padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); }
+.pick-menu .scroll5 { max-height: calc(5 * 3.6em); overflow-y: auto; overscroll-behavior: contain; }
 .pick-menu h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .menu button[aria-current="true"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
 .menu button.mi { font-weight: 500; }

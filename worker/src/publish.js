@@ -135,6 +135,7 @@ function summary(id, md, bytes, env) {
     sec: Number.isFinite(sec) ? Math.round(sec) : null,
     strokes: Number.isFinite(s.strokes) ? s.strokes : null,
     phone: s.ua || '',
+    boat: typeof s.boat === 'string' ? s.boat : null,
     bytes,
   };
 }

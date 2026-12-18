@@ -115,10 +115,10 @@ const hms = (s) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = Math.round(s % 60);
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0');
 };
-export const itemTitle = (x) => [km(x.distance_m), hms(x.sec), x.published && 'published ' + x.published].filter(Boolean).join(' · ') || x.id;
+export const itemTitle = (x) => [x.boat && x.boat !== 'other' ? x.boat : null, km(x.distance_m), hms(x.sec), x.published && 'published ' + x.published].filter(Boolean).join(' · ') || x.id;
 
 // One outing's STAC item. x: what the Worker read from the file's metadata:
-// { id, published, distance_m, sec, strokes, phone, bytes, checksum, bbox: [w, s, e, n] or null, endedAt }
+// { id, published, distance_m, sec, strokes, phone, boat, bytes, checksum, bbox: [w, s, e, n] or null, endedAt }
 export function itemJson(x) {
   const b = x.bbox;
   return {
@@ -139,6 +139,7 @@ export function itemJson(x) {
       'strokerate:duration_s': x.sec,
       'strokerate:strokes': x.strokes,
       'strokerate:phone': x.phone || null,
+      'strokerate:boat': x.boat || null,
       'table:primary_geometry': 'geometry',
       'table:columns': COLUMNS,
     },

@@ -16,10 +16,12 @@
 // The motion data (accelerometer, rotation rate) stays as recorded.
 // No DOM here: it runs in Node tests and in the Worker.
 
+import { BOAT_CODES } from './boats.js';
+
 export const ANON_ID = 'anonymized';
 export const MAX_DEG = 2;               // a published track stays within 2° (~220 km) of Null Island
 export const MAX_MS = 2 * 86400_000;    // and within 2 days of 1 Jan 1970
-export const ANON_META_KEYS = ['id', 'startedAt', 'endedAt', 'ua', 'source', 'strokes', 'distance_m'];
+export const ANON_META_KEYS = ['id', 'startedAt', 'endedAt', 'ua', 'source', 'strokes', 'distance_m', 'boat'];
 const ANON_UA = ['', 'Android', 'iOS'];
 
 const table = (text) => {
@@ -74,6 +76,7 @@ export function anonymize({ motion, gps, meta = {} }) {
   };
   if (Number.isFinite(meta.strokes)) info.strokes = meta.strokes;
   if (Number.isFinite(meta.distance_m)) info.distance_m = meta.distance_m;
+  if (BOAT_CODES.includes(meta.boat)) info.boat = meta.boat;
   return { motion: csv(m), gps: csv(g), meta: info };
 }
 
@@ -117,6 +120,7 @@ export function anonymityProblems(md) {
   if (s.startedAt !== new Date(0).toISOString()) bad.push('does not start on 1 Jan 1970');
   if (!(Date.parse(s.endedAt) >= 0 && Date.parse(s.endedAt) < MAX_MS)) bad.push('ends later than 2 Jan 1970');
   if (!ANON_UA.includes(s.ua ?? '')) bad.push('outing info names the phone');
+  if (s.boat !== undefined && !BOAT_CODES.includes(s.boat)) bad.push('unknown boat');
 
   const names = (md.schema || []).slice(1).map((c) => c.name);
   if (names.join() !== ANON_COLUMNS.join()) bad.push('columns differ from a strokerate outing');

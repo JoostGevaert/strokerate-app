@@ -7,6 +7,7 @@ import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listOutings, deleteOuting } from './recorder.js';
 import { outingTools } from './outing-tools.js';
+import { BOATS, BOAT_CODES, boatText } from './boats.js';
 
 const $ = (id) => document.getElementById(id);
 const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
@@ -153,7 +154,7 @@ async function start() {
   strokes = 0; gotMotion = false;
   setStrokes(0);
   startedAt = now();
-  try { await recorder.start({ source: 'app' }); }
+  try { await recorder.start({ source: 'app', ...(boat ? { boat } : {}) }); }
   catch (e) { toast('This browser blocks storage here, so the outing will not be saved.', 0); }
   window.addEventListener('devicemotion', onMotion);
   if ('geolocation' in navigator) watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
@@ -212,6 +213,31 @@ stopBtn.addEventListener('pointerdown', () => {
 stopBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start(); });
 
+// ---------- the boat ----------
+// Saved with each outing (and kept when it is published). Remembered for the
+// next outing; changing it while recording changes the outing being recorded.
+let boat = null;
+try { boat = localStorage.getItem('strokerate-boat'); } catch (e) {}
+if (!BOAT_CODES.includes(boat)) boat = null;
+function drawBoats() {
+  const box = $('boats'); box.textContent = '';
+  for (const [code, name] of BOATS) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn';
+    b.setAttribute('aria-pressed', String(code === boat));
+    b.append(code === 'other' ? 'Other' : code);
+    if (name && code !== 'other') { const sm = document.createElement('small'); sm.textContent = name; b.append(sm); }
+    b.onclick = (e) => {
+      e.stopPropagation();
+      boat = boat === code ? null : code; // tap again: no boat
+      try { if (boat) localStorage.setItem('strokerate-boat', boat); else localStorage.removeItem('strokerate-boat'); } catch (err) {}
+      if (recorder.s) { if (boat) recorder.s.boat = boat; else delete recorder.s.boat; }
+      drawBoats();
+    };
+    box.append(b);
+  }
+}
+drawBoats();
+
 // ---------- outings in the settings sheet ----------
 // Each finished outing: View (on the dashboard) on the left; Download, Publish and
 // Delete as icons on the right (outing-tools.js, the same as on /dash). The
@@ -248,7 +274,7 @@ async function renderOutings() {
   for (const x of list) {
     const st = new Date(x.startedAt);
     const rec = pubOf.get(x.id);
-    const line = x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00' : '';
+    const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00'].filter(Boolean).join(' · ') : '';
     const row = item(when(st), x.endedAt ? line : (startedAt ? 'recording' : 'interrupted'), on ? lib.publishedText(rec) : '');
     if (startedAt && !x.endedAt) continue;
     // View opens the outing in the dashboard (same site, so it reads the same phone storage)

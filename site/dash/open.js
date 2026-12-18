@@ -14,6 +14,7 @@ import { seek, setPlay } from './playback.js';
 import { buildPlots } from './plots.js';
 import { showPublish } from './publish.js';
 import { outingTools } from '../js/outing-tools.js';
+import { boatText } from '../js/boats.js';
 import { fetchPublished, publishedText } from '../js/publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
@@ -44,7 +45,7 @@ export async function openFile(list, opts = {}) {
     const id = fileId(f);
     if (!(await loadFiles(files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
     const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-    keepFile(f, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, strokes: st.strokes, motion: S.outing.motion.n })
+    keepFile(f, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, strokes: st.strokes, motion: S.outing.motion.n, boat: S.outing.meta.boat })
       .catch((e) => console.warn('Could not keep the file in this browser', e));
   } catch (e) {
     console.error(e);
@@ -161,16 +162,18 @@ async function fillOpenMenu() {
   const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
   item('All outings', 'Back to the list', false, goHome);
   if (list.length || kept.length) head('In this browser');
-  for (const x of list) item(when(new Date(x.startedAt)), outingLine(x), S.key === x.id, () => openDevice(x));
-  for (const x of kept) item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id), box, x.name);
+  // at most five outings show; more scroll inside the menu
+  const sc = document.createElement('div'); sc.className = 'scroll5'; box.append(sc);
+  for (const x of list) item(when(new Date(x.startedAt)), outingLine(x), S.key === x.id, () => openDevice(x), sc);
+  for (const x of kept) item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id), sc, x.name);
   if (exampleOk) item('Example outing', null, S.key === 'example', openExample, ex);
 }
 
 // Outings in this browser: recorded with strokerate.app on this device, and
 // .parquet files opened here before. The home screen lists them, then the example.
-const outingLine = (x) => (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000 }) : 'not finished') || '0:00';
+const outingLine = (x) => [boatText(x.boat), (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000 }) : 'not finished') || '0:00'].filter(Boolean).join(' · ');
 const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
-const keptLine = (x) => totals({ distance_m: x.distance_m, sec: x.sec });
+const keptLine = (x) => [boatText(x.boat), totals({ distance_m: x.distance_m, sec: x.sec })].filter(Boolean).join(' · ');
 async function outingsHere() {
   let rec = [], kept = [];
   try { rec = await listOutings(); } catch (e) {}

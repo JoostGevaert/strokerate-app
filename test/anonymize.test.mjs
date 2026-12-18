@@ -66,3 +66,19 @@ test('the anonymized .parquet opens in the dashboard like any outing', async () 
   assert.equal(sess.meta.id, 'anonymized');
   assert.equal(sess.motion.t[0], 0);
 });
+
+test('the boat is kept when it is a known one, and the check refuses unknown boats', async () => {
+  assert.equal(anonymize({ motion, gps, meta: { ...meta, boat: '4x+' } }).meta.boat, '4x+');
+  assert.equal(anonymize({ motion, gps, meta: { ...meta, boat: 'yacht' } }).meta.boat, undefined);
+  const file = await anonymizedParquetFile([
+    { name: 'a-motion.csv', text: async () => motion }, { name: 'a-gps.csv', text: async () => gps },
+    { name: 'a-outing.json', text: async () => JSON.stringify({ ...meta, boat: '1x' }) },
+  ]);
+  const md = parquetMetadata(await file.arrayBuffer());
+  assert.deepEqual(anonymityProblems(md), []);
+  const kv = md.key_value_metadata.find((x) => x.key === 'strokerate');
+  const info = JSON.parse(kv.value);
+  assert.equal(info.outing.boat, '1x');
+  info.outing.boat = 'yacht'; kv.value = JSON.stringify(info);
+  assert.ok(anonymityProblems(md).includes('unknown boat'));
+});
