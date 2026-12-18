@@ -1,0 +1,31 @@
+# The publish service for strokerate.app/dash. Deploy from this folder with
+#   npx wrangler deploy
+# See worker/README.md for the one-time Cloudflare setup.
+name = "strokerate-publish"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "publish.strokerate.app", custom_domain = true }]
+
+[vars]
+ALLOWED_ORIGINS = "https://strokerate.app"
+DATA_URL = "https://r2.eu.strokerate.app"
+LICENCE = "CC-BY-4.0"
+ATTRIBUTION = "strokerate.app contributors"
+# TURNSTILE_SECRET is a secret: npx wrangler secret put TURNSTILE_SECRET
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "strokerate-outings"
+jurisdiction = "eu"
+
+# 5 publishes per minute from one IP address
+[[ratelimits]]
+name = "PUBLISH_LIMIT"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+[observability]
+enabled = true

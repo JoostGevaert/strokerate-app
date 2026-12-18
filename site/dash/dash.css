@@ -65,6 +65,23 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu button.mi { font-weight: 500; }
 @media (pointer: coarse) { #open-file small { display: none; } } /* no dropping on a phone */
 .save .menu { left: auto; right: 0; min-width: 0; max-width: calc(100vw - 16px); }
+.save .menu h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
+.menu button.danger:hover { color: #ff6b6b; }
+/* published: the cloud turns the display color, with a dot */
+#publish { position: relative; }
+#publish.on { color: var(--fg); }
+#publish.on::after { content: ""; position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--bg); }
+#publish-dialog { max-width: min(480px, calc(100vw - 32px)); padding: 20px 22px; background: #0b0c04; color: var(--text); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); }
+#publish-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+#publish-dialog h2 { margin: 0 0 8px; font-size: 19px; color: var(--fg); }
+#publish-dialog p { margin: 0 0 10px; }
+#publish-dialog ul { margin: 0 0 10px; padding-left: 20px; }
+#publish-dialog li { margin-bottom: 3px; }
+#publish-dialog .hint { color: var(--dim); font-size: 13px; }
+#pd-check:not(:empty) { margin: 12px 0 4px; min-height: 65px; }
+.pd-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.pd-buttons button { padding: 8px 16px; }
+.pd-buttons button:disabled { opacity: .45; cursor: default; }
 .summary { margin-left: auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
 #open { display: flex; align-items: center; gap: 6px; background: none; border-color: transparent; padding: 6px 8px; font: 600 17px var(--ui); white-space: nowrap; }
 #open:hover { border-color: var(--line); background: var(--panel); }

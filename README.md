@@ -25,6 +25,17 @@ select * from 'strokerate-2026-12-16T10-00-00.parquet' where geometry is not nul
 select decode(value)::json from parquet_kv_metadata('strokerate-2026-12-16T10-00-00.parquet') where decode(key) = 'strokerate';
 ```
 
+### Publishing outings (open data)
+
+/dash's Publish button (cloud icon) puts an anonymized copy of an outing in a public bucket, `https://r2.eu.strokerate.app`, under CC BY 4.0 (credit "strokerate.app contributors"). *Publish to open data* lists it in `https://r2.eu.strokerate.app/index.json`; *Share by link* leaves it unlisted, for anyone with its `strokerate.app/dash/?pub=<id>` link. The browser that published it can copy the link, add it to open data, or Unpublish. The same anonymized file is in the Download menu as *Anonymized .parquet*.
+
+`site/js/anonymize.js` does the anonymizing before anything leaves the phone: the track moves to start at 0° N 0° E (Null Island) with its shape and length kept, times start at 1970-01-01 00:00 UTC, altitude is dropped and the session info keeps only start, end, strokes, distance and Android/iOS. The motion data stays as recorded. The publish service in `worker/` (a Cloudflare Worker, see `worker/README.md`) checks that again from the file's column statistics, then stores it.
+
+```sql
+select * from read_json('https://r2.eu.strokerate.app/index.json');           -- the listed outings
+select * from 'https://r2.eu.strokerate.app/outings/<id>.parquet' limit 10;   -- one outing
+```
+
 Run the tests with `node --test test/*.mjs`. `test/stroke-real.test.mjs` and `test/stroke-catch.test.mjs` check stroke detection on excerpts of a real session (`test/fixtures/`). To see how the detector does on a session you saved, run `node tools/replay.mjs strokerate-<start>.parquet > strokes.csv`: one row per stroke with the rate the display would show.
 
 Pushes to `main` that touch `site/` deploy it via `.github/workflows/pages.yml`. Installed copies update themselves: the service worker (`site/sw.js`) loads the page and its scripts from the network whenever the phone is online, and falls back to its cached copy when offline. Nothing needs bumping for a release.

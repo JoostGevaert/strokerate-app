@@ -12,6 +12,7 @@ import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
 import { seek, setPlay } from './playback.js';
 import { buildPlots } from './plots.js';
+import { DATA, showPublish } from './publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
 
@@ -37,7 +38,7 @@ export async function openFile(list, opts = {}) {
     const { parquetSessionFiles } = await import('../js/parquet.js');
     const files = await parquetSessionFiles(f);
     if (n !== navSeq) return; // Back while this was read
-    if (opts.example) { await loadFiles(files, opts); return; }
+    if (opts.example || opts.pub) { await loadFiles(files, opts); return; }
     const id = fileId(f);
     if (!(await loadFiles(files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
     const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
@@ -110,6 +111,7 @@ async function open(sess) {
   S.cyc = strokePhases(m, S.tuned);
   $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('save').hidden = false; $('pick').hidden = false; $('stats').hidden = false;
   showMeta();
+  showPublish();
   buildPlots();
   buildMap();
   refreshTuned();
@@ -123,7 +125,10 @@ function showMeta() {
   const start = meta.startedAt ? new Date(meta.startedAt) : new Date(S.t0);
   const el = $('meta'); el.textContent = '';
   const b = document.createElement('b');
-  b.textContent = S.sess.example ? 'Example session' : when(start, { year: true }) || name;
+  b.textContent = S.sess.example ? 'Example session'
+    : String(S.key).startsWith('pub:') ? 'Published outing'
+    : meta.id === 'anonymized' ? 'Anonymized outing'
+    : when(start, { year: true }) || name;
   const sec = (S.t1 - S.t0) / 1000;
   el.append(b);
   // the technical details stay one hover away
@@ -229,17 +234,34 @@ async function openExample(opts = {}) {
     toast('Could not open the example: ' + e.message, 8000);
   }
 }
+// A published outing, by the link Publish copies (?pub=<id>): fetched from the
+// public bucket each time, and not kept in this browser.
+async function openPublished(id, opts = {}) {
+  setPlay(false);
+  try {
+    status('Fetching the outing…'); await tick();
+    const res = await fetch(DATA + '/outings/' + encodeURIComponent(id) + '.parquet');
+    if (res.status === 404) throw new Error('it is no longer published');
+    if (!res.ok) throw new Error('strokerate.app said ' + res.status);
+    await openFile([new File([await res.blob()], 'strokerate-' + id + '.parquet')], { ...opts, query: '?pub=' + encodeURIComponent(id), key: 'pub:' + id, pub: true });
+  } catch (e) {
+    console.error(e);
+    toast('Could not open that outing: ' + e.message, 8000);
+    if (opts.fromAddress) showHome();
+  }
+}
 fetch(EXAMPLE_URL, { method: 'HEAD' }).then((r) => { exampleOk = r.ok; if (!S.sess) renderHome(); }, () => {});
 
 // The address says what is open: ?session=<id> (the app's View button), ?file=<id>,
-// ?example, or nothing for the list. Read on load and on the browser's Back and Forward.
+// ?example, ?pub=<id> (a published outing), or nothing for the list. Read on load and on the browser's Back and Forward.
 export async function route() {
   const q = new URLSearchParams(location.search);
-  const want = q.has('example') ? 'example' : q.has('session') ? q.get('session') : q.has('file') ? 'file:' + q.get('file') : null;
+  const want = q.has('example') ? 'example' : q.has('pub') ? 'pub:' + q.get('pub') : q.has('session') ? q.get('session') : q.has('file') ? 'file:' + q.get('file') : null;
   if (S.sess && want === S.key) return; // only the tab (#…) changed
   const opts = { fromAddress: true };
   if (want === null) return showHome();
   if (want === 'example') return openExample(opts);
+  if (q.has('pub')) return openPublished(q.get('pub'), opts);
   if (q.has('file')) return openKept(q.get('file'), opts);
   const x = (await sessionsHere()).rec.find((s) => s.id === want);
   if (x) return openDevice(x, opts);

@@ -15,6 +15,7 @@ import { renderKey, trackColor } from './map.js';
 import { openFile, openMenu, route, setOpenMenu } from './open.js';
 import { follow, jumpStroke, placeClock, seek, setPlay } from './playback.js';
 import { saveCsv, saveMenu, saveParquet, setSaveMenu } from './save.js';
+import './publish.js';
 import { $, FILL, K, KEYS, S, stored } from './state.js';
 import { setTable } from './tables.js';
 import { buildParams, loadParams, saveParams } from './tuning.js';
@@ -101,7 +102,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !saveMen
 for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click', () => {
   setSaveMenu(false);
   if (!S.sess) return;
-  if (b.dataset.get === 'parquet') saveParquet(S.files); else saveCsv(b.dataset.get);
+  if (b.dataset.get === 'parquet') saveParquet(S.files);
+  else if (b.dataset.get === 'anon') saveParquet(S.files, true);
+  else saveCsv(b.dataset.get);
 });
 window.addEventListener('popstate', route);
 menuBtn.addEventListener('click', (e) => { e.stopPropagation(); setMenu(menu.hidden); });

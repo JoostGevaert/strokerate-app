@@ -95,6 +95,11 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Other origins (the web fonts): cache first.
+  // Published sessions, the publish service and Turnstile: always the network,
+  // so the list of open data and an unpublished file are never served stale.
+  const host = new URL(req.url).hostname;
+  if (/(^|\.)strokerate\.app$/.test(host) || host === 'challenges.cloudflare.com') return;
+
+  // Other origins (the web fonts, map tiles): cache first.
   e.respondWith(fromCache(req).then((hit) => hit || fetchAndCache(req)));
 });

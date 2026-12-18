@@ -1,4 +1,4 @@
-// The download menu: the session as .parquet, or per stroke and per 500 m as CSV.
+// The download menu: the session as .parquet (full or anonymized), or per stroke and per 500 m as CSV.
 import { download } from '../js/recorder.js';
 import { split } from '../js/format.js';
 import { toCsv } from './session.js';
@@ -10,9 +10,10 @@ import { pieceRows, strokeRows } from './tables.js';
 // Where the browser can (desktop Chrome and Edge), it asks where to save; it has
 // to ask straight after the click, so before the file is written. Elsewhere
 // (Firefox, Safari, phones, or inside a frame) it is a normal download.
-export async function saveParquet(files) {
+// anon: the anonymized copy (anonymize.js), as Publish would send it.
+export async function saveParquet(files, anon = false) {
   let handle = null;
-  const name = (S.sess?.name || 'strokerate-session').replace(/\.parquet$/i, '') + '.parquet';
+  const name = anon ? 'strokerate-anonymized.parquet' : (S.sess?.name || 'strokerate-session').replace(/\.parquet$/i, '') + '.parquet';
   if (window.showSaveFilePicker) {
     try {
       handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'GeoParquet session', accept: { 'application/vnd.apache.parquet': ['.parquet'] } }] });
@@ -22,9 +23,10 @@ export async function saveParquet(files) {
     }
   }
   try {
-    status('Writing Parquet…'); await tick();
-    const { sessionParquetFile } = await import('../js/parquet.js');
-    const file = await sessionParquetFile(files);
+    status(anon ? 'Anonymizing…' : 'Writing Parquet…'); await tick();
+    let file;
+    if (anon) file = await (await import('../js/anonymize.js')).anonymizedParquetFile(files);
+    else file = await (await import('../js/parquet.js')).sessionParquetFile(files);
     if (handle) {
       const w = await handle.createWritable(); await w.write(file); await w.close();
       toast('Saved ' + handle.name);
