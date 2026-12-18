@@ -12,7 +12,8 @@ import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
 import { seek, setPlay } from './playback.js';
 import { buildPlots } from './plots.js';
-import { DATA, copyLink, showPublish, unpublishRecord } from './publish.js';
+import { copyLink, showPublish, unpublishRecord } from './publish.js';
+import { fileUrl, publishedText } from '../js/publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
 
@@ -199,7 +200,7 @@ async function renderHome() {
   const gone = pubs.filter((p) => !here.has(p.key)).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
   const ul = $('outing-list'); ul.textContent = '';
   $('list-head').hidden = !(rec.length || kept.length || gone.length);
-  const pubText = (p) => (p ? (p.listed ? 'Published to open data' : 'Shared by link') : '');
+  const pubText = publishedText;
   const row = (title, sub, view, del, file, extra = []) => {
     const li = document.createElement('li');
     const sp = document.createElement('span');
@@ -258,7 +259,7 @@ async function openPublished(id, opts = {}) {
   setPlay(false);
   try {
     status('Fetching the outing…'); await tick();
-    const res = await fetch(DATA + '/outings/' + encodeURIComponent(id) + '/' + encodeURIComponent(id) + '.parquet');
+    const res = await fetch(fileUrl(id));
     if (res.status === 404) throw new Error('it is no longer published');
     if (!res.ok) throw new Error('strokerate.app said ' + res.status);
     await openFile([new File([await res.blob()], 'strokerate-' + id + '.parquet')], { ...opts, query: '?pub=' + encodeURIComponent(id), key: 'pub:' + id, pub: true });

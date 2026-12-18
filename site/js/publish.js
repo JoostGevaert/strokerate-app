@@ -1,0 +1,157 @@
+// Publishing an outing, shared by the app's outing list and /dash: an anonymized
+// copy goes to the public bucket (r2.eu.strokerate.app) through the publish Worker
+// (worker/), either listed in the open data catalog or unlisted, for anyone with
+// the link.
+//
+// Nobody has an account. The Worker answers with the outing's id and a delete
+// token; this browser keeps both (IndexedDB, dash/files.js), keyed by the outing's
+// key (its recording id, or "file:<id>" for a .parquet opened on /dash). That is
+// what lets a page show "Published", copy the link, add an unlisted outing to
+// open data, and Unpublish, also after the outing itself was deleted here.
+// Clear the site's data and that is gone (the outing stays up).
+import { anonymizedParquetFile } from './anonymize.js';
+import { forgetPublished, getPublished, keepPublished, listPublished } from '../dash/files.js';
+
+export { getPublished, listPublished };
+
+const stored = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+// Where things live. Can be pointed elsewhere for testing:
+// localStorage['strokerate-publish-api'] = 'http://localhost:8787' (and strokerate-publish-data for the bucket);
+// 'demo' keeps everything in this browser, for trying the flow without a server.
+export const API = stored('strokerate-publish-api', 'https://publish.strokerate.app');
+export const DATA = stored('strokerate-publish-data', 'https://r2.eu.strokerate.app');
+// Cloudflare Turnstile's public site key (the secret is in the Worker). While it is
+// empty, Publish stays hidden, unless the API is pointed elsewhere for testing.
+const TURNSTILE_SITEKEY = '';
+export const enabled = () => Boolean(TURNSTILE_SITEKEY) || API !== 'https://publish.strokerate.app';
+export const fileUrl = (id) => DATA + '/outings/' + encodeURIComponent(id) + '/' + encodeURIComponent(id) + '.parquet';
+
+// The link Copy link gives: the outing on /dash, wherever this page is.
+export const shareLink = (id) => new URL('../dash/?pub=' + encodeURIComponent(id), import.meta.url).href;
+export const publishedText = (p) => (p ? (p.listed ? 'Published to open data' : 'Shared by link') : '');
+
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+}
+
+// demo: a pretend service in this browser (sessionStorage), for previews.
+const demo = API === 'demo';
+const demoStore = () => { try { return JSON.parse(sessionStorage.getItem('strokerate-publish-demo') || '{}'); } catch (e) { return {}; } };
+async function call(method, path, { body, token, check } = {}) {
+  if (demo) {
+    await new Promise((r) => setTimeout(r, 600));
+    const db = demoStore(), m = path.match(/^\/outings\/([^/?]+)/);
+    let out;
+    if (method === 'POST' && path.startsWith('/outings?')) {
+      const id = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+      db[id] = 1; out = { id, token: 'demo', listed: path.endsWith('=1'), url: fileUrl(id) };
+    } else if (m && method === 'DELETE') { delete db[m[1]]; out = { id: m[1], deleted: true }; }
+    else out = { id: m && m[1], listed: true };
+    sessionStorage.setItem('strokerate-publish-demo', JSON.stringify(db));
+    return out;
+  }
+  const headers = {};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (check) headers['CF-Turnstile-Token'] = check;
+  let res;
+  try { res = await fetch(API + path, { method, body, headers }); }
+  catch (e) { throw new Error('Could not reach strokerate.app. Are you online?'); }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || 'the server said ' + res.status);
+  return out;
+}
+
+// Publishes the outing's files (motion.csv, gps.csv, outing.json). key: where the
+// record is kept; info: { startedAt, line } for the list once the outing is gone.
+// Returns the record. onStep(text) tells what it is doing.
+export async function publishOuting({ key, files, listed, check, info = {}, onStep = () => {} }) {
+  onStep('Anonymizing…');
+  await new Promise((r) => setTimeout(r, 30));
+  const file = await anonymizedParquetFile(files);
+  onStep('Publishing ' + (file.size / 1e6).toFixed(1) + ' MB…');
+  const out = await call('POST', '/outings?listed=' + (listed ? 1 : 0), { body: file, check });
+  const rec = { id: out.id, token: out.token, listed: out.listed, url: out.url, at: new Date().toISOString(), ...info };
+  await keepPublished(key, rec);
+  return { ...rec, key };
+}
+export async function addToOpenData(key, p) {
+  await call('POST', '/outings/' + p.id + '/list', { token: p.token });
+  const rec = { ...p, listed: true };
+  await keepPublished(key, rec);
+  return rec;
+}
+export async function unpublishOuting(key, p) {
+  await call('DELETE', '/outings/' + p.id, { token: p.token });
+  await forgetPublished(key);
+}
+
+// ---------- the confirm step ----------
+// Resolves with Turnstile's token ('' when there is no Turnstile), or null if cancelled.
+const CSS = `
+.pub-dialog { max-width: min(480px, calc(100vw - 32px)); padding: 20px 22px; background: #0b0c04; color: #f4f7e0; border: 1px solid #2c3010; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.7); font: 15px/1.45 "Barlow", system-ui, sans-serif; }
+.pub-dialog::backdrop { background: rgba(0,0,0,.6); }
+.pub-dialog h2 { margin: 0 0 8px; font-size: 19px; color: #eaff00; letter-spacing: 0; text-transform: none; font-weight: 700; }
+.pub-dialog p { margin: 0 0 10px; }
+.pub-dialog ul { margin: 0 0 10px; padding-left: 20px; }
+.pub-dialog li { margin-bottom: 3px; }
+.pub-dialog a { color: #eaff00; }
+.pub-dialog .pub-hint { color: #9aa080; font-size: 13px; }
+.pub-dialog .pub-check:not(:empty) { margin: 12px 0 4px; min-height: 65px; }
+.pub-dialog .pub-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.pub-dialog button { font: 600 15px "Barlow", system-ui, sans-serif; padding: 8px 16px; border-radius: 8px; cursor: pointer; border: 1px solid #2c3010; background: none; color: #f4f7e0; }
+.pub-dialog button.pub-go { background: #eaff00; color: #000; border-color: #eaff00; font-weight: 700; }
+.pub-dialog button:disabled { opacity: .45; cursor: default; }`;
+let dlg = null, widget = null;
+function dialog() {
+  if (dlg) return dlg;
+  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  dlg = document.createElement('dialog'); dlg.className = 'pub-dialog';
+  dlg.innerHTML = `<h2></h2>
+    <p>An anonymized copy of this outing goes to strokerate.app. <span class="pub-where"></span></p>
+    <ul>
+      <li>The track is moved to start at 0° N 0° E (Null Island), with its shape and length kept.</li>
+      <li>The time is reset to start at 00:00 on 1 Jan 1970.</li>
+      <li>Height above sea level and your phone's model are left out.</li>
+      <li>Strokes, speed and the motion sensors stay as recorded.</li>
+    </ul>
+    <p class="pub-hint">You publish it under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: anyone may use it, crediting strokerate.app contributors. You can unpublish it from this browser later, but copies people already downloaded stay theirs.</p>
+    <div class="pub-check"></div>
+    <div class="pub-buttons"><button type="button" class="pub-cancel">Cancel</button><button type="button" class="pub-go">Publish</button></div>`;
+  document.body.append(dlg);
+  return dlg;
+}
+export function askPublish(listed) {
+  const d = dialog(), go = d.querySelector('.pub-go');
+  d.querySelector('h2').textContent = listed ? 'Publish to open data' : 'Share by link';
+  d.querySelector('.pub-where').textContent = listed
+    ? 'It is listed in the open data catalog, where anyone can find, download and analyze it.'
+    : 'It is not listed anywhere. Anyone with the link can open it, so share the link only with people you want to.';
+  go.textContent = listed ? 'Publish' : 'Make link';
+  go.disabled = Boolean(TURNSTILE_SITEKEY);
+  let token = '';
+  return new Promise((resolve) => {
+    const done = (v) => { d.close(); go.onclick = null; d.querySelector('.pub-cancel').onclick = null; d.oncancel = null; resolve(v); };
+    go.onclick = () => done(token);
+    d.querySelector('.pub-cancel').onclick = () => done(null);
+    d.oncancel = () => done(null);
+    d.showModal();
+    if (TURNSTILE_SITEKEY) renderTurnstile(d.querySelector('.pub-check'), (t) => { token = t; go.disabled = !t; });
+  });
+}
+function loadTurnstile() {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true; s.onload = () => res(window.turnstile); s.onerror = () => rej(new Error('Could not load the check that you are a person. Are you online?'));
+    document.head.append(s);
+  });
+}
+async function renderTurnstile(el, onToken) {
+  const ts = await loadTurnstile();
+  if (widget !== null) { ts.reset(widget); return; }
+  widget = ts.render(el, {
+    sitekey: TURNSTILE_SITEKEY, theme: 'dark', action: 'publish',
+    callback: (t) => onToken(t), 'expired-callback': () => onToken(''),
+  });
+}

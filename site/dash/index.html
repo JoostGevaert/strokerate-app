@@ -54,28 +54,15 @@
       <button id="parquet" type="button" class="icon" title="Download this outing" aria-label="Download" aria-haspopup="true" aria-expanded="false" aria-controls="save-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
       <div class="menu" id="save-menu" hidden>
         <button type="button" data-get="parquet">Outing .parquet<small>Every sample and GPS fix, one GeoParquet file</small></button>
-        <button type="button" data-get="anon">Anonymized .parquet<small>The same, moved to Null Island on 1 Jan 1970</small></button>
-        <button type="button" data-get="strokes">Per stroke (.csv)<small>One row per stroke, for a spreadsheet</small></button>
-        <button type="button" data-get="pieces">Per 500 m (.csv)<small>One row per 500 m, for a spreadsheet</small></button>
+        <button type="button" data-get="anon">Anonymized outing .parquet<small>The same, moved to Null Island on 1 Jan 1970</small></button>
+        <button type="button" data-get="strokes">Per stroke .csv<small>One row per stroke, for a spreadsheet</small></button>
+        <button type="button" data-get="pieces">Per 500 m .csv<small>One row per 500 m, for a spreadsheet</small></button>
       </div>
       <button id="publish" type="button" class="icon" title="Publish this outing" aria-label="Publish this outing" aria-haspopup="true" aria-expanded="false" aria-controls="publish-menu" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5H6a4 4 0 0 1-.5-7.97A6 6 0 0 1 17.3 9 4.5 4.5 0 0 1 18 18.5h-1"/><path d="M12 20v-8m-3.5 3.5L12 12l3.5 3.5"/></svg></button>
       <div class="menu" id="publish-menu" hidden></div>
     </div>
   </div>
   <input id="file" type="file" accept=".parquet" hidden>
-  <dialog id="publish-dialog" aria-labelledby="pd-title">
-    <h2 id="pd-title">Publish to open data</h2>
-    <p>An anonymized copy of this outing goes to strokerate.app. <span id="pd-where"></span></p>
-    <ul>
-      <li>The track is moved to start at 0° N 0° E (Null Island), with its shape and length kept.</li>
-      <li>The time is reset to start at 00:00 on 1 Jan 1970.</li>
-      <li>Height above sea level and your phone's model are left out.</li>
-      <li>Strokes, speed and the motion sensors stay as recorded.</li>
-    </ul>
-    <p class="hint">You publish it under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: anyone may use it, crediting strokerate.app contributors. You can unpublish it from this browser later, but copies people already downloaded stay theirs.</p>
-    <div id="pd-check"></div>
-    <div class="pd-buttons"><button type="button" class="ghost" id="pd-cancel">Cancel</button><button type="button" class="primary" id="pd-go">Publish</button></div>
-  </dialog>
   <div id="status" role="status"></div>
   <div id="tip" role="tooltip" hidden></div>
 </header>

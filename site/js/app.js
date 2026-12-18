@@ -212,35 +212,155 @@ stopBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start(); });
 
 // ---------- outings in the settings sheet ----------
-let armed = null;
+// Each finished outing: View (on the dashboard) on the left; Download, Publish and
+// Delete as icons on the right. Download and Publish open a small menu under the
+// icon, as on /dash; the publishing itself is shared with /dash (publish.js),
+// loaded only when the list is drawn so the rowing screen never waits for it.
+const ICON = {
+  download: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
+  publish: '<path d="M7 18.5H6a4 4 0 0 1-.5-7.97A6 6 0 0 1 17.3 9 4.5 4.5 0 0 1 18 18.5h-1"/><path d="M12 20v-8m-3.5 3.5L12 12l3.5 3.5"/>',
+  bin: '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/>',
+};
+const iconBtn = (name, label) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn icon'; b.title = label; b.setAttribute('aria-label', label);
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
+  return b;
+};
+let armed = null, openPop = null, pubLib = null;
+const loadPub = () => (pubLib ||= import('./publish.js').catch(() => null));
+function closePop() { if (openPop) { openPop.remove(); openPop = null; } }
+document.addEventListener('click', (e) => { if (openPop && !openPop.contains(e.target)) closePop(); });
+// A menu under an icon: items [title, small text, fn] or a heading string.
+function pop(anchor, items) {
+  closePop();
+  const m = document.createElement('div'); m.className = 'pop';
+  for (const it of items) {
+    if (typeof it === 'string') { const h = document.createElement('h3'); h.textContent = it; m.append(h); continue; }
+    const [title, sub, fn, cls] = it;
+    const b = document.createElement('button'); b.type = 'button'; if (cls) b.className = cls;
+    b.append(title);
+    if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.append(sm); }
+    b.onclick = (e) => { e.stopPropagation(); fn(b); };
+    m.append(b);
+  }
+  anchor.closest('li').append(m);
+  openPop = m;
+}
+async function copyLink(lib, id, done = 'Link copied') {
+  if (await lib.copyText(lib.shareLink(id))) toast(done, 4000); else toast(lib.shareLink(id), 15000);
+}
+
+async function downloadOuting(x, anon) {
+  closePop();
+  toast(anon ? 'Anonymizing…' : 'Writing Parquet…', 0);
+  try {
+    const { outingFiles, download } = await import('./recorder.js');
+    const files = await outingFiles(x);
+    const file = anon ? await (await import('./anonymize.js')).anonymizedParquetFile(files) : await (await import('./parquet.js')).outingParquetFile(files);
+    download([file]);
+    toast('Saved ' + file.name + ' to your downloads', 5000);
+  } catch (e) { toast('Saving failed: ' + e.message); }
+}
+
+function publishMenu(lib, btn, key, rec, x, redraw) {
+  if (!rec) {
+    pop(btn, [
+      ['Publish to open data', 'Anonymized, public and listed in the open data catalog', () => publishIt(true)],
+      ['Share by link', 'Anonymized and public, but only for people with the link', () => publishIt(false)],
+    ]);
+  } else {
+    let sure = false;
+    const items = () => [lib.publishedText(rec),
+      ['Copy link', 'Opens this outing on strokerate.app/dash', () => { closePop(); copyLink(lib, rec.id); }],
+      ...(rec.listed ? [] : [['Add to open data', 'List it in the open data catalog too', async () => {
+        closePop(); toast('Adding to open data…', 0);
+        try { await lib.addToOpenData(key, rec); toast('Added to open data', 4000); redraw(); } catch (e) { toast('That did not work: ' + e.message); }
+      }]]),
+      [sure ? 'Tap again to unpublish' : 'Unpublish', 'Deletes it from strokerate.app. Copies people already downloaded stay theirs', async () => {
+        if (!sure) { sure = true; pop(btn, items()); return; }
+        closePop(); toast('Unpublishing…', 0);
+        try { await lib.unpublishOuting(key, rec); toast('Unpublished. The link no longer works', 5000); redraw(); } catch (e) { toast('Unpublishing failed: ' + e.message); }
+      }, 'danger']];
+    pop(btn, items());
+  }
+  async function publishIt(listed) {
+    closePop();
+    const check = await lib.askPublish(listed);
+    if (check === null) return;
+    try {
+      const { outingFiles } = await import('./recorder.js');
+      const files = await outingFiles(x);
+      const info = { startedAt: x.startedAt, line: totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000 }) };
+      const r = await lib.publishOuting({ key, files, listed, check, info, onStep: (t) => toast(t, 0) });
+      if (listed) toast('Published to open data', 4000); else await copyLink(lib, r.id, 'Shared. The link is copied');
+      redraw();
+    } catch (e) { toast('Publishing failed: ' + e.message); }
+  }
+}
+
 async function renderOutings() {
   let list = [];
   try { list = await listOutings(); } catch (e) { return; }
+  const lib = await loadPub();
+  const on = lib && lib.enabled();
+  let pubs = [];
+  if (on) { try { pubs = await lib.listPublished(); } catch (e) {} }
+  const pubOf = new Map(pubs.map((p) => [p.key, p]));
+  const ids = new Set(list.map((x) => x.id));
+  const gone = pubs.filter((p) => !ids.has(p.key) && !p.key.startsWith('file:')).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
+  closePop();
   const ul = $('outings'); ul.textContent = '';
-  $('no-outings').hidden = list.length > 0;
-  for (const x of list) {
+  $('no-outings').hidden = list.length + gone.length > 0;
+  const item = (title, line, status) => {
     const li = document.createElement('li');
     const head = document.createElement('div');
-    const b = document.createElement('b');
-    const st = new Date(x.startedAt);
-    b.textContent = when(st);
-    const meta = document.createElement('div'); meta.className = 'meta';
-    meta.textContent = x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00' : (startedAt ? 'recording' : 'interrupted');
+    const b = document.createElement('b'); b.textContent = title;
+    const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = line;
     head.append(b, meta);
+    if (status) { const st = document.createElement('div'); st.className = 'meta pub'; st.textContent = status; head.append(st); }
     const row = document.createElement('div'); row.className = 'actions';
-    const mk = (label, fn) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = label; btn.onclick = fn; row.append(btn); return btn; };
-    if (!(startedAt && !x.endedAt)) {
-      // View opens the outing in the dashboard (same site, so it reads the same
-      // phone storage); the downloads are there.
-      const view = document.createElement('a'); view.className = 'btn'; view.textContent = 'View';
-      view.href = 'dash/?outing=' + encodeURIComponent(x.id);
-      row.append(view);
-      mk(armed === x.id ? 'Tap again to delete' : 'Delete', async () => {
-        if (armed !== x.id) { armed = x.id; renderOutings(); return; }
-        armed = null; await deleteOuting(x.id); renderOutings();
-      });
-    }
     li.append(head, row); ul.append(li);
+    return row;
+  };
+  const viewLink = (href) => { const a = document.createElement('a'); a.className = 'btn'; a.textContent = 'View'; a.href = href; return a; };
+  const tools = () => { const t = document.createElement('div'); t.className = 'tools'; return t; };
+  for (const x of list) {
+    const st = new Date(x.startedAt);
+    const rec = pubOf.get(x.id);
+    const row = item(when(st), x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00' : (startedAt ? 'recording' : 'interrupted'), on ? lib.publishedText(rec) : '');
+    if (startedAt && !x.endedAt) continue;
+    // View opens the outing in the dashboard (same site, so it reads the same phone storage)
+    row.append(viewLink('dash/?outing=' + encodeURIComponent(x.id)));
+    const t = tools(); row.append(t);
+    const dl = iconBtn('download', 'Download');
+    dl.onclick = (e) => { e.stopPropagation(); pop(dl, [
+      ['Outing .parquet', 'Every sample and GPS fix, one GeoParquet file', () => downloadOuting(x, false)],
+      ['Anonymized outing .parquet', 'The same, moved to Null Island on 1 Jan 1970', () => downloadOuting(x, true)],
+    ]); };
+    t.append(dl);
+    if (on) {
+      const pb = iconBtn('publish', rec ? lib.publishedText(rec) : 'Publish');
+      pb.classList.toggle('on', Boolean(rec));
+      pb.onclick = (e) => { e.stopPropagation(); publishMenu(lib, pb, x.id, rec, x, renderOutings); };
+      t.append(pb);
+    }
+    const del = iconBtn('bin', 'Delete');
+    if (armed === x.id) { del.classList.add('armed'); del.textContent = rec ? 'Delete? It stays published' : 'Delete?'; }
+    del.onclick = async (e) => {
+      e.stopPropagation();
+      if (armed !== x.id) { armed = x.id; renderOutings(); return; }
+      armed = null; await deleteOuting(x.id); renderOutings();
+    };
+    t.append(del);
+  }
+  // published from this phone, then deleted here: the public copy is all that is left
+  for (const p of gone) {
+    const row = item(p.startedAt ? when(new Date(p.startedAt)) : 'Published outing', p.line || '', lib.publishedText(p) + ' · no longer on this phone');
+    row.append(viewLink('dash/?pub=' + encodeURIComponent(p.id)));
+    const t = tools(); row.append(t);
+    const pb = iconBtn('publish', lib.publishedText(p)); pb.classList.add('on');
+    pb.onclick = (e) => { e.stopPropagation(); publishMenu(lib, pb, p.key, p, null, renderOutings); };
+    t.append(pb);
   }
 }
 
