@@ -3,7 +3,7 @@
 // The site is static and can't hold keys to the bucket, so this Worker does the
 // writing. Outings are anonymized in the browser first; this checks that again
 // from the file's metadata, then stores it in the public R2 bucket
-// (r2.eu.strokerate.app):
+// (data.strokerate.app):
 //
 //   POST   /outings?listed=1|0        body: the anonymized outing .parquet
 //                                      header CF-Turnstile-Token: <token from the widget>
@@ -58,7 +58,7 @@ async function turnstileOk(req, env) {
   return out.success === true;
 }
 
-const base = (env) => env.DATA_URL || 'https://r2.eu.strokerate.app';
+const base = (env) => env.DATA_URL || 'https://data.strokerate.app';
 const JSON_META = { contentType: 'application/json', cacheControl: 'public, max-age=60' };
 const MD_META = { contentType: 'text/markdown; charset=utf-8', cacheControl: 'public, max-age=3600' };
 
@@ -209,7 +209,7 @@ export async function handle(req, env, opts = {}) {
     if (req.method === 'POST' && m) return await list(req, env, h, m[1], opts);
     m = path.match(/^\/outings\/([^/]+)$/);
     if (req.method === 'DELETE' && m) return await unpublish(req, env, h, m[1], opts);
-    if (req.method === 'GET' && (path === '' || path === '/')) return json({ service: 'strokerate.app publish', data: env.DATA_URL || 'https://r2.eu.strokerate.app' }, 200, h);
+    if (req.method === 'GET' && (path === '' || path === '/')) return json({ service: 'strokerate.app publish', data: env.DATA_URL || 'https://data.strokerate.app' }, 200, h);
     return json({ error: 'Not found' }, 404, h);
   } catch (e) {
     console.error(e);

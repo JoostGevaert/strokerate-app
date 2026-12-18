@@ -27,13 +27,13 @@ select decode(value)::json from parquet_kv_metadata('strokerate-2026-12-16T10-00
 
 ### Publishing outings (open data)
 
-/dash's Publish button (cloud icon) puts an anonymized copy of an outing in a public bucket, `https://r2.eu.strokerate.app`, under CC BY 4.0 (credit "strokerate.app contributors"). *Publish to open data* adds it to the bucket's [Portolan](https://github.com/portolan-sdi/portolan-spec) catalog (STAC 1.1), `https://r2.eu.strokerate.app/catalog.json`; *Share by link* leaves it unlisted, for anyone with its `strokerate.app/dash/?pub=<id>` link. The browser that published it can copy the link, add it to open data, or Unpublish. The same anonymized file is in the Download menu as *Anonymized .parquet*.
+/dash's Publish button (cloud icon) puts an anonymized copy of an outing in a public bucket, `https://data.strokerate.app`, under CC BY 4.0 (credit "strokerate.app contributors"). *Publish to open data* adds it to the bucket's [Portolan](https://github.com/portolan-sdi/portolan-spec) catalog (STAC 1.1), `https://data.strokerate.app/catalog.json`; *Share by link* leaves it unlisted, for anyone with its `strokerate.app/dash/?pub=<id>` link. The browser that published it can copy the link, add it to open data, or Unpublish. The same anonymized file is in the Download menu as *Anonymized .parquet*.
 
 `site/js/anonymize.js` does the anonymizing before anything leaves the phone: the track moves to start at 0° N 0° E ([Null Island](https://en.wikipedia.org/wiki/Null_Island)) with its shape and length kept, times start at 1970-01-01 00:00 UTC (the [Unix epoch](https://en.wikipedia.org/wiki/Unix_time)), altitude is dropped and the session info keeps only start, end, strokes, distance and Android/iOS. The motion data stays as recorded. The publish service in `worker/` (a Cloudflare Worker, see `worker/README.md`) checks that again from the file's column statistics, then stores it.
 
 ```sql
-select unnest(links, recursive := true) from read_json('https://r2.eu.strokerate.app/outings/collection.json');  -- the listed outings (rel = 'item')
-select * from 'https://r2.eu.strokerate.app/outings/<id>/<id>.parquet' limit 10;                                  -- one outing
+select unnest(links, recursive := true) from read_json('https://data.strokerate.app/outings/collection.json');  -- the listed outings (rel = 'item')
+select * from 'https://data.strokerate.app/outings/<id>/<id>.parquet' limit 10;                                  -- one outing
 ```
 
 Run the tests with `node --test test/*.mjs`. `test/stroke-real.test.mjs` and `test/stroke-catch.test.mjs` check stroke detection on excerpts of a real outing (`test/fixtures/`). To see how the detector does on an outing you saved, run `node tools/replay.mjs strokerate-<start>.parquet > strokes.csv`: one row per stroke with the rate the display would show.

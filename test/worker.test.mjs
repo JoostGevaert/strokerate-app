@@ -49,7 +49,7 @@ test('an anonymized outing is published, listed in the catalog, and can be unpub
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), 'https://strokerate.app');
   const out = await res.json();
   assert.match(out.id, /^[A-Za-z0-9_-]{16}$/);
-  assert.equal(out.url, 'https://r2.eu.strokerate.app/' + file(out.id));
+  assert.equal(out.url, 'https://data.strokerate.app/' + file(out.id));
   const stored = e.BUCKET.objs.get(file(out.id));
   assert.notEqual(stored.customMetadata.tokenHash, out.token, 'only a hash of the token is kept');
   for (const k of ['catalog.json', 'README.md', 'AGENTS.md', 'outings/README.md', 'outings/AGENTS.md']) assert.ok(e.BUCKET.objs.has(k), k);

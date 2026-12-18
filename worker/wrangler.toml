@@ -9,7 +9,7 @@ routes = [{ pattern = "publish.strokerate.app", custom_domain = true }]
 
 [vars]
 ALLOWED_ORIGINS = "https://strokerate.app"
-DATA_URL = "https://r2.eu.strokerate.app"
+DATA_URL = "https://data.strokerate.app"
 LICENCE = "CC-BY-4.0"
 # TURNSTILE_SECRET is a secret: npx wrangler secret put TURNSTILE_SECRET
 

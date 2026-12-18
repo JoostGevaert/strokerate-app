@@ -1,5 +1,5 @@
 // Publishing an outing, shared by the app's outing list and /dash: an anonymized
-// copy goes to the public bucket (r2.eu.strokerate.app) through the publish Worker
+// copy goes to the public bucket (data.strokerate.app) through the publish Worker
 // (worker/), either listed in the open data catalog or unlisted, for anyone with
 // the link.
 //
@@ -19,7 +19,7 @@ const stored = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e
 // localStorage['strokerate-publish-api'] = 'http://localhost:8787' (and strokerate-publish-data for the bucket);
 // 'demo' keeps everything in this browser, for trying the flow without a server.
 export const API = stored('strokerate-publish-api', 'https://publish.strokerate.app');
-export const DATA = stored('strokerate-publish-data', 'https://r2.eu.strokerate.app');
+export const DATA = stored('strokerate-publish-data', 'https://data.strokerate.app');
 // Cloudflare Turnstile's public site key (the secret is in the Worker). While it is
 // empty, Publish stays hidden, unless the API is pointed elsewhere for testing.
 const TURNSTILE_SITEKEY = '';

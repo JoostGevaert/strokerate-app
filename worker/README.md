@@ -1,7 +1,7 @@
 # Publish service (publish.strokerate.app)
 
 A Cloudflare Worker that takes an anonymized outing `.parquet` from /dash's Publish
-button and stores it in the public R2 bucket behind `r2.eu.strokerate.app`.
+button and stores it in the public R2 bucket behind `data.strokerate.app`.
 The site itself stays static; this is the only server-side part.
 
 - `src/publish.js`: the endpoints (below) and the delete tokens.
@@ -37,7 +37,7 @@ Published data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4
 
 1. **R2 bucket**: R2 → Create bucket, name `strokerate-outings`, Location → Specify
    jurisdiction → **EU** (can't be changed later).
-   - Settings → Custom Domains → connect `r2.eu.strokerate.app`. Leave the r2.dev URL off.
+   - Settings → Custom Domains → connect `data.strokerate.app`. Leave the r2.dev URL off.
    - Settings → CORS policy:
      ```json
      [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "ExposeHeaders": ["Content-Length", "Content-Range", "Accept-Ranges", "ETag"], "MaxAgeSeconds": 86400 }]
