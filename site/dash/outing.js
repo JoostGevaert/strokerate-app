@@ -283,12 +283,15 @@ function rowingRate(strokes, i0, i1, maxGap = 6000) {
 const firstAtOrAfter = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; };
 
 // Time (s) and distance (m) while rowing: catch to catch, only gaps of a rowing
-// stroke (rests left out), as RowingAverage does in the app.
-function rowingTime(strokes, sp, maxGap = 6000) {
+// stroke (rests left out), as RowingAverage does in the app. Only what falls
+// between a and b (ms) counts, so a stroke across a 500 m mark is split there.
+function rowingTime(strokes, sp, a = -Infinity, b = Infinity, maxGap = 6000) {
   let sec = 0, dist = 0;
   for (let i = 1; i < strokes.length; i++) {
     const g = strokes[i] - strokes[i - 1];
-    if (g > 0 && g <= maxGap) { sec += g / 1000; dist += Math.max(0, distAt(sp, strokes[i]) - distAt(sp, strokes[i - 1])); }
+    if (!(g > 0 && g <= maxGap)) continue;
+    const x = Math.max(a, strokes[i - 1]), y = Math.min(b, strokes[i]);
+    if (y > x) { sec += (y - x) / 1000; dist += Math.max(0, distAt(sp, y) - distAt(sp, x)); }
   }
   return { sec, dist };
 }
@@ -302,6 +305,7 @@ export function outingStats(strokes, sp, t0, t1) {
 }
 
 // One row per `every` metres (the last one may be shorter): time, split, rate and metres per stroke.
+// sec is all the time the stretch took; the split is only while rowing (rowSec, rowDist), rests left out.
 export function pieces(strokes, sp, t0, t1, every = 500) {
   const out = [], total = distAt(sp, t1) - distAt(sp, t0), d0 = distAt(sp, t0);
   let from = 0, ta = t0;
@@ -309,7 +313,8 @@ export function pieces(strokes, sp, t0, t1, every = 500) {
     const to = Math.min(total, from + every);
     const tb = to >= total ? t1 : timeAtDist(sp, d0 + to) ?? t1;
     const i0 = firstAtOrAfter(strokes, ta), i1 = firstAtOrAfter(strokes, tb), n = i1 - i0, sec = (tb - ta) / 1000;
-    out.push({ from, to, sec, split: sec * 500 / (to - from), strokes: n, rate: rowingRate(strokes, i0 + 1, i1), mPerStroke: n ? (to - from) / n : NaN });
+    const row = rowingTime(strokes, sp, ta, tb);
+    out.push({ from, to, sec, rowSec: row.sec, rowDist: row.dist, split: row.dist >= 10 ? row.sec * 500 / row.dist : NaN, strokes: n, rate: rowingRate(strokes, i0 + 1, i1), mPerStroke: n ? (to - from) / n : NaN });
     from = to; ta = tb;
   }
   return out;

@@ -74,6 +74,12 @@ test('rower numbers: summary and 500 m pieces', async () => {
   const s2 = outingStats(st2, sp2, 0, 300000);
   assert.equal(Math.round(s2.sec), 300);
   assert.equal(Math.round(s2.split * 10) / 10, 125, 'the rest is left out of the average split');
+  // the rest falls in the 1st 500 m (at 400 m): it takes 225 s, its split stays 2:05
+  const p2 = pieces(st2, sp2, 0, 300000);
+  assert.equal(Math.round(p2[0].sec), 225);
+  assert.equal(Math.round(p2[0].split), 125, 'the rest is left out of the 500 m split');
+  assert.equal(Math.round(p2[1].sec), 75); // the last 300 m
+  assert.equal(Math.round(p2[1].split), 125);
   const p = pieces(strokes, sp, 0, 300000);
   assert.deepEqual(p.map((x) => x.to), [500, 1000, 1200]);
   assert.equal(Math.round(p[0].sec), 125);
