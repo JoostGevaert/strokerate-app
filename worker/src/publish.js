@@ -139,6 +139,7 @@ function summary(id, md, bytes, env) {
     strokes: Number.isFinite(s.strokes) ? s.strokes : null,
     phone: s.ua || '',
     boat: typeof s.boat === 'string' ? s.boat : null,
+    moving_s: Number.isFinite(s.moving_s) ? s.moving_s : null,
     bytes,
   };
 }

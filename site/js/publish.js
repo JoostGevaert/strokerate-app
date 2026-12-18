@@ -9,7 +9,7 @@
 // what lets a page show "Published", copy the link, add an unlisted outing to
 // open data, and Unpublish, also after the outing itself was deleted here.
 // Clear the site's data and that is gone (the outing stays up).
-import { anonymizedParquetFile, openDataProblems } from './anonymize.js';
+import { anonymizedParquetFile, movingSeconds, openDataProblems } from './anonymize.js';
 import { forgetPublished, getPublished, keepPublished, listPublished } from '../dash/files.js';
 
 export { getPublished, listPublished };
@@ -93,9 +93,11 @@ export async function fetchPublished(id) {
 // Why an outing can't go to open data (empty: it can). From its outing.json.
 export async function openDataCheck(files) {
   const f = files.find((x) => /\.json$/i.test(x.name || ''));
-  let m = {};
+  const g = files.find((x) => /-gps\.csv$/i.test(x.name || ''));
+  let m = {}, moving_s;
   try { m = JSON.parse(await f.text()); } catch (e) {}
-  return openDataProblems({ distance_m: m.distance_m, sec: (Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 1000, strokes: m.strokes });
+  try { moving_s = movingSeconds(await g.text()); } catch (e) {}
+  return openDataProblems({ distance_m: m.distance_m, sec: (Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 1000, moving_s, strokes: m.strokes });
 }
 export const openDataText = (bad) => 'This outing can\'t go to open data: ' + bad.join(', ') + '. Share by link still works.';
 

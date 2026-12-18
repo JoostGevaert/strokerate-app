@@ -23,19 +23,20 @@ export const ANON_ID = 'anonymized';
 
 // The bar for open data (listed outings; Share by link has none). Kept low at
 // first (joost, 2026-12-18): enough to keep out taps on the jetty and car rides.
-export const OPEN_DATA = { minM: 500, minSec: 180, minStrokes: 20, maxMps: 7 };
-// info: { distance_m, sec, strokes }. Returns what is wrong, for people.
-export function openDataProblems({ distance_m: m, sec, strokes } = {}) {
+export const OPEN_DATA = { minM: 500, minSec: 180, minStrokes: 20, maxMps: 8 }; // an eight's world best is ~6.3 m/s; current and wind add a bit
+// info: { distance_m, sec, moving_s, strokes }. Returns what is wrong, for people.
+export function openDataProblems({ distance_m: m, sec, moving_s: mv, strokes } = {}) {
   const bad = [];
   if (!(m >= OPEN_DATA.minM)) bad.push(Number.isFinite(m) ? 'shorter than 500 m' : 'no GPS distance');
   if (!(sec >= OPEN_DATA.minSec)) bad.push('shorter than 3 minutes');
   if (Number.isFinite(strokes) && strokes < OPEN_DATA.minStrokes) bad.push('fewer than 20 strokes');
-  if (m > 0 && sec > 0 && m / sec > OPEN_DATA.maxMps) bad.push('faster on average than any rowing boat');
+  const t = mv > 0 ? mv : sec; // the average while moving, where known
+  if (m > 0 && t > 0 && m / t > OPEN_DATA.maxMps) bad.push('faster on average than any rowing boat');
   return bad;
 }
 export const MAX_DEG = 2;               // a published track stays within 2° (~220 km) of Null Island
 export const MAX_MS = 2 * 86400_000;    // and within 2 days of 1 Jan 1970
-export const ANON_META_KEYS = ['id', 'startedAt', 'endedAt', 'ua', 'source', 'strokes', 'distance_m', 'boat'];
+export const ANON_META_KEYS = ['id', 'startedAt', 'endedAt', 'ua', 'source', 'strokes', 'distance_m', 'moving_s', 'boat'];
 const ANON_UA = ['', 'Android', 'iOS'];
 
 const table = (text) => {
@@ -48,6 +49,26 @@ const min = (a) => a.reduce((x, y) => Math.min(x, y), Infinity);
 const max = (a) => a.reduce((x, y) => Math.max(x, y), -Infinity);
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 const platform = (ua) => (/Android/i.test(ua || '') ? 'Android' : /iPhone|iPad|iOS/i.test(ua || '') ? 'iOS' : '');
+
+// Seconds spent moving (GPS speed of at least 1 m/s between fixes up to 10 s
+// apart), from the GPS CSV text: for the average speed while moving.
+export function movingSeconds(gpsText) {
+  const g = table(gpsText || '');
+  const gi = Object.fromEntries(g.head.map((h, i) => [h, i]));
+  let sec = 0, p = null;
+  for (const r of g.rows) {
+    const t = Number.isFinite(num(r[gi.recv_ms])) ? num(r[gi.recv_ms]) : num(r[gi.t_ms]);
+    const la = num(r[gi.lat]), lo = num(r[gi.lon]);
+    if (!Number.isFinite(t) || !Number.isFinite(la) || !Number.isFinite(lo)) continue;
+    if (p) {
+      const dt = (t - p[0]) / 1000, rad = Math.PI / 180;
+      const d = Math.hypot((lo - p[2]) * rad * Math.cos((la + p[1]) / 2 * rad), (la - p[1]) * rad) * 6371000;
+      if (dt > 0 && dt <= 10 && d / dt >= 1) sec += dt;
+    }
+    p = [t, la, lo];
+  }
+  return Math.round(sec);
+}
 
 // { motion, gps: CSV text, meta: outing info } -> the same, anonymized.
 export function anonymize({ motion, gps, meta = {} }) {
@@ -90,6 +111,8 @@ export function anonymize({ motion, gps, meta = {} }) {
   };
   if (Number.isFinite(meta.strokes)) info.strokes = meta.strokes;
   if (Number.isFinite(meta.distance_m)) info.distance_m = meta.distance_m;
+  const mv = movingSeconds(gps);
+  if (mv > 0) info.moving_s = mv;
   if (BOAT_CODES.includes(meta.boat)) info.boat = meta.boat;
   return { motion: csv(m), gps: csv(g), meta: info };
 }

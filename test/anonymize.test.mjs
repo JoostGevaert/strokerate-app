@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anonymize, anonymityProblems, anonymizedParquetFile } from '../site/js/anonymize.js';
+import { anonymize, anonymityProblems, anonymizedParquetFile, openDataProblems } from '../site/js/anonymize.js';
 import { outingParquet, parquetOutingFiles } from '../site/js/parquet.js';
 import { parquetMetadata } from '../site/vendor/hyparquet/hyparquet.js';
 import { readFiles } from '../site/dash/outing.js';
@@ -43,9 +43,9 @@ test('times start at 1 Jan 1970 and the GPS clock lines up with the motion clock
   assert.equal(+g[3][0], 3005);
 });
 
-test('outing info keeps only start, end, strokes, distance and the phone type', () => {
+test('outing info keeps only start, end, strokes, distance, moving time and the phone type', () => {
   const { meta: m } = anonymize({ motion, gps, meta });
-  assert.deepEqual(m, { id: 'anonymized', startedAt: '1970-01-01T00:00:00.000Z', endedAt: new Date(Math.round(899 * 16.7)).toISOString(), ua: 'iOS', source: 'anonymized', strokes: 7, distance_m: 300 });
+  assert.deepEqual(m, { id: 'anonymized', startedAt: '1970-01-01T00:00:00.000Z', endedAt: new Date(Math.round(899 * 16.7)).toISOString(), ua: 'iOS', source: 'anonymized', strokes: 7, distance_m: 300, moving_s: 14 });
 });
 
 test('anonymityProblems passes an anonymized file and names what is wrong with a full one', () => {
@@ -81,4 +81,16 @@ test('the boat is kept when it is a known one, and the check refuses unknown boa
   assert.equal(info.outing.boat, '1x');
   info.outing.boat = 'yacht'; kv.value = JSON.stringify(info);
   assert.ok(anonymityProblems(md).includes('unknown boat'));
+});
+
+test('open data takes rowing, not jetty taps or car rides', () => {
+  const ok = { distance_m: 8000, sec: 3600, moving_s: 2400, strokes: 700 };
+  assert.deepEqual(openDataProblems(ok), []);
+  assert.deepEqual(openDataProblems({ ...ok, distance_m: 300 }), ['shorter than 500 m']);
+  assert.deepEqual(openDataProblems({ ...ok, sec: 120 }), ['shorter than 3 minutes']);
+  assert.deepEqual(openDataProblems({ ...ok, strokes: 5 }), ['fewer than 20 strokes']);
+  // 30 km in an hour with 40 minutes moving: 12.5 m/s, a car
+  assert.deepEqual(openDataProblems({ ...ok, distance_m: 30000 }), ['faster on average than any rowing boat']);
+  // a long rest doesn't hide it: the average counts only the time moving
+  assert.deepEqual(openDataProblems({ distance_m: 20000, sec: 7200, moving_s: 2000, strokes: 100 }), ['faster on average than any rowing boat']);
 });
