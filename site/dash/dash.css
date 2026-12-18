@@ -116,7 +116,7 @@ h2:has(.info) { display: inline-flex; align-items: center; gap: 4px; }
 #tip { position: fixed; z-index: var(--z-tip); max-width: min(340px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--text); font: 400 13px/1.45 var(--ui); text-transform: none; letter-spacing: 0; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); }
 
 /* ---------- empty state ---------- */
-#empty { max-width: 640px; margin: 8vh auto; padding: 0 20px; text-align: center; }
+#empty { max-width: 640px; margin: 3vh auto 8vh; padding: 0 20px; text-align: center; }
 #empty h1 { font-size: 26px; margin: 0 0 6px; }
 #empty p { color: var(--dim); }
 .drop {
@@ -401,6 +401,6 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 @media (max-width: 599px) { #tab-outing .c-cycle { order: 2; } #tab-outing .dock { order: 3; } }
 @media (max-width: 480px) {
   .card { padding: 10px; border-radius: 12px; }
-  #empty { margin-top: 4vh; }
+  #empty { margin-top: 2vh; }
   .drop { padding: 30px 14px; }
 }
