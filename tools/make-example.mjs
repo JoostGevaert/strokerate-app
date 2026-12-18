@@ -1,20 +1,20 @@
-// Turns a saved session .parquet into the public example session.
+// Turns a saved outing .parquet into the public example outing.
 //
-//   node tools/make-example.mjs strokerate-<start>.parquet site/public/example-session.parquet [--crop-m 300]
+//   node tools/make-example.mjs strokerate-<start>.parquet site/public/example-outing.parquet [--crop-m 300]
 //
 // What it changes, so the example doesn't tell when or exactly where it was rowed:
 // - Times start at 0: every timestamp is shifted so the first motion sample is
 //   1970-01-01T00:00:00Z (Unix time 0), which reads as 0:00.0 from the start.
 //   The GPS fix times (gps_fix_time) are moved onto the same clock as `time`,
 //   which also removes any offset between the phone's clock and the GPS.
-// - --crop-m N drops the GPS fixes within N metres of where the session started
+// - --crop-m N drops the GPS fixes within N metres of where the outing started
 //   or ended (usually the club's landing stage). The motion data stays, so the
 //   rate still shows there; split and speed show -- as when GPS is lost.
-// - Session info keeps only what the dashboard needs: id "example", start and
+// - Outing info keeps only what the dashboard needs: id "example", start and
 //   end on the new clock, strokes, distance, and the phone's OS (no full user agent).
 // The output is written with the app's own writer, so it is the same format as the app's Save.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { parquetSessionFiles, sessionParquet } from '../site/js/parquet.js';
+import { parquetOutingFiles, outingParquet } from '../site/js/parquet.js';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf(name); return i < 0 ? dflt : args.splice(i, 2)[1]; };
@@ -24,7 +24,7 @@ if (!src || !dst) { console.error('usage: node tools/make-example.mjs in.parquet
 
 const raw = readFileSync(src);
 const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
-const files = await parquetSessionFiles({ name: src, arrayBuffer: async () => ab });
+const files = await parquetOutingFiles({ name: src, arrayBuffer: async () => ab });
 const [motionText, gpsText, metaText] = await Promise.all(files.map((f) => f.text()));
 const meta = JSON.parse(metaText);
 
@@ -71,7 +71,7 @@ const exampleMeta = {
   distance_m: meta.distance_m,
 };
 const csv = (t, rows) => [t.head.join(','), ...rows.map((r) => r.join(','))].join('\n') + '\n';
-const buf = sessionParquet({ motion: csv(motion, motion.rows), gps: csv(gps, gpsOut), meta: exampleMeta });
+const buf = outingParquet({ motion: csv(motion, motion.rows), gps: csv(gps, gpsOut), meta: exampleMeta });
 writeFileSync(dst, new Uint8Array(buf));
 console.error(`${dst}: ${motion.rows.length} motion samples, ${gpsOut.length} GPS fixes (${cropped} cropped within ${cropM} m), ` +
   `GPS fix offset ${(fixOffset / 1000).toFixed(1)} s, ${(buf.byteLength / 1e6).toFixed(2)} MB`);

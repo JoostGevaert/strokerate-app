@@ -26,7 +26,7 @@
 //    (the first two or three) are counted as soon as it is.
 // The rate is worked out separately, by StrokeRate (rate.js), from the dips.
 //
-// Tuned on the 16 Dec 2026 session (see test/fixtures/README.md): about as
+// Tuned on the 16 Dec 2026 outing (see test/fixtures/README.md): about as
 // close to the offline reference rate as stroke.js, but the count always
 // lands on the catch instead of switching between the catch and the drive.
 

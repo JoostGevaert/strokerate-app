@@ -1,5 +1,5 @@
 // The tables (per stroke, per 500 m, raw sensor data) and the detector summary.
-import { pieces, rhythm, sessionStats, rateAt, lastAtOrBefore, matchStrokes, score } from './session.js';
+import { pieces, rhythm, outingStats, rateAt, lastAtOrBefore, matchStrokes, score } from './outing.js';
 import { clock, split } from '../js/format.js';
 import { splitSeconds } from '../js/speed.js';
 import { stepAt } from './detect.js';
@@ -19,9 +19,9 @@ export function pieceRows() {
   });
 }
 
-// The rower's numbers: session summary and every 500 m, from the detector's strokes and the GPS.
+// The rower's numbers: outing summary and every 500 m, from the detector's strokes and the GPS.
 export function renderRower() {
-  const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+  const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
   const tiles = [
     [(st.dist / 1000).toFixed(2), 'km', 'km'],
     [clock(st.sec), 'time', 'time'],
@@ -68,7 +68,7 @@ export function setTable(t, quiet) {
   if (!quiet) store(KEYS.table, t);
   nowRow = null; rawKey = ''; renderTables();
 }
-const tablesShown = () => S.sess && !$('tables-card').hidden && !$('tab-session').hidden;
+const tablesShown = () => S.outing && !$('tables-card').hidden && !$('tab-outing').hidden;
 const cell = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
 const fix = (v, n) => (Number.isFinite(v) ? v.toFixed(n) : '–');
 
@@ -105,7 +105,7 @@ function renderStrokeTable() {
 
 // The samples within 2.5 s of the playhead, motion and GPS rows in time order.
 function renderRaw() {
-  const m = S.sess.motion, g = S.sess.gps, t = S.t0 + S.at, a = t - 2500, b = t + 2500;
+  const m = S.outing.motion, g = S.outing.gps, t = S.t0 + S.at, a = t - 2500, b = t + 2500;
   const key = Math.round(t / 250);
   if (key === rawKey) return; rawKey = key;
   const rows = [];
@@ -163,7 +163,7 @@ export function renderSummary() {
     tr.append(first, cell(s.strokes.toLocaleString('en')), cell(s.mPerStroke.toFixed(1)), cell(Math.round(s.within * 100) + '%'), cell(Math.round(s.atCatch * 100) + '%'));
     tb.append(tr);
   }
-  const ph = S.sess.meta;
+  const ph = S.outing.meta;
   if (ph.strokes !== undefined) {
     const tr = document.createElement('tr');
     tr.append(cell('On the phone'), cell(ph.strokes.toLocaleString('en')), cell(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), cell(''), cell(''));
@@ -171,7 +171,7 @@ export function renderSummary() {
   }
 }
 
-// the middle of the session tab: the map or every 500 m
+// the middle of the outing tab: the map or every 500 m
 for (const b of document.querySelectorAll('#view button')) b.addEventListener('click', () => {
   for (const x of document.querySelectorAll('#view button')) x.setAttribute('aria-pressed', String(x === b));
   $('map-wrap').hidden = b.dataset.v !== 'map';

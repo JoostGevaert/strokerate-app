@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSpeedCoach, synthesize, trackAt, COURSE, COURSE_M } from '../tools/synth-session.mjs';
+import { parseSpeedCoach, synthesize, trackAt, COURSE, COURSE_M } from '../tools/synth-outing.mjs';
 import { CatchDetector } from '../site/js/stroke-catch.js';
 import { csvColumns } from '../site/js/parquet.js';
 
@@ -15,7 +15,7 @@ function speedCoachText() {
     const hms = `00:${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(1).padStart(4, '0')}`;
     rows.push(`1,${d.toFixed(1)},0.0,${hms},00:02:30.0,3.30,00:00:00.0,0.00,${rate}.0,${k},9.5,0.0,---,---,---,---,---,---,---,---,---,---,52.0,4.4`);
   }
-  return ['Session Information:', 'Name:,JustGo-1140M', 'Start Time:,12/13/2026 10:10:25,,,Model:,SpeedCoach GPS Pro', '',
+  return ['Outing Information:', 'Name:,JustGo-1140M', 'Start Time:,12/13/2026 10:10:25,,,Model:,SpeedCoach GPS Pro', '',
     'Per-Stroke Data:', '',
     'Interval,Distance (GPS),Distance (IMP),Elapsed Time,Split (GPS),Speed (GPS),Split (IMP),Speed (IMP),Stroke Rate,Total Strokes,Distance/Stroke (GPS),Distance/Stroke (IMP),Heart Rate,Power,Catch,Slip,Finish,Wash,Force Avg,Work,Force Max,Max Force Angle,GPS Lat.,GPS Lon.',
     '(Interval),(Meters),(Meters),(HH:MM:SS.tenths)', ...rows].join('\n');

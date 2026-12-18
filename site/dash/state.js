@@ -60,9 +60,9 @@ export function store(key, v) { try { localStorage.setItem(key, typeof v === 'st
 // All the dashboard's state. Caches and timers stay next to the code that uses
 // them: they only save work, and nothing else reads them.
 export const S = {
-  // the open session
-  sess: null,          // { motion, gps, meta, name }
-  key: null,           // which session is open: its id in this browser, "example", "file:<id>" for an opened .parquet, or null
+  // the open outing
+  outing: null,          // { motion, gps, meta, name }
+  key: null,           // which outing is open: its id in this browser, "example", "file:<id>" for an opened .parquet, or null
   files: null,         // what it was read from, for Save
   t0: 0, t1: 0,        // ms
   xs: null,            // motion time in s from start
@@ -78,9 +78,9 @@ export const S = {
   win: 30,                       // s shown in the detail plots
   // the view
   table: 'strokes',              // raw | strokes | pieces
-  ovView: null,                  // timeline zoom [from, to] s, or null for the whole session
+  ovView: null,                  // timeline zoom [from, to] s, or null for the whole outing
   cycle: null, cycleAt: null,    // the stroke card: band and current stroke, and the catch it was drawn for
-  sizes: stored(KEYS.sizes, {}), // dragged sizes of the session tab's panels, px: { lw, rw, dock }
+  sizes: stored(KEYS.sizes, {}), // dragged sizes of the outing tab's panels, px: { lw, rw, dock }
   hidden: stored(KEYS.panels, {}), // hidden panels: { left, right, dock }
   plots: {},
   map: null, mapReady: false, fit: null, userMoved: false,

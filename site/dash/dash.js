@@ -1,13 +1,13 @@
-// Session dashboard: map, accelerometer plots, a replay of the app's display
-// and live tuning of the stroke detector, for one recorded session.
-// Sessions come from a dropped .parquet file, the published example, or from this browser's own
+// Outing dashboard: map, accelerometer plots, a replay of the app's display
+// and live tuning of the stroke detector, for one recorded outing.
+// Outings come from a dropped .parquet file, the published example, or from this browser's own
 // recordings when the page runs on the same site as the app.
 // This file wires the page up: event handlers and start-up, in page order. The work is in
-// state.js (shared state and settings), open.js (opening sessions, the home list), save.js,
+// state.js (shared state and settings), open.js (opening outings, the home list), save.js,
 // detect.js (detector runs), tables.js, plots.js, map.js, playback.js, display.js (the
 // embedded app), tuning.js (the detector panel), layout.js (panel sizes and what fits) and ui.js.
 import { setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
-import { score } from './session.js';
+import { score } from './outing.js';
 import { retune } from './detect.js';
 import { PHONE, appWin, onAppLoad, setOrient, sizeFrame } from './display.js';
 import { GUTTERS, RAILS, applyPanels, applySizes, current, fitCycle, fitHeader, ro, saveSizes, setSize, showTab, togglePanel } from './layout.js';
@@ -55,7 +55,7 @@ $('reset').addEventListener('click', () => {
 for (const b of document.querySelectorAll('#kind button')) b.addEventListener('click', () => {
   if (S.kind === b.dataset.kind) return;
   S.kind = b.dataset.kind;
-  buildParams(); saveParams(); if (S.sess) retune();
+  buildParams(); saveParams(); if (S.outing) retune();
 });
 $('copy').addEventListener('click', async () => {
   const { PARAMS, DEFAULTS } = K();
@@ -100,7 +100,7 @@ document.addEventListener('click', (e) => { if (!saveMenu.hidden && !saveMenu.co
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !saveMenu.hidden) { setSaveMenu(false); $('parquet').focus(); } });
 for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click', () => {
   setSaveMenu(false);
-  if (!S.sess) return;
+  if (!S.outing) return;
   if (b.dataset.get === 'parquet') saveParquet(S.files); else saveCsv(b.dataset.get);
 });
 window.addEventListener('popstate', route);
@@ -112,7 +112,7 @@ for (const [id, g] of Object.entries(GUTTERS)) {
   const el = $(id);
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on');
-    const r = $('tab-session').getBoundingClientRect();
+    const r = $('tab-outing').getBoundingClientRect();
     // dragged well past its smallest size, towards the edge: the panel hides
     const panel = g.panel;
     // on a hidden panel's rail: a click brings it back as it was, a drag pulls it out
@@ -139,7 +139,7 @@ for (const [id, g] of Object.entries(GUTTERS)) {
   el.addEventListener('keydown', (e) => {
     const panel = g.panel;
     if (S.hidden[panel]) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); togglePanel(panel, false); } return; }
-    const r = $('tab-session').getBoundingClientRect();
+    const r = $('tab-outing').getBoundingClientRect();
     const step = e.shiftKey ? 40 : 10, sign = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (e.key === 'Escape') reset();
     else if (sign) {
@@ -178,7 +178,7 @@ document.addEventListener('keydown', (e) => {
     if (!menu.hidden) { setMenu(false); menuBtn.focus(); } else if (tipFor) hideTip();
     return;
   }
-  if (!S.sess || e.target.closest('input, select, textarea')) return;
+  if (!S.outing || e.target.closest('input, select, textarea')) return;
   // arrows step 1 s, with Shift 10 s, with Ctrl (Option on a Mac) 1 min. Each system
   // keeps the other one for itself: Alt+← is Back on Windows, Ctrl+← switches desktops on a Mac.
   const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -186,7 +186,7 @@ document.addEventListener('keydown', (e) => {
   if (dir && !e.metaKey && (big || !(e.ctrlKey || e.altKey))) { e.preventDefault(); seek(S.at + dir * (big ? 60000 : e.shiftKey ? 10000 : 1000)); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const panel = e.shiftKey && PANEL_KEYS[e.code];
-  if (panel) { if (!$('tab-session').hidden) { e.preventDefault(); togglePanel(panel); } }
+  if (panel) { if (!$('tab-outing').hidden) { e.preventDefault(); togglePanel(panel); } }
   else if (e.code === 'Space') { e.preventDefault(); setPlay(!S.play); }
   else if (e.key === '[') jumpStroke(-1);
   else if (e.key === ']') jumpStroke(1);

@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 /* Raw data recorder. One big Start / hold-to-Stop target, live counters,
-   and a list of recorded sessions to export. Fluo yellow on black, like the app. */
+   and a list of recorded outings to export. Fluo yellow on black, like the app. */
 :root {
   --bg: #000;
   --fg: #eaff00;
@@ -57,9 +57,9 @@ header a { color: var(--dim); font-size: 14px; }
 .msg.bad { border-color: var(--bad); color: var(--bad); }
 .msg:empty { display: none; }
 h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-.sessions { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.sessions li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: grid; gap: 8px; }
-.sessions .meta { color: var(--dim); font-size: 13px; }
+.outings { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.outings li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: grid; gap: 8px; }
+.outings .meta { color: var(--dim); font-size: 13px; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; }
 .btn {
   font: 600 14px/1 var(--ui); color: var(--text); background: transparent; border: 1px solid var(--line);
@@ -86,8 +86,8 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
     <div class="cell"><div class="l">GPS fixes</div><div class="v" id="v-gps">0</div><div class="s" id="s-gps">accuracy --</div></div>
   </div>
 
-  <h2>Recorded sessions</h2>
-  <ul class="sessions" id="list"></ul>
+  <h2>Recorded outings</h2>
+  <ul class="outings" id="list"></ul>
   <p class="meta" id="empty" style="color:var(--dim);margin:0">Nothing recorded yet.</p>
 
   <h2>On the water</h2>
@@ -102,7 +102,6 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const DB_NAME = 'strokerate-recorder';
   const FLUSH_MS = 2000;
   const HOLD_MS = 1000;
   const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
@@ -110,35 +109,26 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
   const ORIGIN = performance.timeOrigin || (Date.now() - performance.now());
 
   // ---------- storage (IndexedDB) ----------
+  // The app's recorder owns the database (and its upgrades), so both pages share it.
   let dbp = null;
   function db() {
-    if (!dbp) dbp = new Promise((res, rej) => {
-      const r = indexedDB.open(DB_NAME, 1);
-      r.onupgradeneeded = () => {
-        const d = r.result;
-        d.createObjectStore('sessions', { keyPath: 'id' });
-        const c = d.createObjectStore('chunks', { autoIncrement: true });
-        c.createIndex('session', 'session');
-      };
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
+    if (!dbp) dbp = import('../js/recorder.js').then((m) => m.db());
     return dbp;
   }
   const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });
   const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
-  async function putSession(s) { const d = await db(); const tx = d.transaction('sessions', 'readwrite'); tx.objectStore('sessions').put(s); await done(tx); }
-  async function allSessions() { const d = await db(); return req(d.transaction('sessions').objectStore('sessions').getAll()); }
+  async function putOuting(s) { const d = await db(); const tx = d.transaction('outings', 'readwrite'); tx.objectStore('outings').put(s); await done(tx); }
+  async function allOutings() { const d = await db(); return req(d.transaction('outings').objectStore('outings').getAll()); }
   async function chunksOf(id) {
     const d = await db();
-    return req(d.transaction('chunks').objectStore('chunks').index('session').getAll(IDBKeyRange.only(id)));
+    return req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(id)));
   }
-  async function deleteSession(id) {
+  async function deleteOuting(id) {
     const d = await db();
-    const tx = d.transaction(['sessions', 'chunks'], 'readwrite');
-    tx.objectStore('sessions').delete(id);
-    const idx = tx.objectStore('chunks').index('session');
+    const tx = d.transaction(['outings', 'chunks'], 'readwrite');
+    tx.objectStore('outings').delete(id);
+    const idx = tx.objectStore('chunks').index('outing');
     idx.openKeyCursor(IDBKeyRange.only(id)).onsuccess = (e) => {
       const cur = e.target.result;
       if (cur) { tx.objectStore('chunks').delete(cur.primaryKey); cur.continue(); }
@@ -147,7 +137,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
   }
 
   // ---------- recording ----------
-  let s = null;            // current session record
+  let s = null;            // current outing record
   let mBuf = [], gBuf = [];
   let flushTimer = null, uiTimer = null, watchId = null, wake = null;
   let lastGps = null, rateWin = [];
@@ -181,11 +171,11 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
     mBuf = []; gBuf = [];
     flushing = flushing.then(async () => {
       const d = await db();
-      const tx = d.transaction(['chunks', 'sessions'], 'readwrite');
+      const tx = d.transaction(['chunks', 'outings'], 'readwrite');
       const st = tx.objectStore('chunks');
-      if (m.length) st.add({ session: id, kind: 'motion', text: m.join('\n') });
-      if (g.length) st.add({ session: id, kind: 'gps', text: g.join('\n') });
-      tx.objectStore('sessions').put(snapshot);
+      if (m.length) st.add({ outing: id, kind: 'motion', text: m.join('\n') });
+      if (g.length) st.add({ outing: id, kind: 'gps', text: g.join('\n') });
+      tx.objectStore('outings').put(snapshot);
       await done(tx);
     }).catch((e) => say('Could not save data: ' + e.message + '. Is the phone full?', 'bad'));
     return flushing;
@@ -216,7 +206,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
       startedAt: now.toISOString(), endedAt: null, motion: 0, gps: 0,
       ua: navigator.userAgent, screen: (screen.orientation && screen.orientation.type) || '',
     };
-    await putSession(s);
+    await putOuting(s);
     mBuf = []; gBuf = []; rateWin = []; lastGps = null;
     window.addEventListener('devicemotion', onMotion);
     if ('geolocation' in navigator) watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
@@ -236,7 +226,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
     clearInterval(flushTimer); clearInterval(uiTimer);
     s.endedAt = new Date().toISOString();
     await flush();
-    await putSession(s);
+    await putOuting(s);
     try { if (wake) await wake.release(); } catch (e) {}
     wake = null;
     s = null;
@@ -300,15 +290,15 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
   go.addEventListener('click', () => { if (!s) start(); });
   go.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // ---------- sessions list and export ----------
+  // ---------- outings list and export ----------
   function say(text, kind) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); }
 
   // Saving uses the same code as the main app: one .parquet file in Downloads.
-  async function save(sess, btn) {
+  async function save(outing, btn) {
     btn.disabled = true; btn.textContent = 'Saving…';
     try {
-      const { saveSession } = await import('../js/recorder.js');
-      say('Saved ' + await saveSession(sess) + ' to Downloads.');
+      const { saveOuting } = await import('../js/recorder.js');
+      say('Saved ' + await saveOuting(outing) + ' to Downloads.');
     } catch (e) { say('Save failed: ' + e.message, 'bad'); }
     finally { btn.disabled = false; btn.textContent = 'Save'; }
   }
@@ -316,7 +306,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
   let armed = null;
   async function render() {
     let list = [];
-    try { list = await allSessions(); } catch (e) { say('This browser blocks storage here, so nothing can be saved. Try a normal (not private) tab.', 'bad'); }
+    try { list = await allOutings(); } catch (e) { say('This browser blocks storage here, so nothing can be saved. Try a normal (not private) tab.', 'bad'); }
     list.sort((a, b) => b.id.localeCompare(a.id));
     const { when } = await import('../js/format.js');
     const ul = $('list'); ul.textContent = '';
@@ -337,7 +327,7 @@ h2 { margin: 8px 0 0; font: 700 12px/1 var(--ui); letter-spacing: .12em; text-tr
       b3.onclick = async () => {
         if (s && s.id === x.id) return;
         if (armed !== x.id) { armed = x.id; render(); return; }
-        armed = null; await deleteSession(x.id); render();
+        armed = null; await deleteOuting(x.id); render();
       };
       if (!(s && s.id === x.id)) row.append(b1, b3);
       li.append(t, row); ul.append(li);

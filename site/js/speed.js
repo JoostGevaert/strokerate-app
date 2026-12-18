@@ -2,7 +2,7 @@
 // Each fix is { t (ms), lat, lon, accuracy (m), speed (m/s or null) }.
 // The boat speeds up and slows down within every stroke, and a phone gives one
 // fix a second, so an average over a few seconds swings with the strokes (on a
-// real session a 5 s average moved the split ~10 s every second). So while
+// real outing a 5 s average moved the split ~10 s every second). So while
 // rowing, the speed is the average over whole strokes: from the catch of up to
 // 3 strokes ago to the last catch (strokeSpeed), the same strokes as the rate.
 // It changes once per stroke. Without strokes (paddling light, drifting) it is
@@ -75,5 +75,5 @@ export function strokeSpeed(tracker, catches, now, maxGap = 6000) {
 // 500 m split in seconds, or null when not moving.
 export const splitSeconds = (v) => (v && v > 0.3 ? 500 / v : null);
 
-// Average 500 m split over the session so far (time / distance), or null for the first 10 m.
+// Average 500 m split over the outing so far (time / distance), or null for the first 10 m.
 export const avgSplitSeconds = (elapsed, dist) => (dist >= 10 && elapsed > 0 ? elapsed * 500 / dist : null);

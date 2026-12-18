@@ -1,5 +1,5 @@
-// Running the stroke detectors over the session and refreshing what depends on them.
-import { runDetector, strokePhases, replaySpeed } from './session.js';
+// Running the stroke detectors over the outing and refreshing what depends on them.
+import { runDetector, strokePhases, replaySpeed } from './outing.js';
 import { splitSeconds } from '../js/speed.js';
 import { renderDisplay } from './display.js';
 import { drawStrokeDots } from './map.js';
@@ -12,8 +12,8 @@ export function retune() {
   $('busy').classList.add('on');
   clearTimeout(runTimer);
   runTimer = setTimeout(() => {
-    S.tuned = runDetector(K().Det, S.sess.motion, S.params, { linear: S.linear });
-    S.cyc = strokePhases(S.sess.motion, S.tuned);
+    S.tuned = runDetector(K().Det, S.outing.motion, S.params, { linear: S.linear });
+    S.cyc = strokePhases(S.outing.motion, S.tuned);
     refreshTuned();
     $('busy').classList.remove('on');
   }, 200);
@@ -22,11 +22,11 @@ export function retune() {
 // The split follows the detector's strokes (as in the app), so it is redone when they change.
 function strokeSplits() {
   const { maxGap, rateStrokes } = S.tuned;
-  S.speed.speed = replaySpeed(S.sess.gps, S.t0, S.t1, S.speed.stepMs, S.tuned.strokes, { maxGap, strokes: rateStrokes }).speed;
+  S.speed.speed = replaySpeed(S.outing.gps, S.t0, S.t1, S.speed.stepMs, S.tuned.strokes, { maxGap, strokes: rateStrokes }).speed;
 }
-// Index into S.speed.speed / S.speed.dist for a session time t (ms).
+// Index into S.speed.speed / S.speed.dist for an outing time t (ms).
 export const stepAt = (t) => Math.min(S.speed.speed.length - 1, Math.max(0, Math.round((t - S.t0) / S.speed.stepMs)));
-// The split the app showed, in s/500 m, per second of the session (gaps where it showed -:--.-).
+// The split the app showed, in s/500 m, per second of the outing (gaps where it showed -:--.-).
 export function splitGrid(n) {
   return Array.from({ length: n }, (_, s) => {
     const v = S.speed.speed[stepAt(S.t0 + s * 1000)];
