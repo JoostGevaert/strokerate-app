@@ -268,7 +268,7 @@ async function showTotals(lib) {
   el.hidden = !t;
   if (!t) return;
   const b = document.createElement('b'); b.textContent = t;
-  el.replaceChildren(b, '. Publishing yours helps make stroke detection more accurate.');
+  el.replaceChildren(b, '.', document.createElement('br'), 'Publishing yours helps make stroke detection more accurate.');
 }
 
 async function renderOutings() {

@@ -102,7 +102,7 @@ async function showTotals() {
   el.hidden = !t;
   if (!t) return;
   const b = document.createElement('b'); b.textContent = t;
-  el.replaceChildren(b, '. Publish yours to help make stroke detection more accurate.');
+  el.replaceChildren(b, '.', document.createElement('br'), 'Publish yours to help make stroke detection more accurate.');
 }
 
 async function open(outing) {
