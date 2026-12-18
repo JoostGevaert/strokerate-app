@@ -47,8 +47,9 @@ export function afterOuting({ $, loadPub, toast, redraw }) {
     try {
       const rec = await lib.publishOuting({ key: x.id, files: await filesOf(x), listed: true, check: ok.check, boat: ok.boat,
         info: { startedAt: x.startedAt, line: lineOf(x) }, onStep: (t) => toast(t, 0) });
-      const copied = await lib.copyText(lib.shareLink(rec.id));
-      toast('Published as open data. Thank you!' + (copied ? ' The link is copied' : ''), 5000);
+      const link = lib.shareLink(rec.id);
+      if (await lib.copyText(link)) toast('Published as open data. Thank you! The link is copied', 5000);
+      else toast('Published as open data. Thank you! Link: ' + link, 15000); // no clipboard here: to copy by hand
       redraw();
     } catch (err) { toast('Publishing failed: ' + err.message, 8000); }
   });
