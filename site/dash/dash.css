@@ -124,6 +124,20 @@ body.dragging .drop { border-color: var(--fg); color: var(--fg); }
 .outings-list li span { flex: 1; color: var(--dim); }
 .outings-list li b { color: var(--text); display: block; }
 .outings-list li .file { display: block; font-size: 12px; overflow-wrap: anywhere; }
+/* Download, Publish and Delete on each outing (js/outing-tools.js, as in the app) */
+.outings-list li { position: relative; }
+.outings-list .tools { display: flex; gap: 6px; }
+button.tool { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--text); position: relative; }
+button.tool svg { width: 18px; height: 18px; }
+button.tool.on { color: var(--fg); border-color: var(--fg); }
+button.tool.on::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--fg); }
+button.tool.armed { width: auto; padding: 5px 12px; color: #ff6b6b; border-color: #ff6b6b; }
+.outings-list .pop { position: absolute; right: 0; top: calc(100% - 4px); z-index: var(--z-menu); min-width: 250px; padding: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
+.outings-list .pop h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
+.outings-list .pop button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; font-weight: 600; }
+.outings-list .pop button small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
+.outings-list .pop button:hover { background: var(--panel); color: var(--fg); }
+.outings-list .pop button.danger:hover { color: #ff6b6b; }
 .list-head { margin: 22px 0 -10px; text-align: left; }
 
 /* ---------- dashboard ---------- */

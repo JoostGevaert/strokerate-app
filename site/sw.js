@@ -24,6 +24,7 @@ const SHELL = [
   'js/parquet.js',
   'js/anonymize.js',
   'js/publish.js',
+  'js/outing-tools.js',
   'dash/files.js',
   'vendor/hyparquet/hyparquet.js',
   'js/help.js',
