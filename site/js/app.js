@@ -7,7 +7,7 @@ import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listOutings, deleteOuting } from './recorder.js';
 import { outingTools } from './outing-tools.js';
-import { BOATS, BOAT_CODES, boatText } from './boats.js';
+import { BOATS, BOAT_CODES, boatText, rememberedBoat, withBoat } from './boats.js';
 
 const $ = (id) => document.getElementById(id);
 const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
@@ -282,7 +282,8 @@ async function renderOutings() {
   };
   const viewLink = (href) => { const a = document.createElement('a'); a.className = 'btn'; a.textContent = 'View'; a.href = href; return a; };
   const box = () => { const t = document.createElement('div'); t.className = 'tools'; return t; };
-  for (const x of list) {
+  for (const x0 of list) {
+    const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat(x0.id) }; // a boat picked when publishing an older outing
     const st = new Date(x.startedAt);
     const rec = pubOf.get(x.id);
     const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00'].filter(Boolean).join(' · ') : '';
@@ -291,7 +292,7 @@ async function renderOutings() {
     // View opens the outing in the dashboard (same site, so it reads the same phone storage)
     row.append(viewLink('dash/?outing=' + encodeURIComponent(x.id)));
     const t = box(); row.append(t);
-    const getFiles = async () => (await import('./recorder.js')).outingFiles(x);
+    const getFiles = async () => withBoat(await (await import('./recorder.js')).outingFiles(x0), x.boat);
     t.append(tools.download({ getFiles }));
     if (on) t.append(tools.publish(lib, { key: x.id, rec, getFiles, info: { startedAt: x.startedAt, line }, redraw: renderOutings }));
     t.append(tools.bin({ armed: armed === x.id, published: Boolean(rec),

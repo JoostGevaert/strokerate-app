@@ -10,7 +10,8 @@ const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_g
 const GPS_HEAD = 't_ms,recv_ms,lat,lon,accuracy_m,altitude_m,altitude_accuracy_m,speed_mps,heading_deg';
 const motion = MOTION_HEAD + '\n' + Array.from({ length: 600 }, (_, i) => `${(T0 + i * 500).toFixed(1)},16.7,0.1,0.2,0.3,-4.3,7.2,6.1,1,2,3`).join('\n') + '\n';
 const gps = GPS_HEAD + '\n' + Array.from({ length: 10 }, (_, i) => `${T0 + i * 30000},${T0 + i * 30000 + 5},${52 + i * 1e-4},${4.5 + i * 1e-4},4,-1.5,3,3.9,45`).join('\n') + '\n';
-const meta = { id: '2026-12-16T10:00:00.000Z', startedAt: '2026-12-16T10:00:00.000Z', endedAt: '2026-12-16T10:05:00.000Z', ua: 'Mozilla/5.0 (Linux; Android 10; SM-G973F)', strokes: 90, distance_m: 1200 };
+const meta = { id: '2026-12-16T10:00:00.000Z', startedAt: '2026-12-16T10:00:00.000Z', endedAt: '2026-12-16T10:05:00.000Z', ua: 'Mozilla/5.0 (Linux; Android 10; SM-G973F)', distance_m: 1200, boat: '1x',
+  summary: { distance_m: 1200, duration_s: 300, split_s_per_500m: 125, strokes: 90, rate_spm: 18, m_per_stroke: 13.3, stroke_detector: '1.0' } };
 const full = () => outingParquet({ motion, gps, meta });
 const anon = (extra = {}) => outingParquet(anonymize({ motion, gps, meta: { ...meta, ...extra } }));
 
@@ -111,7 +112,7 @@ test('Turnstile is checked when its secret is set', async () => {
 
 test('two publishes at the same moment both end up in collection.json', async () => {
   const e = env();
-  const outs = await Promise.all([1, 2, 3].map((i) => handle(req('POST', '/outings?listed=1', anon({ strokes: 90 + i })), e).then((r) => r.json())));
+  const outs = await Promise.all([1, 2, 3].map((i) => handle(req('POST', '/outings?listed=1', anon({ distance_m: 1200 + i })), e).then((r) => r.json())));
   assert.deepEqual((await listed(e)).sort(), outs.map((o) => o.id).sort());
 });
 
@@ -125,6 +126,10 @@ test('open data refuses outings below the bar and the same outing twice; Share b
   assert.equal((await handle(req('POST', '/outings?listed=1', anon()), e)).status, 201);
   const dup = await handle(req('POST', '/outings?listed=1', anon()), e);
   assert.equal(dup.status, 409);
+  const noBoat = outingParquet(anonymize({ motion, gps, meta: { ...meta, boat: undefined } }));
+  const nb = await handle(req('POST', '/outings?listed=1', noBoat), e);
+  assert.equal(nb.status, 422);
+  assert.match((await nb.json()).error, /no boat type/);
   const un = await (await handle(req('POST', '/outings?listed=0', anon()), e)).json();
   assert.equal((await handle(req('POST', '/outings/' + un.id + '/list', null, { Authorization: 'Bearer ' + un.token }), e)).status, 409);
 });
