@@ -44,7 +44,7 @@ Published data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4
      ```
 2. **Turnstile**: Turnstile → Add widget, name `strokerate.app publish`, hostname
    `strokerate.app`, mode Managed. Put the **site key** in `TURNSTILE_SITEKEY` in
-   `site/dash/publish.js` (it is public; the Publish button stays hidden while it is empty).
+   `site/js/publish.js` (it is public; the Publish button stays hidden while it is empty).
    Keep the **secret key** for step 3.
 3. **Deploy the Worker**, from this folder on a computer with Node.js:
    ```sh
