@@ -19,6 +19,7 @@
 // custom domain can't be listed.
 import { parquetMetadata } from '../../site/vendor/hyparquet/hyparquet.js';
 import { anonymityProblems } from '../../site/js/anonymize.js';
+import { outingFileName } from '../../site/js/names.js';
 import { CATALOG_AGENTS, CATALOG_README, COLLECTION, COLLECTION_AGENTS, COLLECTION_README, catalogJson, collectionJson, collectionKey, fileKey, itemJson, itemKey, itemTitle, multihash } from './catalog.js';
 
 const MAX_BYTES = 32 * 1024 * 1024; // a 3-hour outing is ~13 MB
@@ -159,7 +160,7 @@ async function publish(req, env, h, opts) {
   const id = random(12), token = random(32);
   const info = { ...summary(id, md, buf.byteLength, env), checksum: await multihash(buf) };
   await env.BUCKET.put(fileKey(id), buf, {
-    httpMetadata: { contentType: 'application/vnd.apache.parquet', contentDisposition: 'attachment; filename="strokerate-' + id + '.parquet"', cacheControl: 'public, max-age=3600' },
+    httpMetadata: { contentType: 'application/vnd.apache.parquet', contentDisposition: 'attachment; filename="' + outingFileName(info, 'outing', { anon: true }) + '"', cacheControl: 'public, max-age=3600' },
     customMetadata: { tokenHash: await sha256(token), listed: listed ? '1' : '0', summary: JSON.stringify(info) },
   });
   if (listed) await addItem(env, info, opts);

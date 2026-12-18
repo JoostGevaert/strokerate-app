@@ -144,6 +144,7 @@ async function keepAwake() {
 }
 
 async function start() {
+  if (!boat) { askBoat(); return; } // every outing has its boat
   if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
     let res = 'denied';
     try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
@@ -216,6 +217,7 @@ go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start
 // ---------- the boat ----------
 // Saved with each outing (and kept when it is published). Remembered for the
 // next outing; changing it while recording changes the outing being recorded.
+// Start asks for it the first time: an outing always has a boat.
 let boat = null;
 try { boat = localStorage.getItem('strokerate-boat'); } catch (e) {}
 if (!BOAT_CODES.includes(boat)) boat = null;
@@ -228,15 +230,22 @@ function drawBoats() {
     if (name && code !== 'other') { const sm = document.createElement('small'); sm.textContent = name; b.append(sm); }
     b.onclick = (e) => {
       e.stopPropagation();
-      boat = boat === code ? null : code; // tap again: no boat
-      try { if (boat) localStorage.setItem('strokerate-boat', boat); else localStorage.removeItem('strokerate-boat'); } catch (err) {}
-      if (recorder.s) { if (boat) recorder.s.boat = boat; else delete recorder.s.boat; }
+      boat = code;
+      try { localStorage.setItem('strokerate-boat', boat); } catch (err) {}
+      if (recorder.s) recorder.s.boat = boat;
+      $('boats').classList.remove('ask');
       drawBoats();
     };
     box.append(b);
   }
 }
 drawBoats();
+function askBoat() {
+  if ($('sheet').hidden) $('gear').click();
+  $('boats').classList.add('ask');
+  $('boats').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  toast('Pick your boat first, then tap Start', 5000);
+}
 
 // ---------- outings in the settings sheet ----------
 // Each finished outing: View (on the dashboard) on the left; Download, Publish and

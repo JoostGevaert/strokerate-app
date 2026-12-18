@@ -17,6 +17,7 @@
 // No DOM here: it runs in Node tests and in the Worker.
 
 import { BOAT_CODES } from './boats.js';
+import { outingFileName } from './names.js';
 
 export const ANON_ID = 'anonymized';
 export const MAX_DEG = 2;               // a published track stays within 2° (~220 km) of Null Island
@@ -81,7 +82,7 @@ export function anonymize({ motion, gps, meta = {} }) {
 }
 
 // The outing's files ({ name, text() }: motion.csv, gps.csv, outing.json) -> an
-// anonymized outing .parquet (a File), named strokerate-anonymized.parquet.
+// anonymized outing .parquet (a File), named like 1x_11.9km_1h11m_2m59split_anonymized_outing.parquet (names.js).
 export async function anonymizedParquetFile(files) {
   let motion = null, gps = null, meta = {};
   for (const f of files) {
@@ -94,7 +95,7 @@ export async function anonymizedParquetFile(files) {
   }
   const { outingParquet } = await import('./parquet.js');
   const buf = outingParquet(anonymize({ motion, gps, meta }));
-  return new File([buf], 'strokerate-' + ANON_ID + '.parquet', { type: 'application/vnd.apache.parquet' });
+  return new File([buf], outingFileName(meta, 'outing', { anon: true }), { type: 'application/vnd.apache.parquet' });
 }
 
 // Checks an outing .parquet's metadata (hyparquet's parquetMetadata()) without

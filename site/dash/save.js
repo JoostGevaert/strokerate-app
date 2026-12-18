@@ -1,7 +1,8 @@
 // The download menu: the outing as .parquet (full or anonymized), or per stroke and per 500 m as CSV.
 import { download } from '../js/recorder.js';
 import { split } from '../js/format.js';
-import { toCsv } from './outing.js';
+import { outingStats, toCsv } from './outing.js';
+import { outingFileName } from '../js/names.js';
 import { status, tick, toast } from './open.js';
 import { $, S } from './state.js';
 import { pieceRows, strokeRows } from './tables.js';
@@ -11,9 +12,18 @@ import { pieceRows, strokeRows } from './tables.js';
 // to ask straight after the click, so before the file is written. Elsewhere
 // (Firefox, Safari, phones, or inside a frame) it is a normal download.
 // anon: the anonymized copy (anonymize.js), as Publish would send it.
+// What the file names are made of (names.js): the outing's own info where it has
+// it, else what the dashboard measured.
+function nameInfo() {
+  const m = S.outing?.meta || {};
+  let st = {};
+  try { st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1); } catch (e) {}
+  const timed = Number.isFinite(Date.parse(m.endedAt) - Date.parse(m.startedAt));
+  return { startedAt: m.startedAt, endedAt: m.endedAt, sec: timed ? undefined : st.sec, boat: m.boat, distance_m: Number.isFinite(m.distance_m) ? m.distance_m : st.dist };
+}
 export async function saveParquet(files, anon = false) {
   let handle = null;
-  const name = anon ? 'strokerate-anonymized.parquet' : (S.outing?.name || 'strokerate-outing').replace(/\.parquet$/i, '') + '.parquet';
+  const name = outingFileName(nameInfo(), 'outing', { anon });
   if (window.showSaveFilePicker) {
     try {
       handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'GeoParquet outing', accept: { 'application/vnd.apache.parquet': ['.parquet'] } }] });
@@ -27,6 +37,7 @@ export async function saveParquet(files, anon = false) {
     let file;
     if (anon) file = await (await import('../js/anonymize.js')).anonymizedParquetFile(files);
     else file = await (await import('../js/parquet.js')).outingParquetFile(files);
+    file = new File([file], name, { type: file.type });
     if (handle) {
       const w = await handle.createWritable(); await w.write(file); await w.close();
       toast('Saved ' + handle.name);
@@ -59,8 +70,7 @@ const PIECE_CSV = [
   ['drive_s', (r) => r.drive, 2], ['recovery_s', (r) => r.recovery, 2], ['recovery_per_drive', (r) => r.ratio, 2],
 ];
 export function saveCsv(kind) {
-  const base = S.outing.example ? 'strokerate-example' : (S.outing.name || 'strokerate-outing').replace(/\.parquet$/i, '');
-  const name = base + (kind === 'strokes' ? '-per-stroke.csv' : '-per-500m.csv');
+  const name = outingFileName(nameInfo(), kind === 'strokes' ? 'stroke' : '500m-split');
   const text = kind === 'strokes' ? toCsv(STROKE_CSV, strokeRows()) : toCsv(PIECE_CSV, pieceRows());
   download([new File([text], name, { type: 'text/csv' })]);
   toast('Saved ' + name + ' to your downloads');

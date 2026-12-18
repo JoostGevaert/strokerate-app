@@ -44,14 +44,14 @@ test('the file is Parquet with GeoParquet and outing metadata', () => {
   assert.doesNotMatch(tail, /nested/);
 });
 
-test('files from a zip or IndexedDB become strokerate-<start>.parquet', async () => {
+test('files from a zip or IndexedDB become <start>_..._outing.parquet', async () => {
   const f = (name, text) => ({ name, text: async () => text });
   const out = await outingParquetFile([
     f('strokerate-2026-12-16T10-00-00-motion.csv', motion(10)),
     f('strokerate-2026-12-16T10-00-00-gps.csv', GPS_HEAD + '\n'),
     f('strokerate-2026-12-16T10-00-00-outing.json', JSON.stringify({ id: '2026-12-16T10:00:00.000Z' })),
   ]);
-  assert.equal(out.name, 'strokerate-2026-12-16T10-00-00.parquet');
+  assert.match(out.name, /^2026-12-16T\d\d-00_outing\.parquet$/);
   assert.ok(out.size > 100);
   await assert.rejects(outingParquetFile([f('notes.txt', 'hi')]));
 });

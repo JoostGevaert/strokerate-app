@@ -59,7 +59,7 @@ test('anonymityProblems passes an anonymized file and names what is wrong with a
 test('the anonymized .parquet opens in the dashboard like any outing', async () => {
   const files = [{ name: 'x-motion.csv', text: async () => motion }, { name: 'x-gps.csv', text: async () => gps }, { name: 'x-outing.json', text: async () => JSON.stringify(meta) }];
   const f = await anonymizedParquetFile(files);
-  assert.equal(f.name, 'strokerate-anonymized.parquet');
+  assert.match(f.name, /_anonymized_outing\.parquet$/);
   const sess = await readFiles(await parquetOutingFiles(f));
   assert.equal(sess.motion.n, 900);
   assert.equal(sess.gps.length, 15);

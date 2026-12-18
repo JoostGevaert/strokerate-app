@@ -15,6 +15,7 @@
 // Works on the CSV text the phone stores, so the same code serves outings
 // from IndexedDB and dropped .zip files. No DOM here: it runs in Node tests.
 
+import { outingFileName } from './names.js';
 import { parquetWriteBuffer, parquetReadObjects, parquetMetadata } from '../vendor/hyparquet/hyparquet.js';
 
 export const FORMAT_VERSION = 1;
@@ -160,7 +161,7 @@ export function outingParquet({ motion, gps, meta } = {}) {
 // Same, from an outing's files ({ name, text() }: motion.csv, gps.csv,
 // outing.json, as in the zip or from IndexedDB). Returns a File.
 export async function outingParquetFile(files) {
-  let motion = null, gps = null, meta = {}, base = '';
+  let motion = null, gps = null, meta = {};
   for (const f of files) {
     const name = f.name || '';
     if (/\.json$/i.test(name)) { try { meta = JSON.parse(await f.text()); } catch (e) { meta = {}; } continue; }
@@ -168,14 +169,10 @@ export async function outingParquetFile(files) {
     const text = await f.text();
     if (/-motion\.csv$/i.test(name) || /^t_ms,interval_ms,/.test(text)) motion = text;
     else if (/-gps\.csv$/i.test(name) || /^t_ms,recv_ms,lat/.test(text)) gps = text;
-    if (!base) base = name.replace(/(-(motion|gps))?\.csv$/i, '');
   }
   if (!motion && !gps) throw new Error('No motion.csv or gps.csv found');
-  const stamp = typeof meta.id === 'string' && /^[\d-]+T[\d:.]+Z?$/.test(meta.id)
-    ? 'strokerate-' + meta.id.replace(/:/g, '-').replace(/\..*$/, '')
-    : base || 'strokerate-outing';
   const buf = outingParquet({ motion, gps, meta });
-  return new File([buf], stamp + '.parquet', { type: 'application/vnd.apache.parquet' });
+  return new File([buf], outingFileName(meta), { type: 'application/vnd.apache.parquet' });
 }
 
 // The other way: a .parquet from outingParquet back to the outing's files
