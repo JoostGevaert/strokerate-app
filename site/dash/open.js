@@ -13,7 +13,7 @@ import { buildMap } from './map.js';
 import { seek, setPlay } from './playback.js';
 import { buildPlots } from './plots.js';
 import { copyLink, showPublish, unpublishRecord } from './publish.js';
-import { fileUrl, publishedText } from '../js/publish.js';
+import { fetchPublished, publishedText } from '../js/publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
 
@@ -259,10 +259,7 @@ async function openPublished(id, opts = {}) {
   setPlay(false);
   try {
     status('Fetching the outing…'); await tick();
-    const res = await fetch(fileUrl(id));
-    if (res.status === 404) throw new Error('it is no longer published');
-    if (!res.ok) throw new Error('strokerate.app said ' + res.status);
-    await openFile([new File([await res.blob()], 'strokerate-' + id + '.parquet')], { ...opts, query: '?pub=' + encodeURIComponent(id), key: 'pub:' + id, pub: true });
+    await openFile([new File([await fetchPublished(id)], 'strokerate-' + id + '.parquet')], { ...opts, query: '?pub=' + encodeURIComponent(id), key: 'pub:' + id, pub: true });
   } catch (e) {
     console.error(e);
     toast('Could not open that outing: ' + e.message, 8000);

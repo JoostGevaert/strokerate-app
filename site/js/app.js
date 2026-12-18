@@ -245,6 +245,7 @@ function pop(anchor, items) {
   }
   anchor.closest('li').append(m);
   openPop = m;
+  m.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 async function copyLink(lib, id, done = 'Link copied') {
   if (await lib.copyText(lib.shareLink(id))) toast(done, 4000); else toast(lib.shareLink(id), 15000);

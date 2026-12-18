@@ -37,6 +37,18 @@ export async function copyText(text) {
 // demo: a pretend service in this browser (sessionStorage), for previews.
 const demo = API === 'demo';
 const demoStore = () => { try { return JSON.parse(sessionStorage.getItem('strokerate-publish-demo') || '{}'); } catch (e) { return {}; } };
+// The demo's published files, so View works too (IndexedDB, this browser only).
+function demoFiles(mode, fn) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('strokerate-publish-demo', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const q = fn(r.result.transaction('files', mode).objectStore('files'));
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    };
+  });
+}
 async function call(method, path, { body, token, check } = {}) {
   if (demo) {
     await new Promise((r) => setTimeout(r, 600));
@@ -45,7 +57,11 @@ async function call(method, path, { body, token, check } = {}) {
     if (method === 'POST' && path.startsWith('/outings?')) {
       const id = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
       db[id] = 1; out = { id, token: 'demo', listed: path.endsWith('=1'), url: fileUrl(id) };
-    } else if (m && method === 'DELETE') { delete db[m[1]]; out = { id: m[1], deleted: true }; }
+      await demoFiles('readwrite', (st) => st.put(body, id));
+    } else if (m && method === 'DELETE') {
+      delete db[m[1]]; out = { id: m[1], deleted: true };
+      await demoFiles('readwrite', (st) => st.delete(m[1]));
+    }
     else out = { id: m && m[1], listed: true };
     sessionStorage.setItem('strokerate-publish-demo', JSON.stringify(db));
     return out;
@@ -59,6 +75,19 @@ async function call(method, path, { body, token, check } = {}) {
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error || 'the server said ' + res.status);
   return out;
+}
+
+// A published outing's .parquet, as a Blob. Throws 'gone' when it is no longer published.
+export async function fetchPublished(id) {
+  if (demo) {
+    const blob = await demoFiles('readonly', (st) => st.get(id));
+    if (!blob) throw new Error('it is no longer published');
+    return blob;
+  }
+  const res = await fetch(fileUrl(id));
+  if (res.status === 404) throw new Error('it is no longer published');
+  if (!res.ok) throw new Error('strokerate.app said ' + res.status);
+  return res.blob();
 }
 
 // Publishes the outing's files (motion.csv, gps.csv, outing.json). key: where the
