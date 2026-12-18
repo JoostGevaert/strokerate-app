@@ -82,3 +82,14 @@ test('while rowing, the speed is the average over whole strokes', async () => {
   // stopped rowing more than 6 s ago: the plain time average too
   assert.equal(strokeSpeed(s, catches, 34000), s.speed(34000));
 });
+
+test('average split while rowing from a recorded gps.csv', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { parquetOutingFiles } = await import('../site/js/parquet.js');
+  const { avgSplitFromGps } = await import('../site/js/speed.js');
+  const b = readFileSync(new URL('../site/public/example-outing.parquet', import.meta.url));
+  const [, g] = await parquetOutingFiles({ name: 'x.parquet', arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) });
+  assert.equal(split(avgSplitFromGps(await g.text())), '2:35.1', 'the same as /dash shows for it');
+  assert.equal(avgSplitFromGps('t_ms,lat,lon\n'), null);
+  assert.equal(avgSplitFromGps(''), null);
+});

@@ -91,3 +91,24 @@ export const splitSeconds = (v) => (v && v > 0.3 ? 500 / v : null);
 // Average 500 m split of time / distance, or null for the first 10 m.
 export const avgSplitSeconds = (elapsed, dist) => (dist >= 10 && elapsed > 0 ? elapsed * 500 / dist : null);
 
+
+// The average split while rowing, from a gps.csv text (as recorded): for
+// outings saved before it was kept at Stop. Times as the app used them: its own
+// clock (recv_ms), else the fix time. null when unknown.
+export function avgSplitFromGps(text) {
+  const lines = (text || '').split('\n');
+  const h = (lines[0] || '').trim().split(','), col = (k) => h.indexOf(k);
+  const [tg, tr, la, lo, ac, sp] = ['t_ms', 'recv_ms', 'lat', 'lon', 'accuracy_m', 'speed_mps'].map(col);
+  if (la < 0 || lo < 0) return null;
+  const tracker = new SpeedTracker(); tracker.counting = true;
+  const f = (r, i) => (i < 0 || r[i] === undefined || r[i].trim() === '' ? null : Number(r[i]));
+  let last = -Infinity;
+  for (let i = 1; i < lines.length; i++) {
+    const r = lines[i].split(',');
+    const t = f(r, tr) ?? f(r, tg), lat = f(r, la), lon = f(r, lo);
+    if (!Number.isFinite(t) || !Number.isFinite(lat) || !Number.isFinite(lon) || t < last) continue;
+    last = t;
+    tracker.push({ t, lat, lon, accuracy: f(r, ac), speed: f(r, sp) });
+  }
+  return avgSplitSeconds(tracker.rowSec, tracker.rowDist);
+}

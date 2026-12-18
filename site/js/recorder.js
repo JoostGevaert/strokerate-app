@@ -109,6 +109,24 @@ export async function listOutings() {
   return all.sort((a, b) => b.id.localeCompare(a.id));
 }
 
+// Outings saved before the app kept the average split at Stop get it once,
+// from their GPS. Returns whether any changed (so a list can redraw).
+export async function addAvgSplits() {
+  const todo = (await listOutings()).filter((x) => x.endedAt && !('avg_split_s' in x));
+  if (!todo.length) return false;
+  const { avgSplitFromGps } = await import('./speed.js');
+  const d = await db();
+  for (const x of todo) {
+    const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(x.id)));
+    const gps = await Promise.all(chunks.filter((c) => c.kind === 'gps').map(async (c) => { const p = await unzipChunk(c); return typeof p === 'string' ? p : p.text(); }));
+    const v = avgSplitFromGps([GPS_HEAD, ...gps].join('\n'));
+    const tx = d.transaction('outings', 'readwrite');
+    tx.objectStore('outings').put({ ...x, avg_split_s: v === null ? null : Math.round(v * 10) / 10 });
+    await done(tx);
+  }
+  return true;
+}
+
 export async function deleteOuting(id) {
   const d = await db();
   const tx = d.transaction(['outings', 'chunks'], 'readwrite');

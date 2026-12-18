@@ -5,7 +5,7 @@ import { StrokeDetector } from './stroke-detector.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
-import { Recorder, num, listOutings, deleteOuting } from './recorder.js';
+import { Recorder, num, listOutings, deleteOuting, addAvgSplits } from './recorder.js';
 import { outingTools } from './outing-tools.js';
 import { BOATS, BOAT_CODES, boatText, rememberedBoat, withBoat } from './boats.js';
 
@@ -260,6 +260,8 @@ let armed = null;
 async function renderOutings() {
   let list = [];
   try { list = await listOutings(); } catch (e) { return; }
+  // older outings: work out their average split while rowing once, then show it
+  if (!startedAt && list.some((x) => x.endedAt && !('avg_split_s' in x))) addAvgSplits().then((ch) => ch && renderOutings()).catch(() => {});
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();
   let pubs = [];

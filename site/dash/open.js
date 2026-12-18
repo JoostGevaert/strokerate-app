@@ -1,12 +1,12 @@
 // Opening an outing (a file, the example, or this browser's recordings), the home list,
 // the outings menu under the date, and routing between the home list and an outing.
-import { fileId, keepFile, listFiles, getFile, forgetFile, listPublished } from './files.js';
+import { fileId, keepFile, listFiles, getFile, forgetFile, listPublished, addFileSplits } from './files.js';
 import { outingStats, readFiles, runDetector, replaySpeed, referenceRate, score, strokePhases } from './outing.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { PeakDetector, DEFAULTS } from '../js/stroke-peak.js';
 import { StrokeDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-detector.js';
 import { when, totals } from '../js/format.js';
-import { listOutings, outingFiles, deleteOuting } from '../js/recorder.js';
+import { listOutings, outingFiles, deleteOuting, addAvgSplits } from '../js/recorder.js';
 import { refreshTuned } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
@@ -205,6 +205,10 @@ const tools = outingTools({ toast, cls: 'tool' });
 let armed = null; // a bin tapped once: tap again to delete
 async function renderHome() {
   const { rec, kept } = await outingsHere();
+  // older outings: work out their average split while rowing once, then show it
+  if (rec.some((x) => x.endedAt && !('avg_split_s' in x)) || kept.some((x) => !('split_s' in x))) {
+    Promise.all([addAvgSplits().catch(() => false), addFileSplits().catch(() => false)]).then(([a, b]) => { if ((a || b) && !$('empty').hidden) renderHome(); });
+  }
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();
   let pubs = [];
