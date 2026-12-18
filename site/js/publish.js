@@ -139,7 +139,7 @@ function dialog() {
     <p>An anonymized copy of this outing goes to strokerate.app. <span class="pub-where"></span></p>
     <ul>
       <li>The track is moved to start at 0° N 0° E (<a href="https://en.wikipedia.org/wiki/Null_Island" target="_blank" rel="noopener">Null Island</a>), with its shape and length kept.</li>
-      <li>The time is reset to start at 00:00 on <a href="https://en.wikipedia.org/wiki/Unix_time" target="_blank" rel="noopener">1 Jan 1970</a>, the start of Unix time.</li>
+      <li>The time is reset to start at 00:00 on 1 Jan 1970, the <a href="https://en.wikipedia.org/wiki/Unix_time" target="_blank" rel="noopener">start of Unix time</a>.</li>
       <li>Height above sea level and your phone's model are left out.</li>
       <li>Strokes, speed and the motion sensors stay as recorded.</li>
     </ul>
