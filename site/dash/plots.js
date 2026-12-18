@@ -217,7 +217,7 @@ export function buildPlots() {
     scales: { x: { time: false }, y: { range: (u, lo, hi) => { const a = Math.max(2, Math.ceil(Math.max(-lo, hi))); return [-a, a]; } } },
     series: [{}, { stroke: 'rgba(244,247,224,.35)', width: 1 }, { stroke: 'rgba(244,247,224,.35)', width: 1 }, { stroke: C.fg, width: 2.5 }],
     bands: [{ series: [1, 2], fill: 'rgba(244,247,224,.13)' }],
-    axes: [axis({ size: 30, ticks: { stroke: C.grid, width: 1, size: 6 }, gap: 4, values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ size: 30 })], // the quantity and unit are in the card's caption
+    axes: [axis({ size: 30, ticks: { stroke: C.grid, width: 1, size: 6 }, gap: 4, values: (u, v) => v.map((x) => x.toFixed(1) + ' s') }), axis({ size: 38 })], // the quantity and unit are in the card's caption
     hooks: { drawAxes: [drawCycleBands] },
   }, [[0], [null], [null], [null]], cy);
   cycleKey = null;

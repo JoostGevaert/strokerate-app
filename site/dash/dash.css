@@ -196,11 +196,12 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-cycle.pick.show-plot #rhythm { display: none; }
 .c-cycle.pick.show-numbers #rhythm { margin-top: 6px; }
 .c-cycle #rhythm { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; margin-bottom: 6px; } /* m/stroke | drive : recovery, drive | rate */
-@container (min-width: 300px) { .c-cycle #rhythm { grid-template-columns: repeat(4, max-content); justify-content: space-between; } } /* all four on one line when they fit (~290 px) */
+@container (min-width: 236px) { .c-cycle #rhythm { grid-template-columns: repeat(4, max-content); justify-content: space-between; column-gap: 6px; } } /* all four on one line when they fit: smaller below 276 px (landscape tablets, narrow left column) */
 .c-cycle.tight .caption, .c-cycle.tight #cycle, .c-cycle.pick.show-numbers .caption, .c-cycle.pick.show-numbers #cycle { display: none; } /* numbers only */
 .c-cycle.one-row #rhythm .stat:nth-child(n+3) { display: none; } /* short card: the bottom row goes first (dash.js fitCycle) */
 .c-cycle #rhythm .stat b { font-size: 22px; white-space: nowrap; }
 .c-cycle #rhythm .stat span { font-size: 10px; display: block; line-height: 1.2; }
+@container (max-width: 275.98px) { .c-cycle #rhythm .stat b { font-size: 19px; } .c-cycle #rhythm .stat span { font-size: 9px; } }
 .right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .c-play .player { display: flex; flex-direction: column; gap: 10px; }
 .c-play .transport button, .c-play .transport select { padding-inline: 10px; flex: 1 1 auto; }

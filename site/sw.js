@@ -1,6 +1,6 @@
 // Offline support and self-updating. The worker caches the app shell when it
 // is installed. After that:
-// - the page itself (and its scripts, so they always match it) is fetched from the network first, so a launch while the
+// - the page itself (and its scripts and stylesheets, so they always match it) is fetched from the network first, so a launch while the
 //   phone is online always shows the newest deployed version; when the network
 //   is off, or too slow to answer within NETWORK_TIMEOUT, the cached copy is
 //   used instead;
@@ -74,8 +74,10 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
 
-  const isScript = new URL(req.url).origin === location.origin && req.destination === 'script';
-  if (req.mode === 'navigate' || isScript) {
+  // Scripts and stylesheets go with the page: a new page with last deploy's
+  // dash.css showed The stroke's numbers in the old 2 x 2 grid.
+  const isCode = new URL(req.url).origin === location.origin && (req.destination === 'script' || req.destination === 'style');
+  if (req.mode === 'navigate' || isCode) {
     // The page: network first, cache after a failure or NETWORK_TIMEOUT. A slow
     // fetch carries on in the background and still refreshes the cache.
     const network = fetchAndCache(req, true).catch(() => undefined);
