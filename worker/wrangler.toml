@@ -11,7 +11,6 @@ routes = [{ pattern = "publish.strokerate.app", custom_domain = true }]
 ALLOWED_ORIGINS = "https://strokerate.app"
 DATA_URL = "https://r2.eu.strokerate.app"
 LICENCE = "CC-BY-4.0"
-ATTRIBUTION = "strokerate.app contributors"
 # TURNSTILE_SECRET is a secret: npx wrangler secret put TURNSTILE_SECRET
 
 [[r2_buckets]]
@@ -26,6 +25,12 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 5
   period = 60
+
+# the catalog thumbnail is bundled as bytes
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
+fallthrough = false
 
 [observability]
 enabled = true

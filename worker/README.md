@@ -4,7 +4,8 @@ A Cloudflare Worker that takes an anonymized outing `.parquet` from /dash's Publ
 button and stores it in the public R2 bucket behind `r2.eu.strokerate.app`.
 The site itself stays static; this is the only server-side part.
 
-- `src/publish.js`: the endpoints (below), the delete tokens and `index.json`.
+- `src/publish.js`: the endpoints (below) and the delete tokens.
+- `src/catalog.js`: the bucket as a [Portolan](https://github.com/portolan-sdi/portolan-spec) catalog (STAC 1.1): catalog.json, the `outings` collection, one STAC item per listed outing, and the README.md/AGENTS.md files. `src/thumbnail.png` is the collection's thumbnail (`tools/catalog-thumbnail.mjs`).
 - `src/index.js`: the Worker's entry point.
 - `../site/js/anonymize.js`: anonymizing in the browser, and `anonymityProblems()`, the
   check the Worker runs on the file's metadata before it stores anything.
@@ -13,12 +14,19 @@ The site itself stays static; this is the only server-side part.
 
 | Request | Does |
 | --- | --- |
-| `POST /outings?listed=1` (or `0`), body = the `.parquet`, header `CF-Turnstile-Token` | Checks it is anonymized, stores `outings/<id>.parquet`, adds it to `index.json` if listed. Returns `{ id, token, url, listed }`. |
-| `POST /outings/<id>/list`, header `Authorization: Bearer <token>` | Adds an unlisted outing to `index.json`. |
-| `DELETE /outings/<id>`, header `Authorization: Bearer <token>` | Unpublishes: deletes the file and its `index.json` entry. |
+| `POST /outings?listed=1` (or `0`), body = the `.parquet`, header `CF-Turnstile-Token` | Checks it is anonymized, stores `outings/<id>/<id>.parquet`; if listed, writes its STAC item and links it from `outings/collection.json`. Returns `{ id, token, url, listed }`. |
+| `POST /outings/<id>/list`, header `Authorization: Bearer <token>` | Adds an unlisted outing to the catalog (the file stays where it is, so its link keeps working). |
+| `DELETE /outings/<id>`, header `Authorization: Bearer <token>` | Unpublishes: deletes the file, its item and its link. |
 
-The bucket holds `outings/<id>.parquet` (random 16-character ids) and `index.json`
-(`{ format, licence, attribution, base_url, outings: [{ id, path, published, distance_m, sec, strokes, phone, bytes }] }`).
+The bucket is a static Portolan catalog, written by the Worker (the fixed files on the first listed publish):
+
+```
+catalog.json  README.md  AGENTS.md
+outings/collection.json  README.md  AGENTS.md  thumbnail.png
+outings/<id>/<id>.parquet     every published outing (random 16-character id)
+outings/<id>/<id>.json        its STAC item, only when listed in open data
+```
+`portolan check` passes on it (checked with portolan-cli on a local copy). Two things it flags: with exactly one listed outing it reports an error (it wants a single file as a collection asset, not an item), which goes away from the second; and the files use native Parquet geospatial statistics but no bbox covering column (a warning).
 Only a SHA-256 hash of each delete token is kept, in the file's custom metadata.
 A public bucket on a custom domain can't be listed, so unlisted outings are only
 found by their link.
@@ -32,7 +40,7 @@ Published data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4
    - Settings → Custom Domains → connect `r2.eu.strokerate.app`. Leave the r2.dev URL off.
    - Settings → CORS policy:
      ```json
-     [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "ExposeHeaders": ["Content-Length", "Content-Range", "ETag"], "MaxAgeSeconds": 86400 }]
+     [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "ExposeHeaders": ["Content-Length", "Content-Range", "Accept-Ranges", "ETag"], "MaxAgeSeconds": 86400 }]
      ```
 2. **Turnstile**: Turnstile → Add widget, name `strokerate.app publish`, hostname
    `strokerate.app`, mode Managed. Put the **site key** in `TURNSTILE_SITEKEY` in

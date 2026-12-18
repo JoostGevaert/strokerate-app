@@ -240,7 +240,7 @@ async function openPublished(id, opts = {}) {
   setPlay(false);
   try {
     status('Fetching the outing…'); await tick();
-    const res = await fetch(DATA + '/outings/' + encodeURIComponent(id) + '.parquet');
+    const res = await fetch(DATA + '/outings/' + encodeURIComponent(id) + '/' + encodeURIComponent(id) + '.parquet');
     if (res.status === 404) throw new Error('it is no longer published');
     if (!res.ok) throw new Error('strokerate.app said ' + res.status);
     await openFile([new File([await res.blob()], 'strokerate-' + id + '.parquet')], { ...opts, query: '?pub=' + encodeURIComponent(id), key: 'pub:' + id, pub: true });

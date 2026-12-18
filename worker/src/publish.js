@@ -13,15 +13,15 @@
 //
 // Nobody has an account. Publishing returns a random delete token, which only the
 // publisher's browser keeps; the bucket keeps only its SHA-256 hash, next to the
-// file. Listed outings go in index.json, the open dataset's list. Unlisted ones
+// file. The bucket is a Portolan (STAC) catalog, written by catalog.js: listed
+// outings get a STAC item and a link in outings/collection.json. Unlisted ones
 // are only reachable by their (random, unguessable) id: a public R2 bucket on a
 // custom domain can't be listed.
 import { parquetMetadata } from '../../site/vendor/hyparquet/hyparquet.js';
 import { anonymityProblems } from '../../site/js/anonymize.js';
+import { CATALOG_AGENTS, CATALOG_README, COLLECTION, COLLECTION_AGENTS, COLLECTION_README, catalogJson, collectionJson, collectionKey, fileKey, itemJson, itemKey, itemTitle, multihash } from './catalog.js';
 
 const MAX_BYTES = 32 * 1024 * 1024; // a 3-hour outing is ~13 MB
-const INDEX = 'index.json';
-const key = (id) => 'outings/' + id + '.parquet';
 const ID_RE = /^[A-Za-z0-9_-]{16}$/;
 
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -58,25 +58,61 @@ async function turnstileOk(req, env) {
   return out.success === true;
 }
 
-// The open dataset's list, changed with a conditional write so two publishes at
-// the same moment don't lose each other.
-async function updateIndex(env, change) {
+const base = (env) => env.DATA_URL || 'https://r2.eu.strokerate.app';
+const JSON_META = { contentType: 'application/json', cacheControl: 'public, max-age=60' };
+const MD_META = { contentType: 'text/markdown; charset=utf-8', cacheControl: 'public, max-age=3600' };
+
+// The catalog's fixed files, written once (catalog.js). opts.thumbnail: the PNG bytes.
+async function ensureCatalog(env, opts) {
+  if (await env.BUCKET.head('catalog.json')) return;
+  const b = base(env);
+  await Promise.all([
+    env.BUCKET.put('README.md', CATALOG_README(b), { httpMetadata: MD_META }),
+    env.BUCKET.put('AGENTS.md', CATALOG_AGENTS(b), { httpMetadata: MD_META }),
+    env.BUCKET.put(COLLECTION + '/README.md', COLLECTION_README(b), { httpMetadata: MD_META }),
+    env.BUCKET.put(COLLECTION + '/AGENTS.md', COLLECTION_AGENTS(b), { httpMetadata: MD_META }),
+    opts.thumbnail && env.BUCKET.put(COLLECTION + '/thumbnail.png', opts.thumbnail, { httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=86400' } }),
+  ]);
+  if (!(await env.BUCKET.head(collectionKey))) await env.BUCKET.put(collectionKey, JSON.stringify(collectionJson([], { licence: env.LICENCE, thumb: await thumbInfo(opts) }), null, 1), { httpMetadata: JSON_META });
+  await env.BUCKET.put('catalog.json', JSON.stringify(catalogJson(b), null, 1), { httpMetadata: JSON_META });
+}
+
+// collection.json lists the listed outings as item links. It is rewritten from
+// catalog.js each time (so it follows the code), with a conditional write so two
+// publishes at the same moment don't lose each other.
+let thumb = null; // the thumbnail's size and checksum, worked out once
+async function thumbInfo(opts) {
+  if (!thumb && opts.thumbnail) thumb = { size: opts.thumbnail.byteLength, checksum: await multihash(opts.thumbnail) };
+  return thumb;
+}
+async function updateCollection(env, change, opts = {}) {
   for (let i = 0; i < 8; i++) {
-    const obj = await env.BUCKET.get(INDEX);
-    const idx = obj ? await obj.json() : { outings: [] };
-    change(idx.outings);
-    idx.format = 'strokerate-open-data';
-    idx.licence = env.LICENCE || 'CC-BY-4.0';
-    idx.attribution = env.ATTRIBUTION || 'strokerate.app contributors';
-    idx.base_url = env.DATA_URL || 'https://r2.eu.strokerate.app';
-    const put = await env.BUCKET.put(INDEX, JSON.stringify(idx), {
-      httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=60' },
+    const obj = await env.BUCKET.get(collectionKey);
+    let items = [];
+    if (obj) {
+      const old = await obj.json();
+      items = (old.links || []).filter((l) => l.rel === 'item').map((l) => ({ id: l.href.split('/')[1], title: l.title }));
+    }
+    items = change(items);
+    const put = await env.BUCKET.put(collectionKey, JSON.stringify(collectionJson(items, { licence: env.LICENCE, thumb: await thumbInfo(opts) }), null, 1), {
+      httpMetadata: JSON_META,
       ...(obj ? { onlyIf: { etagMatches: obj.etag } } : {}),
     });
     if (put) return;
     await new Promise((r) => setTimeout(r, 50 + Math.random() * 200));
   }
-  throw new Error('index.json is busy');
+  throw new Error('collection.json is busy');
+}
+
+async function addItem(env, info, opts) {
+  await ensureCatalog(env, opts);
+  await env.BUCKET.put(itemKey(info.id), JSON.stringify(itemJson(info), null, 1), { httpMetadata: { ...JSON_META, contentType: 'application/geo+json' } });
+  await updateCollection(env, (items) => [...items.filter((x) => x.id !== info.id), { id: info.id, title: itemTitle(info) }], opts);
+}
+
+async function removeItem(env, id, opts) {
+  await updateCollection(env, (items) => items.filter((x) => x.id !== id), opts);
+  await env.BUCKET.delete(itemKey(id));
 }
 
 // What the list shows about an outing, from the file's own outing info.
@@ -84,10 +120,17 @@ function summary(id, md, bytes, env) {
   let s = {};
   try { s = JSON.parse(md.key_value_metadata.find((x) => x.key === 'strokerate').value); s = s.outing || s.session || {}; } catch (e) {}
   const sec = (Date.parse(s.endedAt) - Date.parse(s.startedAt)) / 1000;
+  // the track's bounding box, from the column statistics
+  const st = (name, k) => {
+    const v = md.row_groups.map((rg) => rg.columns.find((c) => c.meta_data?.path_in_schema?.join('.') === name)?.meta_data?.statistics?.[k]).filter((x) => typeof x === 'number');
+    return v.length ? (k === 'min_value' ? Math.min(...v) : Math.max(...v)) : NaN;
+  };
+  const bbox = [st('lon', 'min_value'), st('lat', 'min_value'), st('lon', 'max_value'), st('lat', 'max_value')];
   return {
     id,
-    path: key(id),
     published: new Date().toISOString().slice(0, 10),
+    endedAt: typeof s.endedAt === 'string' ? s.endedAt.replace(/\.000Z$/, 'Z') : null,
+    bbox: bbox.every(Number.isFinite) ? bbox : null,
     distance_m: Number.isFinite(s.distance_m) ? s.distance_m : null,
     sec: Number.isFinite(sec) ? Math.round(sec) : null,
     strokes: Number.isFinite(s.strokes) ? s.strokes : null,
@@ -96,7 +139,7 @@ function summary(id, md, bytes, env) {
   };
 }
 
-async function publish(req, env, h) {
+async function publish(req, env, h, opts) {
   const listed = new URL(req.url).searchParams.get('listed') === '1';
   const len = +req.headers.get('Content-Length');
   if (len > MAX_BYTES) return json({ error: 'That outing is too big to publish (over 32 MB).' }, 413, h);
@@ -113,57 +156,58 @@ async function publish(req, env, h) {
   if (problems.length) return json({ error: 'That outing is not anonymized: ' + problems.join('; ') + '.', problems }, 422, h);
 
   const id = random(12), token = random(32);
-  const info = summary(id, md, buf.byteLength, env);
-  await env.BUCKET.put(key(id), buf, {
+  const info = { ...summary(id, md, buf.byteLength, env), checksum: await multihash(buf) };
+  await env.BUCKET.put(fileKey(id), buf, {
     httpMetadata: { contentType: 'application/vnd.apache.parquet', contentDisposition: 'attachment; filename="strokerate-' + id + '.parquet"', cacheControl: 'public, max-age=3600' },
     customMetadata: { tokenHash: await sha256(token), listed: listed ? '1' : '0', summary: JSON.stringify(info) },
   });
-  if (listed) await updateIndex(env, (list) => { list.push(info); });
-  return json({ id, token, listed, url: (env.DATA_URL || 'https://r2.eu.strokerate.app') + '/' + key(id) }, 201, h);
+  if (listed) await addItem(env, info, opts);
+  return json({ id, token, listed, url: base(env) + '/' + fileKey(id) }, 201, h);
 }
 
 // The outing's stored object, if the token is its delete token.
 async function owned(req, env, id) {
   if (!ID_RE.test(id)) return { status: 404 };
-  const head = await env.BUCKET.head(key(id));
+  const head = await env.BUCKET.head(fileKey(id));
   if (!head) return { status: 404 };
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token || (await sha256(token)) !== head.customMetadata?.tokenHash) return { status: 403 };
   return { head };
 }
 
-async function list(req, env, h, id) {
+async function list(req, env, h, id, opts) {
   const { head, status } = await owned(req, env, id);
   if (!head) return json({ error: status === 404 ? 'That outing is not published.' : 'That delete token does not match.' }, status, h);
   if (head.customMetadata.listed !== '1') {
-    const obj = await env.BUCKET.get(key(id));
-    let info; try { info = JSON.parse(head.customMetadata.summary); } catch (e) { info = { id, path: key(id) }; }
+    // R2 can't change an object's metadata in place: write it again
+    const obj = await env.BUCKET.get(fileKey(id));
+    let info; try { info = JSON.parse(head.customMetadata.summary); } catch (e) { info = { id }; }
     info.published = new Date().toISOString().slice(0, 10);
-    await env.BUCKET.put(key(id), await obj.arrayBuffer(), { httpMetadata: head.httpMetadata, customMetadata: { ...head.customMetadata, listed: '1', summary: JSON.stringify(info) } });
-    await updateIndex(env, (l) => { if (!l.some((x) => x.id === id)) l.push(info); });
+    await env.BUCKET.put(fileKey(id), await obj.arrayBuffer(), { httpMetadata: head.httpMetadata, customMetadata: { ...head.customMetadata, listed: '1', summary: JSON.stringify(info) } });
+    await addItem(env, info, opts);
   }
   return json({ id, listed: true }, 200, h);
 }
 
-async function unpublish(req, env, h, id) {
+async function unpublish(req, env, h, id, opts) {
   const { head, status } = await owned(req, env, id);
   if (status === 404) return json({ id, deleted: true }, 200, h); // already gone
   if (!head) return json({ error: 'That delete token does not match.' }, status, h);
-  if (head.customMetadata.listed === '1') await updateIndex(env, (l) => { const i = l.findIndex((x) => x.id === id); if (i >= 0) l.splice(i, 1); });
-  await env.BUCKET.delete(key(id));
+  if (head.customMetadata.listed === '1') await removeItem(env, id, opts);
+  await env.BUCKET.delete(fileKey(id));
   return json({ id, deleted: true }, 200, h);
 }
 
-export async function handle(req, env) {
+export async function handle(req, env, opts = {}) {
   const h = cors(req, env);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
   const path = new URL(req.url).pathname.replace(/\/+$/, '');
   try {
-    if (req.method === 'POST' && path === '/outings') return await publish(req, env, h);
+    if (req.method === 'POST' && path === '/outings') return await publish(req, env, h, opts);
     let m = path.match(/^\/outings\/([^/]+)\/list$/);
-    if (req.method === 'POST' && m) return await list(req, env, h, m[1]);
+    if (req.method === 'POST' && m) return await list(req, env, h, m[1], opts);
     m = path.match(/^\/outings\/([^/]+)$/);
-    if (req.method === 'DELETE' && m) return await unpublish(req, env, h, m[1]);
+    if (req.method === 'DELETE' && m) return await unpublish(req, env, h, m[1], opts);
     if (req.method === 'GET' && (path === '' || path === '/')) return json({ service: 'strokerate.app publish', data: env.DATA_URL || 'https://r2.eu.strokerate.app' }, 200, h);
     return json({ error: 'Not found' }, 404, h);
   } catch (e) {

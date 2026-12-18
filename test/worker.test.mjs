@@ -37,40 +37,48 @@ function bucket() {
 }
 const env = () => ({ BUCKET: bucket(), ALLOWED_ORIGINS: 'https://strokerate.app,http://localhost:8000' });
 const req = (method, path, body, headers = {}) => new Request('https://publish.strokerate.app' + path, { method, body, headers: { Origin: 'https://strokerate.app', ...headers } });
-const index = async (e) => (await e.BUCKET.get('index.json'))?.json();
+const collection = async (e) => (await e.BUCKET.get('outings/collection.json'))?.json();
+const listed = async (e) => ((await collection(e))?.links || []).filter((l) => l.rel === 'item').map((l) => l.href.split('/')[1]);
+const file = (id) => 'outings/' + id + '/' + id + '.parquet';
+const item = (id) => 'outings/' + id + '/' + id + '.json';
 
-test('an anonymized outing is published, listed in index.json, and can be unpublished with its token', async () => {
+test('an anonymized outing is published, listed in the catalog, and can be unpublished with its token', async () => {
   const e = env();
   const res = await handle(req('POST', '/outings?listed=1', anon()), e);
   assert.equal(res.status, 201);
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), 'https://strokerate.app');
   const out = await res.json();
   assert.match(out.id, /^[A-Za-z0-9_-]{16}$/);
-  assert.equal(out.url, 'https://r2.eu.strokerate.app/outings/' + out.id + '.parquet');
-  assert.ok(e.BUCKET.objs.has('outings/' + out.id + '.parquet'));
-  const stored = e.BUCKET.objs.get('outings/' + out.id + '.parquet');
+  assert.equal(out.url, 'https://r2.eu.strokerate.app/' + file(out.id));
+  const stored = e.BUCKET.objs.get(file(out.id));
   assert.notEqual(stored.customMetadata.tokenHash, out.token, 'only a hash of the token is kept');
-  const idx = await index(e);
-  assert.equal(idx.outings.length, 1);
-  assert.equal(idx.outings[0].id, out.id);
-  assert.equal(idx.outings[0].strokes, 3);
-  assert.equal(idx.outings[0].phone, 'Android');
+  for (const k of ['catalog.json', 'README.md', 'AGENTS.md', 'outings/README.md', 'outings/AGENTS.md']) assert.ok(e.BUCKET.objs.has(k), k);
+  assert.deepEqual(await listed(e), [out.id]);
+  const it = await (await e.BUCKET.get(item(out.id))).json();
+  assert.equal(it.properties['strokerate:strokes'], 3);
+  assert.equal(it.properties['strokerate:phone'], 'Android');
+  assert.equal(it.assets.data.href, './' + out.id + '.parquet');
+  assert.ok(it.bbox.every((v) => Math.abs(v) < 0.01), 'the bbox is around Null Island');
 
   assert.equal((await handle(req('DELETE', '/outings/' + out.id, null, { Authorization: 'Bearer wrong' }), e)).status, 403);
   assert.equal((await handle(req('DELETE', '/outings/' + out.id, null, { Authorization: 'Bearer ' + out.token }), e)).status, 200);
-  assert.ok(!e.BUCKET.objs.has('outings/' + out.id + '.parquet'));
-  assert.equal((await index(e)).outings.length, 0);
+  assert.ok(!e.BUCKET.objs.has(file(out.id)));
+  assert.ok(!e.BUCKET.objs.has(item(out.id)));
+  assert.deepEqual(await listed(e), []);
 });
 
-test('an unlisted outing stays out of index.json until it is added to open data', async () => {
+test('an unlisted outing stays out of the catalog until it is added to open data, at the same address', async () => {
   const e = env();
   const out = await (await handle(req('POST', '/outings?listed=0', anon()), e)).json();
   assert.equal(out.listed, false);
-  assert.equal(await index(e), undefined);
+  assert.equal(await collection(e), undefined);
+  assert.ok(e.BUCKET.objs.has(file(out.id)));
+  assert.ok(!e.BUCKET.objs.has(item(out.id)));
   assert.equal((await handle(req('POST', '/outings/' + out.id + '/list', null, { Authorization: 'Bearer nope' }), e)).status, 403);
   assert.equal((await handle(req('POST', '/outings/' + out.id + '/list', null, { Authorization: 'Bearer ' + out.token }), e)).status, 200);
-  assert.deepEqual((await index(e)).outings.map((s) => s.id), [out.id]);
-  assert.equal(e.BUCKET.objs.get('outings/' + out.id + '.parquet').customMetadata.listed, '1');
+  assert.deepEqual(await listed(e), [out.id]);
+  assert.ok(e.BUCKET.objs.has(item(out.id)));
+  assert.equal(e.BUCKET.objs.get(file(out.id)).customMetadata.listed, '1');
 });
 
 test('an outing that is not anonymized is refused', async () => {
@@ -101,10 +109,10 @@ test('Turnstile is checked when its secret is set', async () => {
   finally { globalThis.fetch = realFetch; }
 });
 
-test('two publishes at the same moment both end up in index.json', async () => {
+test('two publishes at the same moment both end up in collection.json', async () => {
   const e = env();
   const outs = await Promise.all([1, 2, 3].map(() => handle(req('POST', '/outings?listed=1', anon()), e).then((r) => r.json())));
-  assert.deepEqual((await index(e)).outings.map((s) => s.id).sort(), outs.map((o) => o.id).sort());
+  assert.deepEqual((await listed(e)).sort(), outs.map((o) => o.id).sort());
 });
 
 test('CORS preflight answers for the site, and unknown paths are 404', async () => {
