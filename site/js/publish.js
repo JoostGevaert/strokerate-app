@@ -198,7 +198,6 @@ const CSS = `
 .pub-dialog .pub-boat:empty, .pub-dialog .pub-wait:empty { display: none; }
 .pub-dialog .pub-wait { margin: 10px 0 0; text-align: right; }
 .pub-dialog .pub-boat { margin: 12px 0 4px; }
-.pub-float { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 1000; }
 .pub-dialog .pub-boat p { margin: 0 0 6px; font-weight: 600; }
 .pub-dialog .pub-boats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .pub-dialog .pub-boats button { padding: 6px 4px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -289,8 +288,8 @@ function loadTurnstile() {
     document.head.append(s);
   });
 }
-// A widget is made once per place and reset for each later check, so its
-// callbacks go through `on`, which each check points at itself.
+// The widget is made once and reset for each later dialog, so its
+// callbacks go through `on`, which each dialog points at itself.
 const on = { token: () => {}, fail: () => {} };
 async function renderTurnstile(el, onToken, onFail) {
   on.token = onToken; on.fail = onFail;
@@ -303,19 +302,4 @@ async function renderTurnstile(el, onToken, onFail) {
     'error-callback': () => { on.fail('Cloudflare could not finish it.'); return true; },
     'timeout-callback': () => on.fail('it took too long.'),
   }));
-}
-
-// The check that this is a person, without the dialog: for publishing by itself
-// after an outing (publish every outing). Usually invisible; if Cloudflare wants
-// a click, the box shows at the bottom of the screen. Resolves with its token.
-let floatBox = null;
-export function personCheck() {
-  if (!CHECK_KEY) return Promise.resolve('');
-  styles();
-  if (!floatBox) { floatBox = document.createElement('div'); floatBox.className = 'pub-float'; document.body.append(floatBox); }
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('the check that you are a person took too long')), 60000);
-    renderTurnstile(floatBox, (t) => { if (t) { clearTimeout(timer); resolve(t); } }, (why) => { clearTimeout(timer); reject(new Error(why)); })
-      .catch((e) => { clearTimeout(timer); reject(e); });
-  });
 }

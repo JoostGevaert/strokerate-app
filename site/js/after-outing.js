@@ -1,24 +1,19 @@
-// After Stop: ask once, at the moment it makes sense, whether to publish the
-// outing to open data, which is what stroke detection is tuned on. The answer can
-// be remembered (settings panel, "After each outing"):
-//   ask      show the card after each outing (the default)
-//   publish  publish each outing to open data by itself, no questions
-//   private  keep outings on this phone, don't ask
-// Publishing needs the network; an outing that can't go yet waits in a queue
-// that is tried again when the phone is online (here, or the next time the app opens).
+// After Stop: ask, at the moment it makes sense, whether to publish the outing as
+// open data, which is what stroke detection is tuned on. Only outings that can be
+// published as open data are asked about (anonymize.js openDataProblems), so a
+// false start or a test on the jetty never brings it up. Publishing always goes
+// through the usual confirm dialog. "Don't ask again" (also in the settings
+// panel, "After each outing") turns the question off; publishing from the
+// outing list keeps working either way.
 import { outingFiles } from './recorder.js';
 import { boatText, withBoat } from './boats.js';
 import { totals } from './format.js';
 
-const MODE_KEY = 'strokerate-after-outing', QUEUE_KEY = 'strokerate-publish-queue';
-export const MODES = [['ask', 'Ask me'], ['publish', 'Publish'], ['private', 'Keep private']];
+const ASK_KEY = 'strokerate-ask-publish';
 const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-export const mode = () => { const m = get(MODE_KEY, 'ask'); return MODES.some(([k]) => k === m) ? m : 'ask'; };
-export const setMode = (m) => set(MODE_KEY, m);
-const queue = () => { try { return JSON.parse(get(QUEUE_KEY, '[]')); } catch (e) { return []; } };
-const setQueue = (q) => set(QUEUE_KEY, JSON.stringify(q));
-export const waiting = (id) => queue().includes(id);
+export const asking = () => get(ASK_KEY, 'yes') !== 'no';
+export const setAsking = (on) => set(ASK_KEY, on ? 'yes' : 'no');
 
 // The list line kept with a publication: "1x · 11.88 km · 1:11:10 · 2:35.1 /500m".
 const lineOf = (x) => [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000, split_s: x.avg_split_s }) || '0:00'].filter(Boolean).join(' · ');
@@ -26,64 +21,19 @@ const filesOf = async (x) => withBoat(await outingFiles(x), x.boat);
 
 // loadPub(): the publishing module (or null); toast(text, ms); redraw(): the outing list.
 export function afterOuting({ $, loadPub, toast, redraw }) {
-  const card = $('after'), remember = $('after-remember');
+  const card = $('after'), stopAsking = $('after-stop-asking');
   let current = null; // the outing the card asks about
 
   function hide() { card.hidden = true; current = null; }
-
-  async function publish(lib, x, { check, boat, quiet = false } = {}) {
-    try {
-      const rec = await lib.publishOuting({ key: x.id, files: await filesOf(x), listed: true, check, boat,
-        info: { startedAt: x.startedAt, line: lineOf(x) }, onStep: quiet ? () => {} : (t) => toast(t, 0) });
-      // the link, ready to paste (the clipboard may refuse when no tap started this)
-      const copied = await lib.copyText(lib.shareLink(rec.id));
-      toast('Published as open data. Thank you!' + (copied ? ' The link is copied' : ''), 5000);
-      redraw();
-      return true;
-    } catch (e) {
-      toast('Publishing failed: ' + e.message, 8000);
-      return false;
-    }
-  }
-
-  // Publish each outing: no dialog. Offline (or a failed try): it waits in the queue.
-  async function auto(lib, x) {
-    if (!navigator.onLine) { setQueue([...new Set([...queue(), x.id])]); toast('Outing kept. It gets published as open data once the phone is online.', 6000); redraw(); return; }
-    toast('Publishing as open data…', 0);
-    let check;
-    try { check = await lib.personCheck(); } catch (e) { setQueue([...new Set([...queue(), x.id])]); toast('Not published yet: ' + e.message + '. It tries again later.', 8000); redraw(); return; }
-    if (!(await publish(lib, x, { check }))) { setQueue([...new Set([...queue(), x.id])]); redraw(); }
-  }
-
-  // Outings waiting to be published, tried one at a time.
-  let draining = false;
-  async function drain(list) {
-    if (draining || !navigator.onLine || mode() !== 'publish' || !queue().length) return;
-    draining = true;
-    try {
-      const lib = await loadPub();
-      if (!lib || !lib.enabled()) return;
-      for (const id of queue()) {
-        const x = list.find((o) => o.id === id && o.endedAt);
-        const done = () => setQueue(queue().filter((q) => q !== id));
-        if (!x || await lib.getPublished(id)) { done(); continue; }
-        let check;
-        try { check = await lib.personCheck(); } catch (e) { break; }
-        if (await publish(lib, x, { check, quiet: true })) done(); else break;
-      }
-    } finally { draining = false; }
-  }
 
   // Called right after Stop, with the outing just kept.
   async function ask(x) {
     hide();
     const lib = await loadPub();
-    if (!x || !lib || !lib.enabled() || mode() === 'private') return;
-    // too short for open data (a test, a false start): don't ask
+    if (!x || !lib || !lib.enabled() || !asking()) return;
     const bad = await lib.openDataCheck(await filesOf(x)).catch(() => ['?']);
     if (bad.length) return;
-    if (mode() === 'publish') return auto(lib, x);
-    current = x; remember.checked = false;
+    current = x; stopAsking.checked = false;
     card.hidden = false;
     card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
@@ -94,36 +44,39 @@ export function afterOuting({ $, loadPub, toast, redraw }) {
     if (!x || !lib) return;
     const ok = await lib.askPublish(true, { boat: x.boat });
     if (!ok) return;
-    if (remember.checked) { setMode('publish'); drawModes(); }
     hide();
-    publish(lib, x, ok);
+    try {
+      const rec = await lib.publishOuting({ key: x.id, files: await filesOf(x), listed: true, check: ok.check, boat: ok.boat,
+        info: { startedAt: x.startedAt, line: lineOf(x) }, onStep: (t) => toast(t, 0) });
+      const copied = await lib.copyText(lib.shareLink(rec.id));
+      toast('Published as open data. Thank you!' + (copied ? ' The link is copied' : ''), 5000);
+      redraw();
+    } catch (err) { toast('Publishing failed: ' + err.message, 8000); }
   });
   $('after-no').addEventListener('click', (e) => {
     e.stopPropagation();
-    if (remember.checked) { setMode('private'); drawModes(); toast('Outings stay on this phone. Change it under After each outing.', 6000); }
+    if (stopAsking.checked) { setAsking(false); drawSetting(); toast('No more asking. Turn it back on under After each outing.', 6000); }
     hide();
   });
 
   // The setting in the panel. Shown only where publishing is on.
-  function drawModes() {
+  function drawSetting() {
     const box = $('modes'); box.textContent = '';
-    for (const [k, label] of MODES) {
+    for (const [on, label] of [[true, 'Ask to publish'], [false, 'Don\'t ask']]) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn';
-      b.textContent = label; b.setAttribute('aria-pressed', String(mode() === k));
-      b.onclick = (e) => { e.stopPropagation(); setMode(k); drawModes(); };
+      b.textContent = label; b.setAttribute('aria-pressed', String(asking() === on));
+      b.onclick = (e) => { e.stopPropagation(); setAsking(on); drawSetting(); };
       box.append(b);
     }
-    $('modes-hint').textContent = {
-      ask: 'After Stop, the app asks whether to publish the outing.',
-      publish: 'Each outing is published as open data, anonymized, once the phone is online. Outings under 500 m or 3 minutes stay on this phone.',
-      private: 'Outings stay on this phone. You can still publish one from the list below.',
-    }[mode()];
+    $('modes-hint').textContent = asking()
+      ? 'After Stop, the app asks whether to publish the outing as open data. It only asks when the outing can be: at least 500 m, 3 minutes and 20 strokes.'
+      : 'The app doesn\'t ask. You can still publish an outing from the list below.';
   }
-  async function showModes() {
+  async function showSetting() {
     const lib = await loadPub();
     $('after-block').hidden = !(lib && lib.enabled());
-    drawModes();
+    drawSetting();
   }
 
-  return { ask, hide, drain, showModes };
+  return { ask, hide, showSetting };
 }
