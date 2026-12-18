@@ -5,9 +5,9 @@ import { follow } from './playback.js';
 import { plotHeight, width } from './plots.js';
 import { $, FILL, KEYS, S, store, stored } from './state.js';
 
-const TABS = ['session', 'strokes'];
+const TABS = ['outing', 'strokes'];
 export function showTab() {
-  const name = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'session';
+  const name = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'outing';
   for (const t of TABS) {
     $('tab-' + t).hidden = t !== name;
     $('t-' + t).setAttribute('aria-selected', String(t === name));
@@ -16,10 +16,10 @@ export function showTab() {
   const aside = $('tab-' + name).querySelector('aside');
   const disp = document.querySelector('.c-display');
   if (disp.parentElement !== aside) { S.appReady = false; aside.prepend(disp); } // moving the frame reloads the app
-  // playback sits in the session tab's dock; elsewhere it goes under the display
+  // playback sits in the outing tab's dock; elsewhere it goes under the display
   const home = $('tab-' + name).querySelector('.player-home') || disp;
   if ($('player').parentElement !== home) home.append($('player'));
-  if (S.sess) requestAnimationFrame(() => follow());
+  if (S.outing) requestAnimationFrame(() => follow());
 }
 // Plots and map follow the size of their cards (window resize, rotation, layout change).
 let resizeT = null;
@@ -74,10 +74,10 @@ $('cycle-view').addEventListener('click', (e) => {
 });
 export const ro = new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(fitPlots, 100); });
 
-// Drag the gutters to resize the session tab's columns and the timeline; remembered here.
+// Drag the gutters to resize the outing tab's columns and the timeline; remembered here.
 // Double-click (or Escape while focused) resets one. Arrow keys move a focused gutter.
 export function applySizes() {
-  const tab = $('tab-session');
+  const tab = $('tab-outing');
   for (const k of ['lw', 'rw', 'dock']) {
     if (Number.isFinite(S.sizes[k])) tab.style.setProperty('--' + k, S.sizes[k] + 'px'); else tab.style.removeProperty('--' + k);
   }
@@ -107,10 +107,10 @@ const mapSpare = () => {
   return $('map').offsetWidth - (12 + legend + 12 + view.offsetWidth + 12);
 };
 const topMin = () => {
-  const play = document.querySelector('#tab-session .c-play');
+  const play = document.querySelector('#tab-outing .c-play');
   return play.offsetParent ? play.offsetHeight + 12 + strokeCardMin() : 300; // 300 with the left column hidden, for the map and the app
 };
-export const current = { lw: () => document.querySelector('#tab-session .right').offsetWidth, rw: () => $('tab-session').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
+export const current = { lw: () => document.querySelector('#tab-outing .right').offsetWidth, rw: () => $('tab-outing').querySelector('aside').offsetWidth, dock: () => document.querySelector('.dock').offsetHeight };
 export function setSize(key, v, r) {
   const g = Object.values(GUTTERS).find((x) => x.key === key);
   S.sizes[key] = Math.round(Math.max(g.min, Math.min(g.max(r), v)));
@@ -120,7 +120,7 @@ export function setSize(key, v, r) {
 // The top bar in up to four steps, the first that fits: one line; the date and
 // the totals beside the menu, one above the other; the totals in two rows of
 // three; the whole block below the menu. JS, because whether it fits depends on
-// the session's date and totals (and the font), not on a fixed width.
+// the outing's date and totals (and the font), not on a fixed width.
 export function fitHeader() {
   const h = document.querySelector('header'), sum = h.querySelector('.summary');
   h.classList.remove('stacked', 'three', 'wrapped');
@@ -142,7 +142,7 @@ new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; f
 // A hidden panel's column or row takes no room, so the map grows. Remembered here.
 export const RAILS = { left: { id: 'g-left', label: 'Playback & the stroke', key: '[' }, right: { id: 'g-right', label: 'The app', key: ']' }, dock: { id: 'g-dock', label: 'Stroke rate and split', key: '\\' } };
 export function applyPanels() {
-  const tab = $('tab-session');
+  const tab = $('tab-outing');
   for (const p of ['left', 'right', 'dock']) {
     tab.classList.toggle('no-' + p, !!S.hidden[p]);
     const g = $(RAILS[p].id);

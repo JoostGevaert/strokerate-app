@@ -1,5 +1,5 @@
-// Session .parquet files opened on the dashboard (dropped or picked), kept in
-// this browser (IndexedDB) so they show up with the recorded sessions next time.
+// Outing .parquet files opened on the dashboard (dropped or picked), kept in
+// this browser (IndexedDB) so they show up with the recorded outings next time.
 // The file itself is stored as it was, plus a few numbers for the list.
 
 const DB_NAME = 'strokerate-dash';
@@ -29,7 +29,7 @@ export async function keepFile(file, info = {}) {
   return id;
 }
 
-// Newest session first; without the files themselves.
+// Newest outing first; without the files themselves.
 export async function listFiles() {
   const all = await req((await store('readonly')).getAll());
   return all.map(({ blob, ...x }) => x).sort((a, b) => (b.startedAt || b.addedAt).localeCompare(a.startedAt || a.addedAt));

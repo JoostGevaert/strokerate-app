@@ -1,5 +1,5 @@
-// Keeps every raw sample of a session on the phone (IndexedDB), and exports a
-// session as one .parquet file (or a zip of CSV files). Shares its database with the /record page, so sessions
+// Keeps every raw sample of an outing on the phone (IndexedDB), and exports an
+// outing as one .parquet file (or a zip of CSV files). Shares its database with the /record page, so outings
 // from either show up in both.
 
 import { zip } from './zip.js';
@@ -9,14 +9,34 @@ const FLUSH_MS = 2000;
 export const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
 export const GPS_HEAD = 't_ms,recv_ms,lat,lon,accuracy_m,altitude_m,altitude_accuracy_m,speed_mps,heading_deg';
 
+// Version 2 renamed sessions to outings: the 'sessions' store became
+// 'outings', and each chunk's 'session' field became 'outing'.
 let dbp = null;
-function db() {
+export function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
-    const r = indexedDB.open(DB_NAME, 1);
-    r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('sessions', { keyPath: 'id' });
-      d.createObjectStore('chunks', { autoIncrement: true }).createIndex('session', 'session');
+    const r = indexedDB.open(DB_NAME, 2);
+    r.onupgradeneeded = (e) => {
+      const d = r.result, tx = r.transaction;
+      if (e.oldVersion < 1) {
+        d.createObjectStore('outings', { keyPath: 'id' });
+        d.createObjectStore('chunks', { autoIncrement: true }).createIndex('outing', 'outing');
+        return;
+      }
+      const outings = d.createObjectStore('outings', { keyPath: 'id' });
+      tx.objectStore('sessions').getAll().onsuccess = (ev) => {
+        for (const x of ev.target.result) outings.put(x);
+        d.deleteObjectStore('sessions');
+      };
+      const chunks = tx.objectStore('chunks');
+      chunks.deleteIndex('session');
+      chunks.createIndex('outing', 'outing');
+      chunks.openCursor().onsuccess = (ev) => {
+        const c = ev.target.result;
+        if (!c) return;
+        const { session, ...rest } = c.value;
+        c.update({ ...rest, outing: session });
+        c.continue();
+      };
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -36,7 +56,7 @@ export class Recorder {
     const now = new Date();
     this.s = Object.assign({ id: now.toISOString(), startedAt: now.toISOString(), endedAt: null, motion: 0, gps: 0, ua: navigator.userAgent }, extra);
     this.m = []; this.g = [];
-    const d = await db(); const tx = d.transaction('sessions', 'readwrite'); tx.objectStore('sessions').put(this.s); await done(tx);
+    const d = await db(); const tx = d.transaction('outings', 'readwrite'); tx.objectStore('outings').put(this.s); await done(tx);
     this.timer = setInterval(() => this.flush(), FLUSH_MS);
     return this.s;
   }
@@ -49,10 +69,10 @@ export class Recorder {
     this.m = []; this.g = [];
     this.chain = this.chain.then(async () => {
       const d = await db();
-      const tx = d.transaction(['chunks', 'sessions'], 'readwrite');
-      if (m.length) tx.objectStore('chunks').add({ session: snap.id, kind: 'motion', text: m.join('\n') });
-      if (g.length) tx.objectStore('chunks').add({ session: snap.id, kind: 'gps', text: g.join('\n') });
-      tx.objectStore('sessions').put(snap);
+      const tx = d.transaction(['chunks', 'outings'], 'readwrite');
+      if (m.length) tx.objectStore('chunks').add({ outing: snap.id, kind: 'motion', text: m.join('\n') });
+      if (g.length) tx.objectStore('chunks').add({ outing: snap.id, kind: 'gps', text: g.join('\n') });
+      tx.objectStore('outings').put(snap);
       await done(tx);
     }).catch((e) => this.onError(e));
     return this.chain;
@@ -68,60 +88,60 @@ export class Recorder {
   }
 }
 
-export async function listSessions() {
+export async function listOutings() {
   const d = await db();
-  const all = await req(d.transaction('sessions').objectStore('sessions').getAll());
+  const all = await req(d.transaction('outings').objectStore('outings').getAll());
   return all.sort((a, b) => b.id.localeCompare(a.id));
 }
 
-export async function deleteSession(id) {
+export async function deleteOuting(id) {
   const d = await db();
-  const tx = d.transaction(['sessions', 'chunks'], 'readwrite');
-  tx.objectStore('sessions').delete(id);
-  tx.objectStore('chunks').index('session').openKeyCursor(IDBKeyRange.only(id)).onsuccess = (e) => {
+  const tx = d.transaction(['outings', 'chunks'], 'readwrite');
+  tx.objectStore('outings').delete(id);
+  tx.objectStore('chunks').index('outing').openKeyCursor(IDBKeyRange.only(id)).onsuccess = (e) => {
     const c = e.target.result;
     if (c) { tx.objectStore('chunks').delete(c.primaryKey); c.continue(); }
   };
   await done(tx);
 }
 
-// The session's files, built from the stored chunks as Blob parts so a long
-// session's motion data never has to become one giant string.
-export async function sessionFiles(sess) {
+// The outing's files, built from the stored chunks as Blob parts so a long
+// outing's motion data never has to become one giant string.
+export async function outingFiles(outing) {
   const d = await db();
-  const chunks = await req(d.transaction('chunks').objectStore('chunks').index('session').getAll(IDBKeyRange.only(sess.id)));
+  const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(outing.id)));
   const parts = (head, k) => {
     const out = [head];
     for (const c of chunks) if (c.kind === k) out.push('\n', c.text);
     out.push('\n');
     return out;
   };
-  const stamp = sessionStamp(sess);
+  const stamp = outingStamp(outing);
   return [
     new File(parts(MOTION_HEAD, 'motion'), `strokerate-${stamp}-motion.csv`, { type: 'text/csv' }),
     new File(parts(GPS_HEAD, 'gps'), `strokerate-${stamp}-gps.csv`, { type: 'text/csv' }),
-    new File([JSON.stringify(sess, null, 2) + '\n'], `strokerate-${stamp}-session.json`, { type: 'application/json' }),
+    new File([JSON.stringify(outing, null, 2) + '\n'], `strokerate-${stamp}-outing.json`, { type: 'application/json' }),
   ];
 }
 
-export const sessionStamp = (sess) => sess.id.replace(/:/g, '-').replace(/\..*$/, '');
+export const outingStamp = (outing) => outing.id.replace(/:/g, '-').replace(/\..*$/, '');
 
-// Saves one session as a single tidy GeoParquet file (see parquet.js) to the
+// Saves one outing as a single tidy GeoParquet file (see parquet.js) to the
 // phone's Downloads. The Parquet writer loads only when this runs. Returns the
 // file name.
-export async function saveSession(sess) {
-  const { sessionParquetFile } = await import('./parquet.js');
-  const file = await sessionParquetFile(await sessionFiles(sess));
+export async function saveOuting(outing) {
+  const { outingParquetFile } = await import('./parquet.js');
+  const file = await outingParquetFile(await outingFiles(outing));
   download([file]);
   return file.name;
 }
 
-// The same session as a compressed .zip of motion.csv, gps.csv and
-// session.json, for spreadsheets and text editors.
-export async function saveSessionZip(sess) {
-  const files = await sessionFiles(sess);
+// The same outing as a compressed .zip of motion.csv, gps.csv and
+// outing.json, for spreadsheets and text editors.
+export async function saveOutingZip(outing) {
+  const files = await outingFiles(outing);
   const blob = await zip(files);
-  const name = `strokerate-${sessionStamp(sess)}.zip`;
+  const name = `strokerate-${outingStamp(outing)}.zip`;
   download([new File([blob], name, { type: 'application/zip' })]);
   return name;
 }

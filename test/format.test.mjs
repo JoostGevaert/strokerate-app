@@ -10,7 +10,7 @@ test('dates: day before month, 24-hour, same on every phone', () => {
   assert.equal(when('nonsense'), '');
 });
 
-test('a session in a list: km, time and the average split', () => {
+test('an outing in a list: km, time and the average split', () => {
   assert.equal(totals({ distance_m: 11875, sec: 4270 }), '11.88 km · 1:11:10 · 2:59.8 /500m');
   assert.equal(totals({ distance_m: 0, sec: 25 }), '0.00 km · 0:25');
   assert.equal(totals({ sec: 25 }), '0:25');

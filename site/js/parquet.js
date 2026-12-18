@@ -1,4 +1,4 @@
-// Turns one recorded session into a single tidy GeoParquet file.
+// Turns one recorded outing into a single tidy GeoParquet file.
 //
 // One row per motion sample, in time order. A GPS fix is put on the first
 // motion sample at or after the moment it arrived (within MATCH_MS), so the
@@ -9,10 +9,10 @@
 // The fix position is also written as a `geometry` point column, with both the
 // Parquet GEOMETRY logical type (GeoParquet 2.0 / Parquet 2.11 native) and the
 // GeoParquet 1.1 'geo' metadata, so DuckDB, GDAL/QGIS and GeoPandas all read it
-// as geometry. Session info (start, end, phone, ...) goes in the file's
+// as geometry. Outing info (start, end, phone, ...) goes in the file's
 // key-value metadata under 'strokerate'.
 //
-// Works on the CSV text the phone stores, so the same code serves sessions
+// Works on the CSV text the phone stores, so the same code serves outings
 // from IndexedDB and dropped .zip files. No DOM here: it runs in Node tests.
 
 import { parquetWriteBuffer, parquetReadObjects, parquetMetadata } from '../vendor/hyparquet/hyparquet.js';
@@ -50,7 +50,7 @@ export function csvColumns(text, wanted) {
   return out;
 }
 
-// Only plain values from session.json travel into the file's metadata.
+// Only plain values from outing.json travel into the file's metadata.
 function plainMeta(meta) {
   const out = {};
   if (!meta || typeof meta !== 'object') return out;
@@ -99,7 +99,7 @@ export function tidyRows(motionText, gpsText) {
 }
 
 // Returns an ArrayBuffer with the .parquet file.
-export function sessionParquet({ motion, gps, meta } = {}) {
+export function outingParquet({ motion, gps, meta } = {}) {
   const { rows, m, g } = tidyRows(motion, gps);
   const n = rows.length;
   const col = (fn) => { const a = new Array(n); for (let r = 0; r < n; r++) a[r] = fn(rows[r]); return a; };
@@ -136,9 +136,9 @@ export function sessionParquet({ motion, gps, meta } = {}) {
     columns: { geometry: { encoding: 'WKB', geometry_types: ['Point'], ...(bbox ? { bbox } : {}) } },
   };
   const info = {
-    format: 'strokerate-session',
+    format: 'strokerate-outing',
     format_version: FORMAT_VERSION,
-    session: plainMeta(meta),
+    outing: plainMeta(meta),
     rows: n,
     motion_samples: rows.reduce((s, r) => s + (r.m >= 0), 0),
     gps_fixes: rows.reduce((s, r) => s + (r.g >= 0), 0),
@@ -157,9 +157,9 @@ export function sessionParquet({ motion, gps, meta } = {}) {
   });
 }
 
-// Same, from a session's files ({ name, text() }: motion.csv, gps.csv,
-// session.json, as in the zip or from IndexedDB). Returns a File.
-export async function sessionParquetFile(files) {
+// Same, from an outing's files ({ name, text() }: motion.csv, gps.csv,
+// outing.json, as in the zip or from IndexedDB). Returns a File.
+export async function outingParquetFile(files) {
   let motion = null, gps = null, meta = {}, base = '';
   for (const f of files) {
     const name = f.name || '';
@@ -173,16 +173,16 @@ export async function sessionParquetFile(files) {
   if (!motion && !gps) throw new Error('No motion.csv or gps.csv found');
   const stamp = typeof meta.id === 'string' && /^[\d-]+T[\d:.]+Z?$/.test(meta.id)
     ? 'strokerate-' + meta.id.replace(/:/g, '-').replace(/\..*$/, '')
-    : base || 'strokerate-session';
-  const buf = sessionParquet({ motion, gps, meta });
+    : base || 'strokerate-outing';
+  const buf = outingParquet({ motion, gps, meta });
   return new File([buf], stamp + '.parquet', { type: 'application/vnd.apache.parquet' });
 }
 
-// The other way: a .parquet from sessionParquet back to the session's files
-// (motion.csv, gps.csv, session.json text), so the dashboard reads it like a zip.
+// The other way: a .parquet from outingParquet back to the outing's files
+// (motion.csv, gps.csv, outing.json text), so the dashboard reads it like a zip.
 const MOTION_COLS = ['t_ms', ...MOTION];
 const GPS_COLS = ['t_ms', 'recv_ms', 'lat', 'lon', ...GPS];
-export async function parquetSessionFiles(file) {
+export async function parquetOutingFiles(file) {
   const buf = await file.arrayBuffer();
   // The messages are for people: they name what is wrong with the file, not the reader's internals.
   let md;
@@ -192,29 +192,31 @@ export async function parquetSessionFiles(file) {
   for (const kv of md.key_value_metadata || []) {
     if (kv.key === 'strokerate') { try { info = JSON.parse(kv.value); } catch (e) { info = {}; } }
   }
-  if (info.format !== 'strokerate-session') throw new Error('This is not a session .parquet from strokerate.app');
-  if (info.format_version > FORMAT_VERSION) throw new Error('This session was saved by a newer strokerate.app. Reload the page to update it, then try again');
+  // Files saved before outings were called outings (Dec 2026) say 'session'.
+  if (info.format === 'strokerate-session') info = { ...info, format: 'strokerate-outing', outing: info.session };
+  if (info.format !== 'strokerate-outing') throw new Error('This is not an outing .parquet from strokerate.app');
+  if (info.format_version > FORMAT_VERSION) throw new Error('This outing was saved by a newer strokerate.app. Reload the page to update it, then try again');
   const have = new Set((md.schema || []).map((c) => c.name));
   const missing = ['time', 'gx', 'gy', 'gz'].filter((c) => !have.has(c));
-  if (missing.length) throw new Error('This strokerate session is missing the ' + missing.join(', ') + ' column' + (missing.length > 1 ? 's' : '') + ', so it cannot be shown');
+  if (missing.length) throw new Error('This strokerate outing is missing the ' + missing.join(', ') + ' column' + (missing.length > 1 ? 's' : '') + ', so it cannot be shown');
   let rows;
   try { rows = await parquetReadObjects({
     file: buf,
     columns: ['time', 'interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'rot_alpha', 'rot_beta', 'rot_gamma', 'gps_time', 'gps_fix_time', 'lat', 'lon', ...GPS].filter((c) => have.has(c)),
     parsers: { timestampFromMicroseconds: (us) => Number(us) / 1000, timestampFromMilliseconds: (ms) => Number(ms) },
   }); }
-  catch (e) { throw new Error('This strokerate session could not be read. Part of the file may be damaged'); }
+  catch (e) { throw new Error('This strokerate outing could not be read. Part of the file may be damaged'); }
   const v = (x, n) => (x === null || x === undefined || !Number.isFinite(x) ? '' : n === undefined ? String(Math.round(x * 1e4) / 1e4) : x.toFixed(n));
   const m = [MOTION_COLS.join(',')], g = [GPS_COLS.join(',')];
   for (const r of rows) {
     if (r.gx != null || r.ax != null || r.interval_ms != null) m.push([v(r.time, 1), ...MOTION.map((c) => v(r[c]))].join(','));
     if (r.gps_time != null) g.push([v(r.gps_fix_time, 0), v(r.gps_time, 0), v(r.lat, 7), v(r.lon, 7), ...GPS.map((c) => v(r[c]))].join(','));
   }
-  const base = (file.name || 'strokerate-session.parquet').replace(/\.parquet$/i, '');
+  const base = (file.name || 'strokerate-outing.parquet').replace(/\.parquet$/i, '');
   const text = (t) => async () => t;
   return [
     { name: base + '-motion.csv', text: text(m.join('\n') + '\n') },
     { name: base + '-gps.csv', text: text(g.join('\n') + '\n') },
-    { name: base + '-session.json', text: text(JSON.stringify(info.session || {})) },
+    { name: base + '-outing.json', text: text(JSON.stringify(info.outing || {})) },
   ];
 }

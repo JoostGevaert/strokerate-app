@@ -1,7 +1,7 @@
 // The map: MapLibre, the track colored by split or rate, the playhead and the strokes.
 import { split } from '../js/format.js';
 import { Map as MLMap, NavigationControl, AttributionControl } from './vendor/maplibre/maplibre-gl.js';
-import { rateAt, lastAtOrBefore } from './session.js';
+import { rateAt, lastAtOrBefore } from './outing.js';
 import { stepAt } from './detect.js';
 import { renderDisplay } from './display.js';
 import { fitKey } from './layout.js';
@@ -35,11 +35,11 @@ async function mapStyle() {
 export async function buildMap() {
   if (S.map) { S.map.remove(); S.map = null; }
   S.mapReady = false;
-  const sess = S.sess, fixes = sess.gps;
+  const outing = S.outing, fixes = outing.gps;
   const good = fixes.filter((f) => f.accuracy === null || f.accuracy <= 25);
   const pts = good.length ? good : fixes;
   const style = await mapStyle();
-  if (S.sess !== sess) return; // another session was opened, or the list, while the style loaded
+  if (S.outing !== outing) return; // another outing was opened, or the list, while the style loaded
   const map = S.map = new MLMap({ container: 'map', style, center: pts.length ? [pts[0].lon, pts[0].lat] : [5, 52], zoom: pts.length ? 13 : 6, attributionControl: false });
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   // OpenStreetMap's credit comes with the style itself (not repeated here). Compact: it shows
@@ -139,7 +139,7 @@ function scrubOnTrack(map) {
 }
 // While dragging off the line: the GPS fix nearest the pointer within two minutes of t.
 function nearestFix(map, p, t) {
-  const f = S.sess.gps, ft = fixTimes();
+  const f = S.outing.gps, ft = fixTimes();
   let best = null;
   for (let i = Math.max(0, lastAtOrBefore(ft, t - 120000)); i < f.length && f[i].t <= t + 120000; i++) {
     const q = map.project([f[i].lon, f[i].lat]), d = Math.hypot(q.x - p[0], q.y - p[1]);
@@ -150,7 +150,7 @@ function nearestFix(map, p, t) {
 
 // The track as short segments, each with the rate and speed the app showed there.
 function trackData() {
-  const f = S.sess.gps.filter((x) => x.accuracy === null || x.accuracy <= 25);
+  const f = S.outing.gps.filter((x) => x.accuracy === null || x.accuracy <= 25);
   const features = [];
   for (let i = 1; i < f.length; i++) {
     if (f[i].t - f[i - 1].t > 5000) continue;
@@ -187,7 +187,7 @@ export function renderKey() {
 }
 
 function posAt(t) {
-  const f = S.sess.gps;
+  const f = S.outing.gps;
   if (!f.length) return null;
   const i = lastAtOrBefore(fixTimes(), t);
   if (i < 0) return [f[0].lat, f[0].lon];
@@ -197,7 +197,7 @@ function posAt(t) {
 }
 let _ft = null, _ftFor = null;
 function fixTimes() {
-  if (_ftFor !== S.sess) { _ft = Float64Array.from(S.sess.gps, (f) => f.t); _ftFor = S.sess; }
+  if (_ftFor !== S.outing) { _ft = Float64Array.from(S.outing.gps, (f) => f.t); _ftFor = S.outing; }
   return _ft;
 }
 

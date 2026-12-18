@@ -1,7 +1,7 @@
 // The uPlot plots: the timeline (rate and split), the stroke card, and the Stroke
 // detection tab's plots; their axes, sizes, zoom and click-to-seek.
 import { clock, split } from '../js/format.js';
-import { rateAt, lastAtOrBefore, rhythm, cycleBand, strokeTrace } from './session.js';
+import { rateAt, lastAtOrBefore, rhythm, cycleBand, strokeTrace } from './outing.js';
 import uPlot from './vendor/uplot/uPlot.esm.js';
 import { splitGrid, stepAt } from './detect.js';
 import { follow, seek } from './playback.js';
@@ -82,9 +82,9 @@ function clickToSeek(u, scrub = false) {
 }
 
 // Horizontal zoom on the stroke rate and split plot (S.ovView = [from, to] s, or
-// null for the whole session). Ctrl + scroll zooms around the pointer (a touchpad
+// null for the whole outing). Ctrl + scroll zooms around the pointer (a touchpad
 // pinch arrives as Ctrl + scroll too), two fingers pinch on a touch screen,
-// Shift + scroll or a sideways scroll pans. Double-click or "Whole session" resets.
+// Shift + scroll or a sideways scroll pans. Double-click or "Whole outing" resets.
 const MIN_VIEW = 30; // s
 function setOvView(v, end) {
   if (v) {
@@ -163,7 +163,7 @@ export function buildPlots() {
   for (const p of Object.values(S.plots)) p.destroy();
   S.plots = {};
 
-  // per-second grids for the whole-session plots
+  // per-second grids for the whole-outing plots
   const n = Math.floor((S.t1 - S.t0) / 1000) + 1;
   const sec = Array.from({ length: n }, (_, i) => i);
   const refGrid = sec.map((s) => {
@@ -175,7 +175,7 @@ export function buildPlots() {
   // the split axis: fewer labels on a short plot, so they never run into each other
   const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: (u) => { const h = u.bbox.height / devicePixelRatio; return h >= 110 ? [90, 120, 150, 180, 210] : h >= 55 ? [90, 150, 210] : [150]; }, values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
 
-  // Session tab: what you rowed, stroke rate and split over the whole session
+  // Outing tab: what you rowed, stroke rate and split over the whole outing
   const ov = $('overview');
   S.plots.overview = new uPlot({
     width: width(ov), height: plotHeight(ov, 'overview'),
@@ -194,7 +194,7 @@ export function buildPlots() {
   clickToSeek(S.plots.overview, true);
   zoomable(S.plots.overview, n - 1);
 
-  // Session tab: the average stroke around the playhead
+  // Outing tab: the average stroke around the playhead
   const cy = $('cycle');
   S.plots.cycle = new uPlot({
     width: width(cy), height: plotHeight(cy, 'cycle'),
@@ -271,7 +271,7 @@ export function buildPlots() {
   clickToSeek(S.plots.detail);
 
   // raw accelerometer
-  const m = S.sess.motion;
+  const m = S.outing.motion;
   const lin = Number.isFinite(m.lx[Math.floor(m.n / 2)]);
   const rp = $('rawplot');
   S.plots.raw = new uPlot({
@@ -394,7 +394,7 @@ function drawStrokes(u) {
   c.beginPath();
   c.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
   c.clip();
-  const m = S.sess.motion;
+  const m = S.outing.motion;
   const draw = (run, fn) => {
     let i = Math.max(0, lastAtOrBefore(run.strokes, S.t0 + min * 1000));
     for (; i < run.strokes.length && run.strokes[i] <= S.t0 + max * 1000; i++) fn(run.strokes[i], i);

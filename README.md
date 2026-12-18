@@ -3,7 +3,7 @@ Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split a
 
 ## The app
 
-`site/` is the app, served at https://strokerate.app. Mount the phone firmly in the boat at any angle and tap Start: stroke rate comes from the accelerometer, split, average split and distance from GPS. Hold the button for a second to stop. Every session keeps all raw sensor samples on the phone; save one as a single `.parquet` file from the settings panel.
+`site/` is the app, served at https://strokerate.app. Mount the phone firmly in the boat at any angle and tap Start: stroke rate comes from the accelerometer, split, average split and distance from GPS. Hold the button for a second to stop. Every outing keeps all raw sensor samples on the phone; save one as a single `.parquet` file from the settings panel.
 
 - `site/js/stroke-catch.js`: the app's stroke detection. Smooths out hull vibration, finds the boat's fore-aft axis, decides which way is forward from the stroke's timing, and counts a stroke at each catch (the boat's sharp braking dip) that is followed by a drive. Ignores the phone being handled.
 - `site/js/rate.js`: stroke rate from the stroke times: the average over the last 3 strokes, starting afresh after a pause of more than 6 s.
@@ -13,19 +13,19 @@ Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split a
 - `site/js/app.js`: wires them to the display.
 - `site/mockup/`: the early design mock-up with simulated numbers (no longer linked from the app).
 - `site/record/`: a bare raw-data recorder.
-- `site/dash/`: session dashboard (strokerate.app/dash). Drop a session `.parquet` from the app's Save button, or open one recorded in the same browser. The Session tab (`#session`) shows the GPS track, rate and speed and a replay of the app's display. The Stroke detection tab (`#strokes`) shows the accelerometer, the detector at work and a choice of detector (at the catch, or at the peak as in the app) with sliders that try other settings live, against the old detector and an offline reference rate. uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key).
-- `site/js/parquet.js`: one session as a single tidy GeoParquet file. hyparquet-writer and the hyparquet reader (MIT) are vendored as one plain ES module in `site/vendor/hyparquet/`, rebuilt with `tools/vendor-hyparquet.sh`.
+- `site/dash/`: outing dashboard (strokerate.app/dash). Drop an outing `.parquet` from the app's Save button, or open one recorded in the same browser. The Outing tab (`#outing`) shows the GPS track, rate and speed and a replay of the app's display. The Stroke detection tab (`#strokes`) shows the accelerometer, the detector at work and a choice of detector (at the catch, or at the peak as in the app) with sliders that try other settings live, against the old detector and an offline reference rate. uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key).
+- `site/js/parquet.js`: one outing as a single tidy GeoParquet file. hyparquet-writer and the hyparquet reader (MIT) are vendored as one plain ES module in `site/vendor/hyparquet/`, rebuilt with `tools/vendor-hyparquet.sh`.
 
-### Session Parquet file
+### Outing Parquet file
 
-`strokerate-<start>.parquet` holds a whole session in one table: one row per motion sample, in time order (`time`, UTC). The GPS columns (`gps_time`, `gps_fix_time`, `lat`, `lon`, `accuracy_m`, `altitude_m`, `altitude_accuracy_m`, `speed_mps`, `heading_deg`, `geometry`) are filled on the sample where a fix arrived and empty on the rest; a fix with no motion sample within 100 ms gets a row of its own. `geometry` is a point (lon/lat, WGS 84) with both the native Parquet GEOMETRY type and GeoParquet 1.1 `geo` metadata, so DuckDB, QGIS/GDAL and GeoPandas read it as geometry. Session info (start, end, phone, strokes, distance) is in the file's key-value metadata under `strokerate`:
+`strokerate-<start>.parquet` holds a whole outing in one table: one row per motion sample, in time order (`time`, UTC). The GPS columns (`gps_time`, `gps_fix_time`, `lat`, `lon`, `accuracy_m`, `altitude_m`, `altitude_accuracy_m`, `speed_mps`, `heading_deg`, `geometry`) are filled on the sample where a fix arrived and empty on the rest; a fix with no motion sample within 100 ms gets a row of its own. `geometry` is a point (lon/lat, WGS 84) with both the native Parquet GEOMETRY type and GeoParquet 1.1 `geo` metadata, so DuckDB, QGIS/GDAL and GeoPandas read it as geometry. Outing info (start, end, phone, strokes, distance) is in the file's key-value metadata under `strokerate`:
 
 ```sql
 select * from 'strokerate-2026-12-16T10-00-00.parquet' where geometry is not null;  -- the GPS track
 select decode(value)::json from parquet_kv_metadata('strokerate-2026-12-16T10-00-00.parquet') where decode(key) = 'strokerate';
 ```
 
-Run the tests with `node --test test/*.mjs`. `test/stroke-real.test.mjs` and `test/stroke-catch.test.mjs` check stroke detection on excerpts of a real session (`test/fixtures/`). To see how the detector does on a session you saved, run `node tools/replay.mjs strokerate-<start>.parquet > strokes.csv`: one row per stroke with the rate the display would show.
+Run the tests with `node --test test/*.mjs`. `test/stroke-real.test.mjs` and `test/stroke-catch.test.mjs` check stroke detection on excerpts of a real outing (`test/fixtures/`). To see how the detector does on an outing you saved, run `node tools/replay.mjs strokerate-<start>.parquet > strokes.csv`: one row per stroke with the rate the display would show.
 
 Pushes to `main` that touch `site/` deploy it via `.github/workflows/pages.yml`. Installed copies update themselves: the service worker (`site/sw.js`) loads the page and its scripts from the network whenever the phone is online, and falls back to its cached copy when offline. Nothing needs bumping for a release.
 

@@ -1,21 +1,21 @@
-// The download menu: the session as .parquet, or per stroke and per 500 m as CSV.
+// The download menu: the outing as .parquet, or per stroke and per 500 m as CSV.
 import { download } from '../js/recorder.js';
 import { split } from '../js/format.js';
-import { toCsv } from './session.js';
+import { toCsv } from './outing.js';
 import { status, tick, toast } from './open.js';
 import { $, S } from './state.js';
 import { pieceRows, strokeRows } from './tables.js';
 
-// One tidy GeoParquet file per session. The writer loads only when asked for.
+// One tidy GeoParquet file per outing. The writer loads only when asked for.
 // Where the browser can (desktop Chrome and Edge), it asks where to save; it has
 // to ask straight after the click, so before the file is written. Elsewhere
 // (Firefox, Safari, phones, or inside a frame) it is a normal download.
 export async function saveParquet(files) {
   let handle = null;
-  const name = (S.sess?.name || 'strokerate-session').replace(/\.parquet$/i, '') + '.parquet';
+  const name = (S.outing?.name || 'strokerate-outing').replace(/\.parquet$/i, '') + '.parquet';
   if (window.showSaveFilePicker) {
     try {
-      handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'GeoParquet session', accept: { 'application/vnd.apache.parquet': ['.parquet'] } }] });
+      handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'GeoParquet outing', accept: { 'application/vnd.apache.parquet': ['.parquet'] } }] });
     } catch (e) {
       if (e.name === 'AbortError') return; // cancelled
       handle = null;                       // not allowed here: download instead
@@ -23,8 +23,8 @@ export async function saveParquet(files) {
   }
   try {
     status('Writing Parquet…'); await tick();
-    const { sessionParquetFile } = await import('../js/parquet.js');
-    const file = await sessionParquetFile(files);
+    const { outingParquetFile } = await import('../js/parquet.js');
+    const file = await outingParquetFile(files);
     if (handle) {
       const w = await handle.createWritable(); await w.write(file); await w.close();
       toast('Saved ' + handle.name);
@@ -57,7 +57,7 @@ const PIECE_CSV = [
   ['drive_s', (r) => r.drive, 2], ['recovery_s', (r) => r.recovery, 2], ['recovery_per_drive', (r) => r.ratio, 2],
 ];
 export function saveCsv(kind) {
-  const base = S.sess.example ? 'strokerate-example' : (S.sess.name || 'strokerate-session').replace(/\.parquet$/i, '');
+  const base = S.outing.example ? 'strokerate-example' : (S.outing.name || 'strokerate-outing').replace(/\.parquet$/i, '');
   const name = base + (kind === 'strokes' ? '-per-stroke.csv' : '-per-500m.csv');
   const text = kind === 'strokes' ? toCsv(STROKE_CSV, strokeRows()) : toCsv(PIECE_CSV, pieceRows());
   download([new File([text], name, { type: 'text/csv' })]);

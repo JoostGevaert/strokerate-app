@@ -17,7 +17,7 @@
 //    when the other has been clearly better for several strokes in a row.
 // Rate is 60 / (seconds since the previous stroke): the last stroke only.
 //
-// Tuned on a real 71-minute single scull session (Android, Chrome, 60 Hz,
+// Tuned on a real 71-minute single scull outing (Android, Chrome, 60 Hz,
 // see test/fixtures/README.md).
 
 // Defaults, tuned on real data. Pass an object with any of these to

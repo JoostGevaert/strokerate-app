@@ -1,11 +1,11 @@
-// Wires the sensors to the display: a session starts on a tap of Start and
-// stops on a one-second hold. During a session every raw sample is recorded,
+// Wires the sensors to the display: an outing starts on a tap of Start and
+// stops on a one-second hold. During an outing every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { CatchDetector } from './stroke-catch.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
-import { Recorder, num, listSessions, deleteSession } from './recorder.js';
+import { Recorder, num, listOutings, deleteOuting } from './recorder.js';
 
 const $ = (id) => document.getElementById(id);
 const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
@@ -52,7 +52,7 @@ function onMotion(e) {
   const s = { t, ax: g.x, ay: g.y, az: g.z };
   if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
   if (detector.push(s) !== null) {
-    strokes = detector.count;   // the first strokes of a session can arrive together
+    strokes = detector.count;   // the first strokes of an outing can arrive together
     setStrokes(strokes);
     flashCatch();
   }
@@ -153,10 +153,10 @@ async function start() {
   setStrokes(0);
   startedAt = now();
   try { await recorder.start({ source: 'app' }); }
-  catch (e) { toast('This browser blocks storage here, so the session will not be saved.', 0); }
+  catch (e) { toast('This browser blocks storage here, so the outing will not be saved.', 0); }
   window.addEventListener('devicemotion', onMotion);
   if ('geolocation' in navigator) watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-  if (!(await keepAwake())) toast('This phone may lock the screen during the session. Set auto-lock to Never for the outing.');
+  if (!(await keepAwake())) toast('This phone may lock the screen during the outing. Set auto-lock to Never while you row.');
   ticker = setInterval(render, 250);
   render();
   setBtn(true);
@@ -174,9 +174,9 @@ async function stop() {
   try { if (wake) await wake.release(); } catch (e) {}
   wake = null;
   setBtn(false);
-  try { await recorder.stop(summary); toast('Session kept. View it from the settings panel.'); }
-  catch (e) { toast('Could not save the session: ' + e.message, 0); }
-  renderSessions();
+  try { await recorder.stop(summary); toast('Outing kept. View it from the settings panel.'); }
+  catch (e) { toast('Could not save the outing: ' + e.message, 0); }
+  renderOutings();
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -195,7 +195,7 @@ function setBtn(on) {
   $('stop-fill').style.width = '0';
 }
 // Stop lives in the settings panel, so nothing covers the numbers while rowing,
-// and it takes a one-second hold so a stray tap can't end a session.
+// and it takes a one-second hold so a stray tap can't end an outing.
 function holdAnim() {
   $('stop-fill').style.width = Math.min(100, (performance.now() - holdStart) / HOLD_MS * 100) + '%';
   if (holdT) raf = requestAnimationFrame(holdAnim);
@@ -211,13 +211,13 @@ stopBtn.addEventListener('pointerdown', () => {
 stopBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 go.addEventListener('click', (e) => { e.stopPropagation(); if (!startedAt) start(); });
 
-// ---------- sessions in the settings sheet ----------
+// ---------- outings in the settings sheet ----------
 let armed = null;
-async function renderSessions() {
+async function renderOutings() {
   let list = [];
-  try { list = await listSessions(); } catch (e) { return; }
-  const ul = $('sessions'); ul.textContent = '';
-  $('no-sessions').hidden = list.length > 0;
+  try { list = await listOutings(); } catch (e) { return; }
+  const ul = $('outings'); ul.textContent = '';
+  $('no-outings').hidden = list.length > 0;
   for (const x of list) {
     const li = document.createElement('li');
     const head = document.createElement('div');
@@ -230,14 +230,14 @@ async function renderSessions() {
     const row = document.createElement('div'); row.className = 'actions';
     const mk = (label, fn) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = label; btn.onclick = fn; row.append(btn); return btn; };
     if (!(startedAt && !x.endedAt)) {
-      // View opens the session in the dashboard (same site, so it reads the same
+      // View opens the outing in the dashboard (same site, so it reads the same
       // phone storage); the downloads are there.
       const view = document.createElement('a'); view.className = 'btn'; view.textContent = 'View';
-      view.href = 'dash/?session=' + encodeURIComponent(x.id);
+      view.href = 'dash/?outing=' + encodeURIComponent(x.id);
       row.append(view);
       mk(armed === x.id ? 'Tap again to delete' : 'Delete', async () => {
-        if (armed !== x.id) { armed = x.id; renderSessions(); return; }
-        armed = null; await deleteSession(x.id); renderSessions();
+        if (armed !== x.id) { armed = x.id; renderOutings(); return; }
+        armed = null; await deleteOuting(x.id); renderOutings();
       });
     }
     li.append(head, row); ul.append(li);
@@ -245,7 +245,7 @@ async function renderSessions() {
 }
 
 // Replay mode: inside the /dash page, which sends the numbers of a recorded
-// session instead of the sensors. Only numbers are taken from the message.
+// outing instead of the sensors. Only numbers are taken from the message.
 const REPLAY = window.parent !== window && new URLSearchParams(location.search).has('replay');
 const finite = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 if (REPLAY) {
@@ -259,5 +259,5 @@ if (REPLAY) {
   });
   window.parent.postMessage({ type: 'strokerate-ready' }, '*');
 } else {
-  renderSessions();
+  renderOutings();
 }
