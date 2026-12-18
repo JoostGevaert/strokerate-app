@@ -4,7 +4,7 @@
 // (only its shape is drawn, so where it was rowed doesn't matter), and stored
 // next to the outing by the publish Worker, which serves the share page.
 import { clock, split } from './format.js';
-import { boatText } from './boats.js';
+import { BOATS, boatText } from './boats.js';
 
 export const CARD_W = 1200, CARD_H = 630;
 const YELLOW = '#eaff00', WHITE = '#f3ece5', DIM = '#8f9a3a', GREY = '#7d7d72';
@@ -140,17 +140,55 @@ function stat(ctx, x, y, { label, value, unit, size = 96, color = YELLOW, labelS
   return w;
 }
 
+// The boat with its name, so "1x" reads as a boat: "1x Skiff" (or just the code).
+function boatName(code) {
+  const b = BOATS.find((x) => x[0] === code);
+  return b && b[1] ? b[1] : '';
+}
+
+// The boat in the top right, three ways (BOAT_STYLES).
+function drawBoat(ctx, code, right, base, style) {
+  const text = boatText(code);
+  if (!text) return;
+  const name = code === 'other' ? '' : boatName(code);
+  ctx.save(); ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  // the biggest font size up to `size` that fits `max` pixels
+  const fit = (t, size, max) => { do ctx.font = `600 ${size}px ${NUM}`; while (ctx.measureText(t).width > max && --size > 20); return size; };
+  if (style === 'label') {
+    // like the numbers, above the track: a small "Boat" label, then "1x Skiff"
+    ctx.textAlign = 'left';
+    ctx.font = `500 26px ${UI}`; ctx.fillStyle = GREY; ctx.fillText('Boat', 60, 84);
+    fit(name ? `${text} ${name}` : text, 64, 470); ctx.fillStyle = YELLOW;
+    ctx.fillText(name ? `${text} ${name}` : text, 60, 140);
+  } else if (style === 'pill') {
+    // an outlined pill: "1x · Skiff"
+    const t = name ? `${text} · ${name}` : text;
+    fit(t, 40, 220);
+    const w = ctx.measureText(t).width + 44, h = 60, x = right - w, y = base - 46;
+    ctx.strokeStyle = YELLOW; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.stroke();
+    ctx.fillStyle = YELLOW; ctx.textAlign = 'center'; ctx.fillText(t, x + w / 2, y + 44);
+  } else {
+    // the name in words, the code after it: "Skiff (1x)"
+    fit(name ? `${name} (${text})` : text, 52, 250); ctx.fillStyle = YELLOW;
+    ctx.fillText(name ? `${name} (${text})` : text, right, base);
+  }
+  ctx.restore();
+}
+export const BOAT_STYLES = ['label', 'pill', 'name'];
+
 const LAYOUTS = {
   // A: the track on the left, six numbers on the right.
-  track(ctx, pts, n, boat) {
-    drawTrack(ctx, pts, { x: 60, y: 60, w: 470, h: 510 }, { width: 7 });
+  track(ctx, pts, n, boat, opts) {
+    const under = boat && opts.boatStyle === 'label'; // the boat above the track
+    drawTrack(ctx, pts, under ? { x: 60, y: 190, w: 470, h: 390 } : { x: 60, y: 60, w: 470, h: 510 }, { width: 7 });
     brand(ctx, 600, 104, 52);
-    if (boat) { ctx.font = `600 52px ${NUM}`; ctx.fillStyle = WHITE; ctx.textAlign = 'right'; ctx.fillText(boat, 1140, 100); ctx.textAlign = 'left'; }
+    drawBoat(ctx, boat, 1140, 100, opts.boatStyle);
     const cols = [600, 880], rows = [262, 412, 562];
     const s = [
       { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time },
       { label: 'Avg split', value: n.split, unit: n.splitUnit }, { label: 'Avg rate', value: n.rate, unit: n.rateUnit },
-      { label: 'Strokes', value: n.strokes, color: WHITE }, { label: 'Per stroke', value: n.perStroke, unit: n.perStrokeUnit, color: WHITE },
+      { label: 'Strokes', value: n.strokes }, { label: 'Per stroke', value: n.perStroke, unit: n.perStrokeUnit },
     ];
     s.forEach((st, i) => stat(ctx, cols[i % 2], rows[Math.floor(i / 2)], { size: 92, ...st }));
   },
@@ -187,17 +225,18 @@ export const CARD_LAYOUTS = Object.keys(LAYOUTS);
 
 // Draws the card on a 1200×630 canvas (HTMLCanvasElement or OffscreenCanvas).
 // outing: { gps (CSV text), summary, distance_m, sec, boat }.
-export function drawCard(canvas, outing, layout = 'track') {
+// opts.boatStyle: how the boat shows (BOAT_STYLES).
+export function drawCard(canvas, outing, layout = 'track', opts = {}) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CARD_W, CARD_H);
   const pts = trackPoints(outing.gps);
-  LAYOUTS[layout](ctx, pts, cardNumbers(outing), boatText(outing.boat));
+  LAYOUTS[layout](ctx, pts, cardNumbers(outing), layout === 'track' ? outing.boat : boatText(outing.boat), { boatStyle: 'label', ...opts });
 }
 
 // The card as a PNG Blob, once the fonts it uses have loaded.
-export async function cardPng(outing, layout) {
+export async function cardPng(outing, layout, opts) {
   try { await Promise.all([`600 96px ${NUM}`, `500 26px ${UI}`].map((f) => document.fonts.load(f))); } catch (e) {}
   const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(CARD_W, CARD_H) : Object.assign(document.createElement('canvas'), { width: CARD_W, height: CARD_H });
-  drawCard(c, outing, layout);
+  drawCard(c, outing, layout, opts);
   return c.convertToBlob ? c.convertToBlob({ type: 'image/png' }) : new Promise((r) => c.toBlob(r, 'image/png'));
 }
