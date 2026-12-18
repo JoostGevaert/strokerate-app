@@ -53,6 +53,8 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu a:hover { background: var(--panel); }
 .menu a:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .menu .mi { font-weight: 500; color: var(--dim); }
+.menu .mi-row { display: flex; } .menu .mi-row .mi:first-child { flex: 1; }
+.menu .mi.gh { width: auto; display: grid; place-items: center; padding: 8px 12px; } .menu .mi.gh svg { width: 20px; height: 20px; }
 .menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; font-weight: 600; }
 .menu button small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
 .menu button:hover { background: var(--panel); color: var(--fg); }
