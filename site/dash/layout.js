@@ -123,7 +123,7 @@ export function setSize(key, v, r) {
 // the outing's date and totals (and the font), not on a fixed width.
 export function fitHeader() {
   const h = document.querySelector('header'), sum = h.querySelector('.summary');
-  h.classList.remove('stacked', 'three', 'wrapped');
+  h.classList.remove('stacked', 'three', 'wrapped', 'short');
   const a = h.querySelector('.dd').getBoundingClientRect(), b = sum.getBoundingClientRect();
   const one = b.top < a.bottom - 4 && b.height <= 52; // same line, and the totals didn't wrap
   if (one) return;
@@ -132,7 +132,8 @@ export function fitHeader() {
   const fits = () => sum.scrollWidth <= sum.clientWidth + 1 && sum.getBoundingClientRect().right <= h.getBoundingClientRect().right + 1;
   h.classList.add('stacked'); if (fits()) return;
   h.classList.add('three'); if (fits()) return;
-  h.classList.add('wrapped');
+  h.classList.add('wrapped'); if (fits()) return; // below the menu, with the full labels when they fit
+  h.classList.add('short'); // else short labels (km, spm, m/stroke)
 }
 let headerW = 0;
 new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; fitHeader(); } }).observe(document.body);

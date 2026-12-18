@@ -160,6 +160,7 @@ buildParams();
 showTab();
 route();
 document.fonts?.ready.then(fitHeader); // the web font changes the text widths it measured
+document.fonts?.addEventListener?.('loadingdone', fitHeader); // and again when a font arrives later (ready can come first)
 for (const b of document.querySelectorAll('.info')) {
   b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !tipPinned) showTip(b, false); });
   b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !tipPinned && tipFor === b) hideTip(); });
