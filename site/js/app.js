@@ -304,7 +304,7 @@ async function renderOutings() {
     const rec = pubOf.get(x.id);
     const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000, split_s: x.avg_split_s }) || '0:00'].filter(Boolean).join(' · ') : '';
     const row = item(when(st), x.endedAt ? line : (startedAt ? 'recording' : 'interrupted'),
-      on ? (rec ? lib.thanksText(rec) : waiting(x.id) ? 'Goes to open data once the phone is online' : '') : '');
+      on ? (rec ? lib.thanksText(rec) : waiting(x.id) ? 'Gets published as open data once the phone is online' : '') : '');
     if (startedAt && !x.endedAt) continue;
     // View opens the outing in the dashboard (same site, so it reads the same phone storage)
     row.append(viewLink('dash/?outing=' + encodeURIComponent(x.id)));

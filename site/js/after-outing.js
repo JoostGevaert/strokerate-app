@@ -37,7 +37,7 @@ export function afterOuting({ $, loadPub, toast, redraw }) {
         info: { startedAt: x.startedAt, line: lineOf(x) }, onStep: quiet ? () => {} : (t) => toast(t, 0) });
       // the link, ready to paste (the clipboard may refuse when no tap started this)
       const copied = await lib.copyText(lib.shareLink(rec.id));
-      toast('Published to open data. Thank you!' + (copied ? ' The link is copied' : ''), 5000);
+      toast('Published as open data. Thank you!' + (copied ? ' The link is copied' : ''), 5000);
       redraw();
       return true;
     } catch (e) {
@@ -48,8 +48,8 @@ export function afterOuting({ $, loadPub, toast, redraw }) {
 
   // Publish each outing: no dialog. Offline (or a failed try): it waits in the queue.
   async function auto(lib, x) {
-    if (!navigator.onLine) { setQueue([...new Set([...queue(), x.id])]); toast('Outing kept. It goes to open data once the phone is online.', 6000); redraw(); return; }
-    toast('Publishing to open data…', 0);
+    if (!navigator.onLine) { setQueue([...new Set([...queue(), x.id])]); toast('Outing kept. It gets published as open data once the phone is online.', 6000); redraw(); return; }
+    toast('Publishing as open data…', 0);
     let check;
     try { check = await lib.personCheck(); } catch (e) { setQueue([...new Set([...queue(), x.id])]); toast('Not published yet: ' + e.message + '. It tries again later.', 8000); redraw(); return; }
     if (!(await publish(lib, x, { check }))) { setQueue([...new Set([...queue(), x.id])]); redraw(); }
@@ -115,7 +115,7 @@ export function afterOuting({ $, loadPub, toast, redraw }) {
     }
     $('modes-hint').textContent = {
       ask: 'After Stop, the app asks whether to publish the outing.',
-      publish: 'Each outing goes to open data, anonymized, once the phone is online. Outings under 500 m or 3 minutes stay on this phone.',
+      publish: 'Each outing is published as open data, anonymized, once the phone is online. Outings under 500 m or 3 minutes stay on this phone.',
       private: 'Outings stay on this phone. You can still publish one from the list below.',
     }[mode()];
   }

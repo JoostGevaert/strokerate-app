@@ -186,11 +186,11 @@ async function publish(req, env, h, opts) {
 const dedupeKey = (checksum) => '.dedupe/' + checksum;
 async function openDataNo(env, info, checksum, h, self) {
   const bad = openDataProblems(info);
-  if (bad.length) return json({ error: 'This outing can\'t go to open data: ' + bad.join(', ') + '. Share by link still works.', problems: bad }, 422, h);
+  if (bad.length) return json({ error: 'This outing can\'t be published as open data: ' + bad.join(', ') + '. Share by link still works.', problems: bad }, 422, h);
   const dup = checksum && await env.BUCKET.get(dedupeKey(checksum));
   if (dup) {
     const other = await dup.text();
-    if (other !== self && await env.BUCKET.head(fileKey(other))) return json({ error: 'This outing is already in open data.', id: other }, 409, h);
+    if (other !== self && await env.BUCKET.head(fileKey(other))) return json({ error: 'This outing is already published as open data.', id: other }, 409, h);
   }
   return null;
 }

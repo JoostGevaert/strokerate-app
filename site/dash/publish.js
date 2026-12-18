@@ -22,7 +22,7 @@ export async function showPublish() {
 }
 function mark() {
   btn.classList.toggle('on', Boolean(pub));
-  const t = pub ? (pub.listed ? 'Published to open data' : 'Shared by link') : 'Publish this outing';
+  const t = pub ? (pub.listed ? 'Published as open data' : 'Shared by link') : 'Publish this outing';
   btn.title = t; btn.setAttribute('aria-label', t);
 }
 
@@ -45,14 +45,14 @@ function fillMenu() {
   };
   if (!pub) {
     armed = false;
-    item('Publish to open data', WHY + '. Anonymized, public and listed in the open data catalog', () => { setPublishMenu(false); confirmPublish(true); });
+    item('Publish as open data', WHY + '. Anonymized, public and listed in the open data catalog', () => { setPublishMenu(false); confirmPublish(true); });
     item('Share by link', 'Anonymized and public, but only for people with the link', () => { setPublishMenu(false); confirmPublish(false); });
     return;
   }
-  const h = document.createElement('h3'); h.textContent = pub.listed ? 'Published to open data' : 'Shared by link'; menu.append(h);
+  const h = document.createElement('h3'); h.textContent = pub.listed ? 'Published as open data' : 'Shared by link'; menu.append(h);
   if (pub.listed) { const p = document.createElement('p'); p.className = 'thanks'; p.textContent = 'Thank you: this outing helps tune stroke detection.'; menu.append(p); }
   item('Copy link', 'Opens this outing on strokerate.app/dash', () => { setPublishMenu(false); copy(shareLink(pub.id), 'Link copied'); });
-  if (!pub.listed) item('Add to open data', WHY + '. Lists it in the open data catalog too', () => { setPublishMenu(false); addToOpenData(); });
+  if (!pub.listed) item('Also publish as open data', WHY + '. Lists it in the open data catalog too', () => { setPublishMenu(false); addToOpenData(); });
   item(armed ? 'Tap again to unpublish' : 'Unpublish', 'Deletes it from strokerate.app. Copies people already downloaded stay theirs', (b) => {
     if (!armed) { armed = true; fillMenu(); return; }
     armed = false; setPublishMenu(false); unpublish();
@@ -87,7 +87,7 @@ async function publish(listed, check, boat) {
       // a boat picked just now: this outing has it from here on
       if (boat && !S.outing.meta.boat) { S.outing.meta.boat = boat; S.files = await withBoat(S.files, boat); showMeta(); }
     }
-    await copy(shareLink(rec.id), listed ? 'Published to open data. Thank you! The link is copied' : 'Shared. The link is copied');
+    await copy(shareLink(rec.id), listed ? 'Published as open data. Thank you! The link is copied' : 'Shared. The link is copied');
   } catch (e) {
     console.error(e);
     toast('Publishing failed: ' + e.message, 8000);
@@ -99,10 +99,10 @@ async function addToOpenData() {
   busy = true;
   const key = S.key;
   try {
-    status('Adding to open data…');
+    status('Publishing as open data…');
     const rec = await addToOpen(key, pub);
     if (S.key === key) { pub = rec; mark(); }
-    toast('Added to open data. Thank you!');
+    toast('Published as open data. Thank you!');
   } catch (e) { toast('That did not work: ' + e.message, 8000); }
   finally { busy = false; }
 }

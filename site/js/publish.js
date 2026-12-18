@@ -36,11 +36,11 @@ export const SHARE = 'https://share.strokerate.app';
 export const shareLink = (id) => (API === 'https://publish.strokerate.app'
   ? SHARE + '/' + encodeURIComponent(id)
   : new URL('../dash/?pub=' + encodeURIComponent(id), import.meta.url).href);
-export const publishedText = (p) => (p ? (p.listed ? 'Published to open data' : 'Shared by link') : '');
+export const publishedText = (p) => (p ? (p.listed ? 'Published as open data' : 'Shared by link') : '');
 // Why open data matters, said wherever people choose to publish.
 export const WHY = 'Helps make stroke detection more accurate';
 // The line under an outing that is in open data: what it gives back.
-export const thanksText = (p) => (p && p.listed ? 'Published to open data · helping tune stroke detection' : publishedText(p));
+export const thanksText = (p) => (p && p.listed ? 'Published as open data · helping tune stroke detection' : publishedText(p));
 
 // How much is in open data so far, from the catalog: { outings, distance_m,
 // duration_s }, or null when it can't be reached (offline, or nothing yet).
@@ -56,11 +56,11 @@ export async function openDataTotals() {
     return { outings: items.length, distance_m: Math.round(km * 1000) };
   } catch (e) { return null; }
 }
-// "12 outings, 84 km of rowing in open data" (or '' when there is nothing to say).
+// "12 outings, 84 km of rowing published as open data" (or '' when there is nothing to say).
 export function totalsText(t) {
   if (!t || !t.outings) return '';
   const km = t.distance_m / 1000;
-  return t.outings + (t.outings === 1 ? ' outing, ' : ' outings, ') + (km < 100 ? km.toFixed(1) : Math.round(km).toLocaleString('en')) + ' km of rowing in open data';
+  return t.outings + (t.outings === 1 ? ' outing, ' : ' outings, ') + (km < 100 ? km.toFixed(1) : Math.round(km).toLocaleString('en')) + ' km of rowing published as open data';
 }
 
 export async function copyText(text) {
@@ -133,7 +133,7 @@ export async function openDataCheck(files) {
   return openDataProblems({ distance_m: m.distance_m, sec: (Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 1000, moving_s, strokes: m.strokes });
 }
 export { filesBoat };
-export const openDataText = (bad) => 'This outing can\'t go to open data: ' + bad.join(', ') + '. Share by link still works.';
+export const openDataText = (bad) => 'This outing can\'t be published as open data: ' + bad.join(', ') + '. Share by link still works.';
 
 // Publishes the outing's files (motion.csv, gps.csv, outing.json). key: where the
 // record is kept; info: { startedAt, line } for the list once the outing is gone.
@@ -234,9 +234,9 @@ function dialog() {
 }
 export function askPublish(listed, { boat = null } = {}) {
   const d = dialog(), go = d.querySelector('.pub-go');
-  d.querySelector('h2').textContent = listed ? 'Publish to open data' : 'Share by link';
+  d.querySelector('h2').textContent = listed ? 'Publish as open data' : 'Share by link';
   d.querySelector('.pub-why').textContent = listed
-    ? 'Thank you! Outings in open data are what stroke detection is tested and tuned on, so yours helps make it more accurate for everyone.'
+    ? 'Thank you! Outings published as open data are what stroke detection is tested and tuned on, so yours helps make it more accurate for everyone.'
     : '';
   d.querySelector('.pub-where').textContent = listed
     ? 'It is listed in the open data catalog, where anyone can find, download and analyze it.'
