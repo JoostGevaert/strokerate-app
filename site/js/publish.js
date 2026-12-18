@@ -29,8 +29,13 @@ const CHECK_KEY = API === 'demo' ? '' : TURNSTILE_SITEKEY;
 export const enabled = () => Boolean(TURNSTILE_SITEKEY) || API !== 'https://publish.strokerate.app';
 export const fileUrl = (id) => DATA + '/outings/' + encodeURIComponent(id) + '/' + encodeURIComponent(id) + '.parquet';
 
-// The link Copy link gives: the outing on /dash, wherever this page is.
-export const shareLink = (id) => new URL('../dash/?pub=' + encodeURIComponent(id), import.meta.url).href;
+// The link Copy link gives: share.strokerate.app/<id>, a page with the outing's
+// own link preview (worker/src/share.js) that opens it on /dash. When testing
+// against another service: the outing on /dash, wherever this page is.
+export const SHARE = 'https://share.strokerate.app';
+export const shareLink = (id) => (API === 'https://publish.strokerate.app'
+  ? SHARE + '/' + encodeURIComponent(id)
+  : new URL('../dash/?pub=' + encodeURIComponent(id), import.meta.url).href);
 export const publishedText = (p) => (p ? (p.listed ? 'Published to open data' : 'Shared by link') : '');
 
 export async function copyText(text) {
@@ -116,9 +121,24 @@ export async function publishOuting({ key, files, listed, check, boat, info = {}
   const file = await anonymizedParquetFile(files);
   onStep('Publishing ' + (file.size / 1e6).toFixed(1) + ' MB…');
   const out = await call('POST', '/outings?listed=' + (listed ? 1 : 0), { body: file, check });
+  onStep('Making the link preview…');
+  await putCard(out, file);
   const rec = { id: out.id, token: out.token, listed: out.listed, url: out.url, at: new Date().toISOString(), ...info };
   await keepPublished(key, rec);
   return { ...rec, key };
+}
+// The picture link previews show (card.js), from the anonymized file just
+// published. Without it the share link still works, with the generic picture.
+async function putCard(out, file) {
+  if (demo) return;
+  try {
+    const [{ parquetOutingFiles }, { cardPng }] = await Promise.all([import('./parquet.js'), import('./card.js')]);
+    const files = await parquetOutingFiles(file);
+    const text = async (re) => { const f = files.find((x) => re.test(x.name)); return f ? f.text() : ''; };
+    let meta = {}; try { meta = JSON.parse(await text(/\.json$/)); } catch (e) {}
+    const png = await cardPng({ gps: await text(/gps\.csv$/), summary: meta.summary, distance_m: meta.distance_m, sec: (Date.parse(meta.endedAt) - Date.parse(meta.startedAt)) / 1000, boat: meta.boat });
+    await call('POST', '/outings/' + encodeURIComponent(out.id) + '/card', { body: png, token: out.token });
+  } catch (e) { console.warn('No link preview picture:', e); }
 }
 export async function addToOpenData(key, p) {
   await call('POST', '/outings/' + p.id + '/list', { token: p.token });

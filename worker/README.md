@@ -35,6 +35,21 @@ found by their link.
 
 Published data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), credit "strokerate.app contributors".
 
+## Share links with the outing's own link preview
+
+Copy link gives `https://share.strokerate.app/<id>`, served by this Worker (`src/share.js`).
+Link previews (WhatsApp, Signal, Slack…) don't run JavaScript, so the page carries
+the outing's own Open Graph tags: a title like `1x · 11.9 km in 1:11:10`, the numbers
+as description, and a 1200×630 picture. People who open the link go straight on to
+`strokerate.app/dash/?pub=<id>` (those links keep working, with the generic card).
+
+The picture is drawn in the publisher's browser right after publishing (`site/js/card.js`,
+from the anonymized file) and sent with `POST /outings/<id>/card` and the delete token.
+The Worker only checks it is a 1200×630 PNG under 512 KB, and keeps it at `.cards/<id>.png`
+in the bucket; Unpublish deletes it. Outings without one get `strokerate.app/share.png`.
+
+`wrangler deploy` adds the `share.strokerate.app` custom domain (its DNS record too).
+
 ## One-time setup (Cloudflare dashboard)
 
 1. **R2 bucket**: R2 → Create bucket, name `strokerate-outings`, Location → Specify
