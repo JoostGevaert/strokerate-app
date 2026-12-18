@@ -56,11 +56,14 @@ Published data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4
    ```
 4. **Deploys from GitHub** (`.github/workflows/worker.yml`): every push to main that
    touches `worker/`, `site/js/` or `site/vendor/` runs the tests and deploys. Pull
-   requests run the tests and a dry-run bundle. It needs two repository secrets
-   (GitHub: Settings → Secrets and variables → Actions):
-   - `CLOUDFLARE_API_TOKEN`: Cloudflare → My Profile → API Tokens → Create Token →
-     template **Edit Cloudflare Workers**, limited to your account and the strokerate.app zone; add **Zone → DNS → Edit** so deploys can create custom domains (publish., share.).
-   - `CLOUDFLARE_ACCOUNT_ID`: Workers & Pages overview, right-hand column.
+   requests run the tests and a dry-run bundle, without any secret.
+   - Cloudflare → My Profile → API Tokens → Create Custom Token, as narrow as it can be:
+     Account · Workers Scripts · Edit, and Zone · Workers Routes · Edit (plus Zone · DNS · Edit
+     only if a deploy can't create a custom domain); account resources: your account only;
+     zone resources: strokerate.app only. No R2 permission: the Worker uses its binding.
+   - GitHub → Settings → Environments → `cloudflare`: deployment branches `main` only, and
+     environment secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (Workers &
+     Pages overview). Only the deploy job on main can read them.
    The Turnstile secret stays on Cloudflare; deploys keep it. By hand still works:
    `npx wrangler deploy` from this folder.
 
