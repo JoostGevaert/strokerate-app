@@ -5,11 +5,16 @@ name = "strokerate-publish"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
-routes = [{ pattern = "publish.strokerate.app", custom_domain = true }]
+# share.strokerate.app/<id>: the share link, with the outing's own link preview (src/share.js)
+routes = [
+  { pattern = "publish.strokerate.app", custom_domain = true },
+  { pattern = "share.strokerate.app", custom_domain = true },
+]
 
 [vars]
 ALLOWED_ORIGINS = "https://strokerate.app"
 DATA_URL = "https://data.strokerate.app"
+SHARE_URL = "https://share.strokerate.app"
 LICENCE = "CC-BY-4.0"
 # TURNSTILE_SECRET is a secret: npx wrangler secret put TURNSTILE_SECRET
 

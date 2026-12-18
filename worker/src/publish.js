@@ -10,6 +10,8 @@
 //          -> 201 { id, token, url, listed }
 //   POST   /outings/<id>/list         header Authorization: Bearer <token>   (unlisted -> open data)
 //   DELETE /outings/<id>              header Authorization: Bearer <token>   (unpublish)
+//   POST   /outings/<id>/card         header Authorization: Bearer <token>, body: the link preview's PNG
+//   GET    /<id>, /<id>/card.png      the share link and its picture (share.js)
 //
 // Nobody has an account. Publishing returns a random delete token, which only the
 // publisher's browser keeps; the bucket keeps only its SHA-256 hash, next to the
@@ -20,6 +22,7 @@
 import { parquetMetadata } from '../../site/vendor/hyparquet/hyparquet.js';
 import { anonymityProblems, openDataProblems } from '../../site/js/anonymize.js';
 import { outingFileName, outingSlug } from '../../site/js/names.js';
+import { cardImage, cardKey, cardProblem, sharePage } from './share.js';
 import { CATALOG_AGENTS, CATALOG_README, COLLECTION, COLLECTION_AGENTS, COLLECTION_README, catalogJson, collectionJson, collectionKey, fileKey, itemJson, itemKey, itemTitle, multihash } from './catalog.js';
 
 const MAX_BYTES = 32 * 1024 * 1024; // a 3-hour outing is ~13 MB
@@ -228,7 +231,19 @@ async function unpublish(req, env, h, id, opts) {
     if (dup && (await dup.text()) === id) await env.BUCKET.delete(dedupeKey(info.checksum));
   }
   await env.BUCKET.delete(fileKey(id));
+  await env.BUCKET.delete(cardKey(id));
   return json({ id, deleted: true }, 200, h);
+}
+
+// The picture link previews show for this outing (share.js), drawn by the publisher's browser.
+async function putCard(req, env, h, id) {
+  const { head, status } = await owned(req, env, id);
+  if (!head) return json({ error: status === 404 ? 'That outing is not published.' : 'That delete token does not match.' }, status, h);
+  const buf = await req.arrayBuffer();
+  const bad = cardProblem(buf);
+  if (bad) return json({ error: bad }, 400, h);
+  await env.BUCKET.put(cardKey(id), buf, { httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=86400' } });
+  return json({ id, card: true }, 200, h);
 }
 
 export async function handle(req, env, opts = {}) {
@@ -239,9 +254,17 @@ export async function handle(req, env, opts = {}) {
     if (req.method === 'POST' && path === '/outings') return await publish(req, env, h, opts);
     let m = path.match(/^\/outings\/([^/]+)\/list$/);
     if (req.method === 'POST' && m) return await list(req, env, h, m[1], opts);
+    m = path.match(/^\/outings\/([^/]+)\/card$/);
+    if (req.method === 'POST' && m) return await putCard(req, env, h, m[1]);
     m = path.match(/^\/outings\/([^/]+)$/);
     if (req.method === 'DELETE' && m) return await unpublish(req, env, h, m[1], opts);
     if (req.method === 'GET' && (path === '' || path === '/')) return json({ service: 'strokerate.app publish', data: env.DATA_URL || 'https://data.strokerate.app' }, 200, h);
+    // the share link, share.strokerate.app/<id> (share.js)
+    m = path.match(/^\/([^/]+?)(\/card\.png)?$/);
+    if ((req.method === 'GET' || req.method === 'HEAD') && m && m[1] !== 'outings' && ID_RE.test(decodeURIComponent(m[1]))) {
+      const id = decodeURIComponent(m[1]);
+      return m[2] ? await cardImage(env, id) : await sharePage(env, id, { fileKey, origin: env.SHARE_URL || new URL(req.url).origin });
+    }
     return json({ error: 'Not found' }, 404, h);
   } catch (e) {
     console.error(e);
