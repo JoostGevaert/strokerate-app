@@ -4,7 +4,8 @@
 //   2026-12-16T10-18_1x_11.9km_1h11m_2m59split_500m-split.csv
 //   1x_11.9km_1h11m_2m59split_anonymized_outing.parquet          (no date or time)
 // Only what does not depend on stroke detection: boat, GPS distance, time from
-// Start to Stop, and the average split from those two. Missing fields are left out.
+// Start to Stop, and the average split while rowing (split_s; from the strokes),
+// or else from distance and time. Missing fields are left out.
 // No colons: Windows does not allow them.
 import { BOAT_CODES, boatSlug } from './boats.js';
 
@@ -19,7 +20,7 @@ function duration(sec) {
   return m >= 60 ? `${Math.floor(m / 60)}h${pad(m % 60)}m` : m ? `${m}m` : `${Math.floor(sec)}s`;
 }
 
-// info: { startedAt, endedAt or sec, boat, distance_m }; kind: 'outing', 'stroke' or '500m-split'.
+// info: { startedAt, endedAt or sec, boat, distance_m, split_s }; kind: 'outing', 'stroke' or '500m-split'.
 export function outingFileName(info = {}, kind = 'outing', { anon = false } = {}) {
   const sec = Number.isFinite(info.sec) ? info.sec : (Date.parse(info.endedAt) - Date.parse(info.startedAt)) / 1000;
   const m = info.distance_m;
@@ -28,7 +29,7 @@ export function outingFileName(info = {}, kind = 'outing', { anon = false } = {}
     BOAT_CODES.includes(info.boat) ? info.boat : '',
     Number.isFinite(m) && m > 0 ? (m / 1000).toFixed(1) + 'km' : '',
     Number.isFinite(sec) && sec > 0 ? duration(sec) : '',
-    Number.isFinite(m) && m > 0 && sec > 0 ? (() => { const s = Math.floor(sec / (m / 500)); return s < 600 ? `${Math.floor(s / 60)}m${pad(s % 60)}split` : ''; })() : '',
+    Number.isFinite(m) && m > 0 && sec > 0 ? (() => { const s = Math.floor(Number.isFinite(info.split_s) && info.split_s > 0 ? info.split_s : sec / (m / 500)); return s < 600 ? `${Math.floor(s / 60)}m${pad(s % 60)}split` : ''; })() : '',
     anon ? 'anonymized' : '',
     kind,
   ].filter(Boolean);

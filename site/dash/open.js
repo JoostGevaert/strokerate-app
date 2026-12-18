@@ -45,7 +45,7 @@ export async function openFile(list, opts = {}) {
     const id = fileId(f);
     if (!(await loadFiles(files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
     const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-    keepFile(f, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, strokes: st.strokes, motion: S.outing.motion.n, boat: S.outing.meta.boat })
+    keepFile(f, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, split_s: Number.isFinite(st.split) ? Math.round(st.split * 10) / 10 : undefined, strokes: st.strokes, motion: S.outing.motion.n, boat: S.outing.meta.boat })
       .catch((e) => console.warn('Could not keep the file in this browser', e));
   } catch (e) {
     console.error(e);
@@ -176,9 +176,9 @@ async function fillOpenMenu() {
 
 // Outings in this browser: recorded with strokerate.app on this device, and
 // .parquet files opened here before. The home screen lists them, then the example.
-const outingLine = (x) => [boatText(x.boat), (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000 }) : 'not finished') || '0:00'].filter(Boolean).join(' · ');
+const outingLine = (x) => [boatText(x.boat), (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000, split_s: x.avg_split_s }) : 'not finished') || '0:00'].filter(Boolean).join(' · ');
 const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
-const keptLine = (x) => [boatText(x.boat), totals({ distance_m: x.distance_m, sec: x.sec })].filter(Boolean).join(' · ');
+const keptLine = (x) => [boatText(x.boat), totals({ distance_m: x.distance_m, sec: x.sec, split_s: x.split_s })].filter(Boolean).join(' · ');
 async function outingsHere() {
   let rec = [], kept = [];
   try { rec = await listOutings(); } catch (e) {}
@@ -255,7 +255,7 @@ async function renderHome() {
     row(p.startedAt ? when(new Date(p.startedAt)) : 'Published outing', p.line || '', () => openPublished(p.id),
       publishedText(p) + ' · no longer in this browser', on ? [tools.publish(lib, { key: p.key, rec: p, redraw: renderHome })] : []);
   }
-  if (exampleOk) row('Example outing', '1x · 11.88 km · 1:11:10 · 2:59.8 /500m', openExample, 'A real outing on the water, to try the dashboard');
+  if (exampleOk) row('Example outing', '1x · 11.88 km · 1:11:10 · 2:35.1 /500m', openExample, 'A real outing on the water, to try the dashboard');
 }
 
 // The example outing, published with the site: always on offer, also offline

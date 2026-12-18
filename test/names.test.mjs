@@ -13,5 +13,6 @@ test('outing files are named date_boat_distance_time_split_kind', () => {
 test('anonymized names have no date, and missing fields are left out', () => {
   assert.equal(outingFileName(info, 'outing', { anon: true }), '1x_11.9km_1h11m_2m59split_anonymized_outing.parquet');
   assert.equal(outingFileName({ sec: 1500, distance_m: 4000, boat: '2-' }), '2-_4.0km_25m_3m07split_outing.parquet');
+  assert.equal(outingFileName({ sec: 1500, distance_m: 4000, split_s: 125.9 }), '4.0km_25m_2m05split_outing.parquet', 'the split while rowing, where known');
   assert.equal(outingFileName({ startedAt: '1970-01-01T00:00:00Z', boat: 'yacht' }), 'outing.parquet');
 });

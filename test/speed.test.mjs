@@ -52,6 +52,23 @@ test('average split over the outing', () => {
   assert.equal(avgSplitSeconds(0, 0), null);
 });
 
+test('the average split counts only time and distance while moving at 1.5 m/s or more', () => {
+  const tr = new SpeedTracker(); tr.counting = true;
+  // one fix a second going north: 60 s at 4 m/s, 120 s drifting at 0.5 m/s, 60 s at 4 m/s
+  const m = 1 / 111195; // degrees of latitude per metre
+  let y = 0;
+  for (let t = 0; t <= 240; t++) {
+    const v = t <= 60 || t > 180 ? 4 : 0.5;
+    if (t) y += v;
+    tr.push({ t: t * 1000, lat: 52 + y * m, lon: 5, accuracy: 3, speed: v });
+  }
+  // 120 s at 4 m/s, plus the one step into the rest and the one out of it (both average 2.25 m/s)
+  assert.equal(tr.rowSec, 121);
+  assert.ok(Math.abs(tr.distance - 540) < 1);
+  assert.ok(Math.abs(tr.rowDist - 480.5) < 1);
+  assert.equal(split(avgSplitSeconds(tr.rowSec, tr.rowDist)), '2:05.9', 'the rest and the drift are left out');
+});
+
 test('while rowing, the speed is the average over whole strokes', async () => {
   const { strokeSpeed } = await import('../site/js/speed.js');
   const s = new SpeedTracker();

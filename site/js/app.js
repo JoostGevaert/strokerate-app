@@ -75,7 +75,7 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: strokeSpeed(tracker, detector.rater.times, t, detector.rater.maxGap), dist: tracker.distance });
+  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: strokeSpeed(tracker, detector.rater.times, t, detector.rater.maxGap), dist: tracker.distance, avg: avgSplitSeconds(tracker.rowSec, tracker.rowDist) });
 }
 
 // Each number is as wide as the tile allows (see .val in index.html). --w is its
@@ -110,10 +110,10 @@ function setStrokes(n) { const el = $('v-strokes'); el.textContent = n; fitVal(e
 const SPLIT_EVERY = 1000;
 let splitShown = 0, splitElapsed = -1, splitKnown = null, splitTimer = 0, splitLatest = null;
 function showSplits() {
-  const { elapsed, speed, dist } = splitLatest;
+  const { elapsed, speed, avg } = splitLatest;
   clearTimeout(splitTimer); splitTimer = 0;
   splitShown = performance.now(); splitElapsed = elapsed; splitKnown = speed !== null;
-  $('v-speed').innerHTML = P(split(avgSplitSeconds(elapsed, dist)));  // the "speed" tile shows the average split
+  $('v-speed').innerHTML = P(split(avg));  // the "speed" tile shows the average split while rowing
   $('v-split').innerHTML = P(split(splitSeconds(speed)));
   fitVal($('v-speed')); fitVal($('v-split'));
 }
@@ -125,10 +125,10 @@ function updateSplits(v) {
 }
 
 // The numbers on screen. rate and speed are null when unknown.
-function show({ elapsed, rate, speed, dist }) {
+function show({ elapsed, rate, speed, dist, avg = null }) {
   $('v-time').innerHTML = P(clock(elapsed));
   $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
-  updateSplits({ elapsed, speed, dist });
+  updateSplits({ elapsed, speed, avg });
   $('v-dist').textContent = Math.floor(dist);
   fitVal($('v-time')); fitVal($('v-dist'));
 }
@@ -172,7 +172,8 @@ async function stop() {
   watchId = null;
   clearInterval(ticker);
   render();
-  const summary = { strokes, distance_m: Math.round(tracker.distance) };
+  const avg = avgSplitSeconds(tracker.rowSec, tracker.rowDist);
+  const summary = { strokes, distance_m: Math.round(tracker.distance), ...(avg ? { avg_split_s: Math.round(avg * 10) / 10 } : {}) };
   startedAt = null;
   try { if (wake) await wake.release(); } catch (e) {}
   wake = null;
@@ -286,7 +287,7 @@ async function renderOutings() {
     const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat(x0.id) }; // a boat picked when publishing an older outing
     const st = new Date(x.startedAt);
     const rec = pubOf.get(x.id);
-    const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000 }) || '0:00'].filter(Boolean).join(' · ') : '';
+    const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000, split_s: x.avg_split_s }) || '0:00'].filter(Boolean).join(' · ') : '';
     const row = item(when(st), x.endedAt ? line : (startedAt ? 'recording' : 'interrupted'), on ? lib.publishedText(rec) : '');
     if (startedAt && !x.endedAt) continue;
     // View opens the outing in the dashboard (same site, so it reads the same phone storage)
@@ -317,7 +318,7 @@ if (REPLAY) {
   window.addEventListener('message', (e) => {
     const d = e.data;
     if (e.source !== window.parent || !d || d.type !== 'strokerate-replay') return;
-    show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0 });
+    show({ elapsed: finite(d.elapsed) ?? 0, rate: finite(d.rate), speed: finite(d.speed), dist: finite(d.dist) ?? 0, avg: finite(d.avg) });
     setStrokes(finite(d.strokes) ?? 0);
     if (d.catch === true) flashCatch();
     const b = BOAT_CODES.includes(d.boat) ? d.boat : null;

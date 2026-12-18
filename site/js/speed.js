@@ -9,8 +9,14 @@
 // the average over the last WINDOW ms. When no usable fix has arrived for
 // STALE ms, speed is unknown (null) and distance stops growing.
 
+// The average split counts only time and distance while rowing: from one fix to
+// the next (at most STALE ms apart) when the boat goes at least MOVING m/s
+// (5:33 /500m). Rests, drifting and turning slowly don't count. From GPS only,
+// so it doesn't depend on the stroke detector.
+
 export const WINDOW = 10000;
 export const STALE = 5000;
+export const MOVING = 1.5;
 const KEEP = 30000;      // ms of fixes kept: must cover RATE_STROKES strokes at MAX_GAP apart (3 × 6 s = 18 s today)
 const MAX_ACCURACY = 25;  // m; worse fixes are ignored for distance and speed
 
@@ -29,6 +35,8 @@ export class SpeedTracker {
     this.fixes = [];      // recent usable fixes with a speed: { t, v }
     this.prev = null;     // last usable fix
     this.distance = 0;    // m, while counting
+    this.rowSec = 0;      // s while rowing (MOVING), while counting
+    this.rowDist = 0;     // m while rowing
     this.counting = false;
   }
 
@@ -39,10 +47,15 @@ export class SpeedTracker {
       const d = haversine(this.prev, f), dt = (f.t - this.prev.t) / 1000;
       if (dt > 0) {
         if (v === null) v = d / dt;
-        if (this.counting && dt * 1000 <= STALE) this.distance += d;
+        if (this.counting && dt * 1000 <= STALE) {
+          this.distance += d;
+          // the boat's speed over this step: the two fixes' GPS speeds (less noisy than d / dt at 1 fix a second)
+          const pv = this.prev.v ?? d / dt;
+          if ((pv + v) / 2 >= MOVING) { this.rowSec += dt; this.rowDist += d; }
+        }
       }
     }
-    this.prev = f;
+    this.prev = { ...f, v };
     if (v !== null) this.fixes.push({ t: f.t, v });
     while (this.fixes.length && this.fixes[0].t < f.t - KEEP) this.fixes.shift();
   }
@@ -75,5 +88,6 @@ export function strokeSpeed(tracker, catches, now, maxGap = 6000) {
 // 500 m split in seconds, or null when not moving.
 export const splitSeconds = (v) => (v && v > 0.3 ? 500 / v : null);
 
-// Average 500 m split over the outing so far (time / distance), or null for the first 10 m.
+// Average 500 m split of time / distance, or null for the first 10 m.
 export const avgSplitSeconds = (elapsed, dist) => (dist >= 10 && elapsed > 0 ? elapsed * 500 / dist : null);
+

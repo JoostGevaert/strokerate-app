@@ -19,7 +19,7 @@ function nameInfo() {
   let st = {};
   try { st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1); } catch (e) {}
   const timed = Number.isFinite(Date.parse(m.endedAt) - Date.parse(m.startedAt));
-  return { startedAt: m.startedAt, endedAt: m.endedAt, sec: timed ? undefined : st.sec, boat: m.boat, distance_m: Number.isFinite(m.distance_m) ? m.distance_m : st.dist };
+  return { startedAt: m.startedAt, endedAt: m.endedAt, sec: timed ? undefined : st.sec, boat: m.boat, distance_m: Number.isFinite(m.distance_m) ? m.distance_m : st.dist, split_s: st.split };
 }
 export async function saveParquet(files, anon = false) {
   let handle = null;
@@ -64,7 +64,7 @@ const STROKE_CSV = [
   ['drive_s', (r) => r.drive, 2], ['recovery_s', (r) => r.rec, 2], ['recovery_per_drive', (r) => r.ratio, 2],
 ];
 const PIECE_CSV = [
-  ['from_m', (r) => r.from, 0], ['to_m', (r) => r.to, 0], ['start_s', (r) => r.start, 2], ['elapsed_s', (r) => r.sec, 2],
+  ['from_m', (r) => r.from, 0], ['to_m', (r) => r.to, 0], ['start_s', (r) => r.start, 2], ['elapsed_s', (r) => r.sec, 2], ['rowing_s', (r) => r.rowSec, 2],
   ['split_s_per_500m', (r) => splitSec(r.split), 1], ['split', (r) => splitText(r.split)], ['rate_spm', (r) => r.rate, 1],
   ['strokes', (r) => r.strokes], ['m_per_stroke', (r) => r.mPerStroke, 2],
   ['drive_s', (r) => r.drive, 2], ['recovery_s', (r) => r.recovery, 2], ['recovery_per_drive', (r) => r.ratio, 2],
