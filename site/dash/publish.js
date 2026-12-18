@@ -1,6 +1,6 @@
 // The Publish menu on /dash. The publishing itself, the records this browser keeps
 // and the confirm step are shared with the app: ../js/publish.js.
-import { addToOpenData as addToOpen, askPublish, filesBoat, openDataCheck, openDataText, copyText, enabled, getPublished, publishOuting, shareLink, unpublishOuting } from '../js/publish.js';
+import { WHY, addToOpenData as addToOpen, askPublish, filesBoat, openDataCheck, openDataText, copyText, enabled, getPublished, publishOuting, shareLink, unpublishOuting } from '../js/publish.js';
 import { showMeta, status, toast } from './open.js';
 import { withBoat } from '../js/boats.js';
 import { $, S } from './state.js';
@@ -45,13 +45,14 @@ function fillMenu() {
   };
   if (!pub) {
     armed = false;
-    item('Publish to open data', 'Anonymized, public and listed in the open data catalog', () => { setPublishMenu(false); confirmPublish(true); });
+    item('Publish to open data', WHY + '. Anonymized, public and listed in the open data catalog', () => { setPublishMenu(false); confirmPublish(true); });
     item('Share by link', 'Anonymized and public, but only for people with the link', () => { setPublishMenu(false); confirmPublish(false); });
     return;
   }
   const h = document.createElement('h3'); h.textContent = pub.listed ? 'Published to open data' : 'Shared by link'; menu.append(h);
+  if (pub.listed) { const p = document.createElement('p'); p.className = 'thanks'; p.textContent = 'Thank you: this outing helps tune stroke detection.'; menu.append(p); }
   item('Copy link', 'Opens this outing on strokerate.app/dash', () => { setPublishMenu(false); copy(shareLink(pub.id), 'Link copied'); });
-  if (!pub.listed) item('Add to open data', 'List it in the open data catalog too', () => { setPublishMenu(false); addToOpenData(); });
+  if (!pub.listed) item('Add to open data', WHY + '. Lists it in the open data catalog too', () => { setPublishMenu(false); addToOpenData(); });
   item(armed ? 'Tap again to unpublish' : 'Unpublish', 'Deletes it from strokerate.app. Copies people already downloaded stay theirs', (b) => {
     if (!armed) { armed = true; fillMenu(); return; }
     armed = false; setPublishMenu(false); unpublish();
@@ -86,8 +87,7 @@ async function publish(listed, check, boat) {
       // a boat picked just now: this outing has it from here on
       if (boat && !S.outing.meta.boat) { S.outing.meta.boat = boat; S.files = await withBoat(S.files, boat); showMeta(); }
     }
-    if (listed) toast('Published to open data');
-    else await copy(shareLink(rec.id), 'Shared. The link is copied');
+    await copy(shareLink(rec.id), listed ? 'Published to open data. Thank you! The link is copied' : 'Shared. The link is copied');
   } catch (e) {
     console.error(e);
     toast('Publishing failed: ' + e.message, 8000);
@@ -102,7 +102,7 @@ async function addToOpenData() {
     status('Adding to open data…');
     const rec = await addToOpen(key, pub);
     if (S.key === key) { pub = rec; mark(); }
-    toast('Added to open data');
+    toast('Added to open data. Thank you!');
   } catch (e) { toast('That did not work: ' + e.message, 8000); }
   finally { busy = false; }
 }
