@@ -128,12 +128,13 @@ export function fitHeader() {
   const one = b.top < a.bottom - 4 && b.height <= 52; // same line, and the totals didn't wrap
   if (one) return;
   // next: the block beside the menu with the totals on one line under the date,
-  // then the totals in two rows of three, and last the block below the menu
+  // then the totals in two rows of three, then with short labels, and last the block below the menu
   const fits = () => sum.scrollWidth <= sum.clientWidth + 1 && sum.getBoundingClientRect().right <= h.getBoundingClientRect().right + 1;
   h.classList.add('stacked'); if (fits()) return;
   h.classList.add('three'); if (fits()) return;
-  h.classList.add('wrapped'); if (fits()) return; // below the menu, with the full labels when they fit
-  h.classList.add('short'); // else short labels (km, spm, m/stroke)
+  h.classList.add('short'); if (fits()) return; // short labels (spm, m/stroke) before leaving the menu's side (joost)
+  h.classList.remove('short'); h.classList.add('wrapped'); if (fits()) return; // below the menu, full labels when they fit
+  h.classList.add('short');
 }
 let headerW = 0;
 new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; fitHeader(); } }).observe(document.body);
