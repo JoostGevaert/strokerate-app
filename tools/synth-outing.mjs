@@ -1,7 +1,7 @@
-// Builds a synthetic session .parquet from a SpeedCoach GPS per-stroke export,
+// Builds a synthetic outing .parquet from a SpeedCoach GPS per-stroke export,
 // rowed up and down the Willem-Alexander Baan (Zevenhuizen, NL).
 //
-//   node tools/synth-session.mjs speedcoach.csv out.parquet [--seed 1] [--start ISO]
+//   node tools/synth-outing.mjs speedcoach.csv out.parquet [--seed 1] [--start ISO]
 //
 // What comes from the SpeedCoach file: when each stroke was taken and how far
 // the boat had gone by then. Everything else is made up:
@@ -17,7 +17,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MOTION_HEAD, GPS_HEAD } from '../site/js/recorder.js';
-import { sessionParquet } from '../site/js/parquet.js';
+import { outingParquet } from '../site/js/parquet.js';
 
 // Course centreline, south (start) to north (finish), checked against the
 // OpenStreetMap water outline (© OpenStreetMap contributors, ODbL): every point
@@ -100,7 +100,7 @@ export function strokeAccel(tau, T, power = 1) {
 function cycleMean(T) { let s = 0; const n = 200; for (let i = 0; i < n; i++) s += strokeAccel((i + 0.5) * T / n, T); return s / n; }
 
 // Phone mount: gravity along about (-0.37, 0.63, 0.66) in phone axes, like the
-// real 16 Dec session. Columns of PHONE map boat (fore, left, up) to phone axes.
+// real 16 Dec outing. Columns of PHONE map boat (fore, left, up) to phone axes.
 function mount() {
   const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -110,7 +110,7 @@ function mount() {
   return (f, l, u) => [0, 1, 2].map((i) => f * fore[i] + l * left[i] + u * up[i]);
 }
 
-// SpeedCoach strokes -> { motion, gps } CSV texts and session meta.
+// SpeedCoach strokes -> { motion, gps } CSV texts and outing meta.
 export function synthesize({ start, strokes }, { seed = 1, startMs } = {}) {
   if (strokes.length < 2) throw new Error('need at least 2 strokes');
   const { n: noise, u: unif } = rng(seed);
@@ -188,7 +188,7 @@ export function synthesize({ start, strokes }, { seed = 1, startMs } = {}) {
     startedAt: new Date(t0).toISOString(),
     endedAt: new Date(t0 + end * 1000).toISOString(),
     ua: 'synthetic',
-    source: 'synthetic: SpeedCoach per-stroke data on the Willem-Alexander Baan (tools/synth-session.mjs)',
+    source: 'synthetic: SpeedCoach per-stroke data on the Willem-Alexander Baan (tools/synth-outing.mjs)',
     strokes: strokes.length,
     distance_m: strokes[strokes.length - 1].d,
   };
@@ -201,12 +201,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const seed = +opt('--seed', 1);
   const startIso = opt('--start', null);
   const [src, dst] = args;
-  if (!src || !dst) { console.error('usage: node tools/synth-session.mjs speedcoach.csv out.parquet [--seed N] [--start ISO-time]'); process.exit(1); }
+  if (!src || !dst) { console.error('usage: node tools/synth-outing.mjs speedcoach.csv out.parquet [--seed N] [--start ISO-time]'); process.exit(1); }
   const sc = parseSpeedCoach(readFileSync(src, 'utf8'));
   // SpeedCoach start time is local; Europe/Amsterdam in winter is UTC+1
   const startMs = startIso ? Date.parse(startIso) : (sc.start ? Date.UTC(sc.start.y, sc.start.mo - 1, sc.start.d, sc.start.h - 1, sc.start.mi, sc.start.s) : 0);
   const files = synthesize(sc, { seed, startMs });
-  const buf = sessionParquet(files);
+  const buf = outingParquet(files);
   writeFileSync(dst, new Uint8Array(buf));
   console.error(`${dst}: ${sc.strokes.length} strokes, ${files.meta.distance_m} m, ` +
     `${files.motion.split('\n').length - 2} motion samples, ${files.gps.split('\n').length - 2} GPS fixes, ${(buf.byteLength / 1e6).toFixed(2)} MB`);

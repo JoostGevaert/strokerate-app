@@ -151,8 +151,8 @@ body {
   opacity: .18;
 }
 .catch.on { animation: catch .45s ease-out; }
-/* replay: the dashboard shows a recorded session in this screen; no Start, no sessions */
-.replay .go, .replay .actions.ends, .replay .sessions-block { display: none !important; }
+/* replay: the dashboard shows a recorded outing in this screen; no Start, no outings */
+.replay .go, .replay .actions.ends, .replay .outings-block { display: none !important; }
 @keyframes catch { from { opacity: 1; transform: scale(1.25); } to { opacity: .18; transform: scale(1); } }
 
 /* ---------- layouts (portrait first, landscape overrides) ---------- */
@@ -232,13 +232,13 @@ body {
   background: var(--sheet); color: var(--sheet-fg); border: 1px solid var(--sheet-accent);
   border-radius: 12px; font: 500 14px/1.4 var(--ui);
 }
-.sessions-block { display: grid; gap: 10px; }
-.sheet .sessions-block h2 { margin: 0; }
-.sessions:empty { display: none; }
+.outings-block { display: grid; gap: 10px; }
+.sheet .outings-block h2 { margin: 0; }
+.outings:empty { display: none; }
 #hint:empty { display: none; } /* only for a message from the buttons above */
-.sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.sessions li { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sheet-line); border-radius: 10px; }
-.sessions .meta { color: var(--sheet-dim); font-size: 13px; }
+.outings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.outings li { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sheet-line); border-radius: 10px; }
+.outings .meta { color: var(--sheet-dim); font-size: 13px; }
 
 /* ---------- settings sheet ---------- */
 .gear {
@@ -255,7 +255,7 @@ body {
   cursor: pointer;
 }
 .gear svg { width: 22px; height: 22px; }
-/* While recording: no button over the numbers; a red dot on the gear says a session runs, and Stop is in the panel. */
+/* While recording: no button over the numbers; a red dot on the gear says an outing runs, and Stop is in the panel. */
 .app.recording .go { display: none; }
 .app.recording .gear { opacity: .85; }
 .app.recording .gear::after { content: ""; position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: #ff3b2f; box-shadow: 0 0 0 2px var(--bg); }
@@ -420,8 +420,8 @@ body {
 
   <aside class="sheet" id="sheet" aria-label="Display settings" hidden>
     <div class="stopbox" id="stopbox" hidden>
-      <button class="stop" id="stop" type="button"><span class="go-fill" id="stop-fill"></span><span>Hold to stop the session</span></button>
-      <p class="hint">Recording. Hold for a second to stop; the session data is saved on this phone.</p>
+      <button class="stop" id="stop" type="button"><span class="go-fill" id="stop-fill"></span><span>Hold to stop the outing</span></button>
+      <p class="hint">Recording. Hold for a second to stop; the outing data is saved on this phone.</p>
     </div>
     <p class="fix" id="fix" role="status" hidden></p>
     <div class="sheet-hd">
@@ -463,12 +463,12 @@ body {
       </div>
     </div>
 
-    <div class="sessions-block">
-      <h2>Sessions</h2>
-      <ul class="sessions" id="sessions"></ul>
-      <p class="hint" id="no-sessions">Sessions you row are kept on this phone with all their raw sensor data. Tap View to see one on the dashboard, where you can also download it.</p>
-      <ul class="sessions">
-        <li><div><b>Example session</b><div class="meta">11.88 km · 1:11:10 · 2:59.8 /500m<br>A real outing on the water, to try the dashboard</div></div><div class="actions"><a class="btn" href="dash/?example">View</a></div></li>
+    <div class="outings-block">
+      <h2>Outings</h2>
+      <ul class="outings" id="outings"></ul>
+      <p class="hint" id="no-outings">Outings you row are kept on this phone with all their raw sensor data. Tap View to see one on the dashboard, where you can also download it.</p>
+      <ul class="outings">
+        <li><div><b>Example outing</b><div class="meta">11.88 km · 1:11:10 · 2:59.8 /500m<br>A real outing on the water, to try the dashboard</div></div><div class="actions"><a class="btn" href="dash/?example">View</a></div></li>
       </ul>
     </div>
 

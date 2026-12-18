@@ -1,6 +1,6 @@
-// The real app, embedded in a phone frame and fed this session's numbers.
+// The real app, embedded in a phone frame and fed this outing's numbers.
 import { clock } from '../js/format.js';
-import { lastAtOrBefore, rateAt } from './session.js';
+import { lastAtOrBefore, rateAt } from './outing.js';
 import { stepAt } from './detect.js';
 import { headData } from './map.js';
 import { placeClock } from './playback.js';
@@ -14,13 +14,13 @@ export const PHONE = { portrait: [390, 844], landscape: [844, 390] };
 export const appWin = () => $('appframe').contentWindow;
 export function sizeFrame() {
   const f = $('frame'), [w, h] = PHONE[f.dataset.orient] || PHONE.portrait;
-  // One-screen session tab: the phone takes the height its card has left under the card's title.
+  // One-screen outing tab: the phone takes the height its card has left under the card's title.
   const card = f.closest('.c-display');
-  if (FILL.matches && card.closest('#tab-session')) {
+  if (FILL.matches && card.closest('#tab-outing')) {
     const pad = parseFloat(getComputedStyle(card).paddingBottom) + parseFloat(getComputedStyle(card).borderBottomWidth);
     const room = card.getBoundingClientRect().bottom - pad - f.getBoundingClientRect().top - 6; // 6: the frame's borders
     // once the app column has been given a width, the phone also fits that width
-    const cs = getComputedStyle(card), across = $('tab-session').style.getPropertyValue('--rw')
+    const cs = getComputedStyle(card), across = $('tab-outing').style.getPropertyValue('--rw')
       ? card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6 : Infinity;
     const fw = Math.max(120, Math.min(across, f.dataset.orient === 'landscape' ? Math.min(innerWidth * 0.44, room * w / h) : room * w / h)) + 6;
     if (Math.abs(parseFloat(f.style.width || 0) - fw) > 0.5) f.style.width = fw + 'px';
@@ -43,7 +43,7 @@ export function setOrient(o) {
 }
 
 export function renderDisplay() {
-  if (!S.sess) return;
+  if (!S.outing) return;
   renderTables();
   ovReadout();
   const t = S.t0 + S.at;
@@ -63,6 +63,6 @@ export function renderDisplay() {
     const hd = headData();
     S.map.getSource('head').setData(hd);
     const c = hd.features[0]?.geometry.coordinates;
-    if (c && S.play && !$('tab-session').hidden && !S.map.getBounds().contains(c)) S.map.panTo(c, { animate: false });
+    if (c && S.play && !$('tab-outing').hidden && !S.map.getBounds().contains(c)) S.map.panTo(c, { animate: false });
   }
 }

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { CatchDetector, DEFAULTS } from '../site/js/stroke-catch.js';
 import { StrokeDetector } from '../site/js/stroke.js';
-import { parseMotion, runDetector, strokePhases, matchStrokes } from '../site/dash/session.js';
+import { parseMotion, runDetector, strokePhases, matchStrokes } from '../site/dash/outing.js';
 
 const dir = new URL('./fixtures/', import.meta.url);
 const refRate = (ref, t) => ref.rate.reduce((best, r) => (Math.abs(r[0] - t) < Math.abs(best[0] - t) ? r : best))[1];

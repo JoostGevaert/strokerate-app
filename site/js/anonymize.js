@@ -89,8 +89,8 @@ export async function anonymizedParquetFile(files) {
     if (/-motion\.csv$/i.test(name) || /^t_ms,interval_ms,/.test(text)) motion = text;
     else if (/-gps\.csv$/i.test(name) || /^t_ms,recv_ms,lat/.test(text)) gps = text;
   }
-  const { sessionParquet } = await import('./parquet.js');
-  const buf = sessionParquet(anonymize({ motion, gps, meta }));
+  const { outingParquet } = await import('./parquet.js');
+  const buf = outingParquet(anonymize({ motion, gps, meta }));
   return new File([buf], 'strokerate-' + ANON_ID + '.parquet', { type: 'application/vnd.apache.parquet' });
 }
 
@@ -110,7 +110,7 @@ export function anonymityProblems(md) {
   let info = null;
   try { info = JSON.parse(kv.strokerate); } catch (e) {}
   if (!info || !['strokerate-outing', 'strokerate-session'].includes(info.format)) return [...bad, 'not a strokerate outing'];
-  const s = info.session || {};
+  const s = info.outing || info.session || {};
   const extra = Object.keys(s).filter((k) => !ANON_META_KEYS.includes(k));
   if (extra.length) bad.push('outing info has ' + extra.join(', '));
   if (s.id !== ANON_ID || s.source !== ANON_ID) bad.push('not marked anonymized');

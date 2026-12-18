@@ -10,8 +10,8 @@ export function split(sec) {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
-// A session in a list: "11.88 km · 1:11:10 · 2:59.8 /500m" (the split over the whole
-// session, rests included, as on the dashboard). Leaves out what isn't known.
+// An outing in a list: "11.88 km · 1:11:10 · 2:59.8 /500m" (the split over the whole
+// outing, rests included, as on the dashboard). Leaves out what isn't known.
 export function totals({ distance_m, sec } = {}) {
   const km = Number.isFinite(distance_m) ? (distance_m / 1000).toFixed(2) + ' km' : null;
   const t = Number.isFinite(sec) && sec > 0 ? clock(sec) : null;

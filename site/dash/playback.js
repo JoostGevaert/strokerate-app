@@ -1,5 +1,5 @@
 // The playhead: seeking, playing, following it in the plots, jumping a stroke.
-import { lastAtOrBefore } from './session.js';
+import { lastAtOrBefore } from './outing.js';
 import { renderDisplay } from './display.js';
 import { followOverview, renderCycle, winAround } from './plots.js';
 import { $, S } from './state.js';
@@ -25,10 +25,10 @@ export function follow(fromClick) {
   renderDisplay();
 }
 
-// the session time sits centred under the slider's dot, kept inside the slider's ends;
+// the outing time sits centred under the slider's dot, kept inside the slider's ends;
 // placed again whenever the slider changes width (panel resized)
 export function placeClock() {
-  if (!S.sess) return;
+  if (!S.outing) return;
   const ck = $('clock'), w = ck.parentElement.clientWidth, cw = ck.offsetWidth;
   const x = 8 + Math.min(1, S.at / Math.max(1, S.t1 - S.t0)) * (w - 16); // the dot's centre (16 px thumb)
   ck.style.left = Math.max(0, Math.min(w - cw, x - cw / 2)) + 'px';

@@ -1,4 +1,4 @@
-// Loads a recorded session and works out everything the dashboard shows:
+// Loads a recorded outing and works out everything the dashboard shows:
 // the stroke detector replayed over the motion data (with a trace of its
 // inner signals), the app's speed and distance replayed over the GPS fixes,
 // and an offline reference rate. No DOM here, so it runs in Node tests too.
@@ -65,7 +65,7 @@ export function parseGps(text) {
   return fixes;
 }
 
-// Only plain values from session.json, so nothing odd travels further.
+// Only plain values from outing.json, so nothing odd travels further.
 export function parseMeta(text) {
   let j = {};
   try { j = JSON.parse(text); } catch (e) { return {}; }
@@ -75,7 +75,7 @@ export function parseMeta(text) {
   return { id: str(j.id), startedAt: str(j.startedAt), endedAt: str(j.endedAt), ua: str(j.ua), source: str(j.source), strokes: nr(j.strokes), distance_m: nr(j.distance_m) };
 }
 
-// Picks motion/gps/session files out of a list of { name, text() } by name or header.
+// Picks motion/gps/outing files out of a list of { name, text() } by name or header.
 export async function readFiles(files) {
   const s = { motion: null, gps: null, meta: {}, name: '' };
   for (const f of files) {
@@ -89,7 +89,7 @@ export async function readFiles(files) {
     if (!s.name) s.name = name.replace(/-(motion|gps)\.csv$/i, '');
   }
   if (!s.motion) throw new Error('No motion.csv found');
-  if (s.motion.n < 2) throw new Error('This session has no motion data to show');
+  if (s.motion.n < 2) throw new Error('This outing has no motion data to show');
   if (!s.gps) s.gps = [];
   return s;
 }
@@ -110,7 +110,7 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     if (hasLin && Number.isFinite(m.lx[i])) { s.lx = m.lx[i]; s.ly = m.ly[i]; s.lz = m.lz[i]; }
     const hit = d.push(s);
     if (hit !== null) {
-      // the catch detector can count several at once (at the start of a session)
+      // the catch detector can count several at once (at the start of an outing)
       const hits = d.added && d.added.length ? d.added : [hit];
       for (const h of hits) { strokes.push(h); rates.push(NaN); }
       rates[rates.length - 1] = d.rate(s.t) ?? NaN;
@@ -282,8 +282,8 @@ function rowingRate(strokes, i0, i1, maxGap = 6000) {
 }
 const firstAtOrAfter = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; };
 
-// Whole-session numbers, like a rowing computer's summary.
-export function sessionStats(strokes, sp, t0, t1) {
+// Whole-outing numbers, like a rowing computer's summary.
+export function outingStats(strokes, sp, t0, t1) {
   const sec = (t1 - t0) / 1000, dist = distAt(sp, t1) - distAt(sp, t0), n = strokes.length;
   return { sec, dist, strokes: n, split: dist >= 10 ? sec * 500 / dist : NaN, rate: rowingRate(strokes, 0, n), mPerStroke: n ? dist / n : NaN };
 }

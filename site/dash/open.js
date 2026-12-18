@@ -1,12 +1,12 @@
-// Opening a session (a file, the example, or this browser's recordings), the home list,
-// the sessions menu under the date, and routing between the home list and a session.
+// Opening an outing (a file, the example, or this browser's recordings), the home list,
+// the outings menu under the date, and routing between the home list and an outing.
 import { fileId, keepFile, listFiles, getFile, forgetFile } from './files.js';
-import { sessionStats, readFiles, runDetector, replaySpeed, referenceRate, score, strokePhases } from './session.js';
+import { outingStats, readFiles, runDetector, replaySpeed, referenceRate, score, strokePhases } from './outing.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
 import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js';
 import { when, totals } from '../js/format.js';
-import { listSessions, sessionFiles, deleteSession } from '../js/recorder.js';
+import { listOutings, outingFiles, deleteOuting } from '../js/recorder.js';
 import { refreshTuned } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
@@ -26,23 +26,23 @@ export const toast = (t, ms = 4000) => {
 };
 export const tick = () => new Promise((r) => setTimeout(r, 30));
 
-// A session file downloaded from here (or from the app's old Save button): one .parquet.
+// An outing file downloaded from here (or from the app's old Save button): one .parquet.
 // Unless it is the example, it is kept in this browser and listed with the
-// recorded sessions, and gets an address (?file=…) that Back and reload return to.
+// recorded outings, and gets an address (?file=…) that Back and reload return to.
 export async function openFile(list, opts = {}) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
-  if (!f) { toast('That is not a session .parquet. Open one downloaded from this dashboard.'); return; }
+  if (!f) { toast('That is not an outing .parquet. Open one downloaded from this dashboard.'); return; }
   try {
     const n = navSeq;
     status('Reading…'); await tick();
-    const { parquetSessionFiles } = await import('../js/parquet.js');
-    const files = await parquetSessionFiles(f);
+    const { parquetOutingFiles } = await import('../js/parquet.js');
+    const files = await parquetOutingFiles(f);
     if (n !== navSeq) return; // Back while this was read
     if (opts.example || opts.pub) { await loadFiles(files, opts); return; }
     const id = fileId(f);
     if (!(await loadFiles(files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
-    const st = sessionStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-    keepFile(f, { startedAt: S.sess.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, strokes: st.strokes, motion: S.sess.motion.n })
+    const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+    keepFile(f, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, strokes: st.strokes, motion: S.outing.motion.n })
       .catch((e) => console.warn('Could not keep the file in this browser', e));
   } catch (e) {
     console.error(e);
@@ -50,23 +50,23 @@ export async function openFile(list, opts = {}) {
   }
 }
 
-// The session's tables (from a .parquet, or from this browser's own recordings).
-// opts.query is what the address bar gets (?session=…, ?file=… or ?example), so a
-// reload opens the same session, and the browser's Back returns to the list.
+// The outing's tables (from a .parquet, or from this browser's own recordings).
+// opts.query is what the address bar gets (?outing=…, ?file=… or ?example), so a
+// reload opens the same outing, and the browser's Back returns to the list.
 // opts.fromAddress: opened because of the address (a reload, Back), so no new history entry.
 let navSeq = 0; // counts openings and returns to the list, so a slow read that was left behind stops
 async function loadFiles(files, opts = {}) {
   const n = ++navSeq;
   try {
     status('Reading…'); await tick();
-    const sess = await readFiles(files);
-    if (n !== navSeq) return false; // Back (or another session) while this was read
-    if (opts.example || sess.meta?.source === 'example' || sess.meta?.id === 'example') sess.example = true;
-    S.key = opts.key || (sess.example ? 'example' : null);
+    const outing = await readFiles(files);
+    if (n !== navSeq) return false; // Back (or another outing) while this was read
+    if (opts.example || outing.meta?.source === 'example' || outing.meta?.id === 'example') outing.example = true;
+    S.key = opts.key || (outing.example ? 'example' : null);
     S.files = files;
     const url = location.pathname + (opts.query || '') + location.hash;
     if (opts.fromAddress) history.replaceState(null, '', url); else history.pushState(null, '', url);
-    await open(sess);
+    await open(outing);
     return true;
   } catch (e) {
     console.error(e);
@@ -75,12 +75,12 @@ async function loadFiles(files, opts = {}) {
   }
 }
 
-// Back to the list of sessions (the browser's Back, from a session).
+// Back to the list of outings (the browser's Back, from an outing).
 function showHome() {
   navSeq++;
   status('');
   setPlay(false);
-  S.sess = null; S.key = null; S.files = null;
+  S.outing = null; S.key = null; S.files = null;
   if (S.map) { S.map.remove(); S.map = null; S.mapReady = false; }
   for (const id of ['dash', 'tabs', 'save', 'pick', 'stats']) $(id).hidden = true;
   $('empty').hidden = false;
@@ -88,9 +88,9 @@ function showHome() {
   renderHome();
 }
 
-async function open(sess) {
-  S.sess = sess;
-  const m = sess.motion;
+async function open(outing) {
+  S.outing = outing;
+  const m = outing.motion;
   S.t0 = m.t[0]; S.t1 = m.t[m.n - 1];
   S.xs = Float64Array.from(m.t, (t) => (t - S.t0) / 1000);
   S.at = 0;
@@ -98,7 +98,7 @@ async function open(sess) {
   $('scrub').max = (S.t1 - S.t0) / 1000;
   status('Running stroke detectors…'); await tick();
   S.old = runDetector(OldDetector, m);
-  S.speed = replaySpeed(sess.gps, S.t0, S.t1);
+  S.speed = replaySpeed(outing.gps, S.t0, S.t1);
   const base = runDetector(StrokeDetector, m, DEFAULTS, { linear: true });
   S.ref = referenceRate(m.t, base.x);
   S.base = score(base, S.ref, S.speed.dist[S.speed.dist.length - 1]);
@@ -121,11 +121,11 @@ async function open(sess) {
 }
 
 function showMeta() {
-  const { meta, gps, motion, name } = S.sess;
+  const { meta, gps, motion, name } = S.outing;
   const start = meta.startedAt ? new Date(meta.startedAt) : new Date(S.t0);
   const el = $('meta'); el.textContent = '';
   const b = document.createElement('b');
-  b.textContent = S.sess.example ? 'Example session'
+  b.textContent = S.outing.example ? 'Example outing'
     : String(S.key).startsWith('pub:') ? 'Published outing'
     : meta.id === 'anonymized' ? 'Anonymized outing'
     : when(start, { year: true }) || name;
@@ -137,7 +137,7 @@ function showMeta() {
 }
 
 // opening files
-// The date in the top bar is a menu of sessions: this browser's, newest first, then
+// The date in the top bar is a menu of outings: this browser's, newest first, then
 // the example, then a file. A file can also be dropped anywhere on the page.
 export const openMenu = $('open-menu');
 export function setOpenMenu(open) {
@@ -145,7 +145,7 @@ export function setOpenMenu(open) {
   if (open) fillOpenMenu();
 }
 async function fillOpenMenu() {
-  const { rec: list, kept } = await sessionsHere();
+  const { rec: list, kept } = await outingsHere();
   const box = $('open-list'), ex = $('open-example'); box.textContent = ''; ex.textContent = '';
   const item = (title, sub, current, fn, to = box, file) => {
     const b = document.createElement('button'); b.type = 'button';
@@ -157,19 +157,19 @@ async function fillOpenMenu() {
   };
   const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
   if (list.length || kept.length) head('In this browser');
-  for (const x of list) item(when(new Date(x.startedAt)), sessionLine(x), S.key === x.id, () => openDevice(x));
+  for (const x of list) item(when(new Date(x.startedAt)), outingLine(x), S.key === x.id, () => openDevice(x));
   for (const x of kept) item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id), box, x.name);
-  if (exampleOk) item('Example session', null, S.key === 'example', openExample, ex);
+  if (exampleOk) item('Example outing', null, S.key === 'example', openExample, ex);
 }
 
-// Sessions in this browser: recorded with strokerate.app on this device, and
+// Outings in this browser: recorded with strokerate.app on this device, and
 // .parquet files opened here before. The home screen lists them, then the example.
-const sessionLine = (x) => (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000 }) : 'not finished') || '0:00';
+const outingLine = (x) => (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000 }) : 'not finished') || '0:00';
 const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
 const keptLine = (x) => totals({ distance_m: x.distance_m, sec: x.sec });
-async function sessionsHere() {
+async function outingsHere() {
   let rec = [], kept = [];
-  try { rec = await listSessions(); } catch (e) {}
+  try { rec = await listOutings(); } catch (e) {}
   try { kept = await listFiles(); } catch (e) {}
   return { rec, kept };
 }
@@ -177,9 +177,9 @@ async function openDevice(x, opts = {}) {
   setPlay(false);
   const n = navSeq;
   status('Reading…');
-  const files = await sessionFiles(x);
+  const files = await outingFiles(x);
   if (n !== navSeq) return;
-  loadFiles(files, { ...opts, query: '?session=' + encodeURIComponent(x.id), key: x.id });
+  loadFiles(files, { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id });
 }
 async function openKept(id, opts = {}) {
   setPlay(false);
@@ -190,8 +190,8 @@ async function openKept(id, opts = {}) {
 }
 let armed = null; // a Delete tapped once: tap again to delete
 async function renderHome() {
-  const { rec, kept } = await sessionsHere();
-  const ul = $('session-list'); ul.textContent = '';
+  const { rec, kept } = await outingsHere();
+  const ul = $('outing-list'); ul.textContent = '';
   $('list-head').hidden = !(rec.length || kept.length);
   const row = (title, sub, view, del, file) => {
     const li = document.createElement('li');
@@ -213,14 +213,14 @@ async function renderHome() {
     v.onclick = () => view();
     li.append(v); ul.append(li);
   };
-  for (const x of rec) row(when(new Date(x.startedAt)), sessionLine(x), () => openDevice(x), { id: x.id, fn: () => deleteSession(x.id) });
+  for (const x of rec) row(when(new Date(x.startedAt)), outingLine(x), () => openDevice(x), { id: x.id, fn: () => deleteOuting(x.id) });
   for (const x of kept) row(keptTitle(x), keptLine(x), () => openKept(x.id), { id: x.id, fn: () => forgetFile(x.id) }, x.name);
-  if (exampleOk) row('Example session', '11.88 km · 1:11:10 · 2:59.8 /500m', openExample, null, 'A real outing on the water, to try the dashboard');
+  if (exampleOk) row('Example outing', '11.88 km · 1:11:10 · 2:59.8 /500m', openExample, null, 'A real outing on the water, to try the dashboard');
 }
 
-// The example session, published with the site: always on offer, also offline
+// The example outing, published with the site: always on offer, also offline
 // once fetched (the browser's cache). Its row hides if the file isn't there.
-const EXAMPLE_URL = '../public/example-session.parquet';
+const EXAMPLE_URL = '../public/example-outing.parquet';
 let exampleOk = false;
 async function openExample(opts = {}) {
   setPlay(false);
@@ -250,21 +250,21 @@ async function openPublished(id, opts = {}) {
     if (opts.fromAddress) showHome();
   }
 }
-fetch(EXAMPLE_URL, { method: 'HEAD' }).then((r) => { exampleOk = r.ok; if (!S.sess) renderHome(); }, () => {});
+fetch(EXAMPLE_URL, { method: 'HEAD' }).then((r) => { exampleOk = r.ok; if (!S.outing) renderHome(); }, () => {});
 
-// The address says what is open: ?session=<id> (the app's View button), ?file=<id>,
+// The address says what is open: ?outing=<id> (the app's View button), ?file=<id>,
 // ?example, ?pub=<id> (a published outing), or nothing for the list. Read on load and on the browser's Back and Forward.
 export async function route() {
   const q = new URLSearchParams(location.search);
-  const want = q.has('example') ? 'example' : q.has('pub') ? 'pub:' + q.get('pub') : q.has('session') ? q.get('session') : q.has('file') ? 'file:' + q.get('file') : null;
-  if (S.sess && want === S.key) return; // only the tab (#…) changed
+  const want = q.has('example') ? 'example' : q.has('pub') ? 'pub:' + q.get('pub') : q.has('outing') ? q.get('outing') : q.has('file') ? 'file:' + q.get('file') : null;
+  if (S.outing && want === S.key) return; // only the tab (#…) changed
   const opts = { fromAddress: true };
   if (want === null) return showHome();
   if (want === 'example') return openExample(opts);
   if (q.has('pub')) return openPublished(q.get('pub'), opts);
   if (q.has('file')) return openKept(q.get('file'), opts);
-  const x = (await sessionsHere()).rec.find((s) => s.id === want);
+  const x = (await outingsHere()).rec.find((s) => s.id === want);
   if (x) return openDevice(x, opts);
-  toast('That session is not in this browser. Sessions stay on the phone they were rowed with.', 8000);
+  toast('That outing is not in this browser. Outings stay on the phone they were rowed with.', 8000);
   showHome();
 }

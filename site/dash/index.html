@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Session dashboard · strokerate.app</title>
+<title>Outing dashboard · strokerate.app</title>
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex">
-<meta name="description" content="Look back at a rowing session from strokerate.app: map, stroke rate, split and every stroke.">
+<meta name="description" content="Look back at a rowing outing from strokerate.app: map, stroke rate, split and every stroke.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="strokerate.app">
-<meta property="og:title" content="Session dashboard · strokerate.app">
-<meta property="og:description" content="Look back at a rowing session from strokerate.app: map, stroke rate, split and every stroke.">
+<meta property="og:title" content="Outing dashboard · strokerate.app">
+<meta property="og:description" content="Look back at a rowing outing from strokerate.app: map, stroke rate, split and every stroke.">
 <meta property="og:url" content="https://strokerate.app/dash/">
 <meta property="og:image" content="https://strokerate.app/share.png">
 <meta property="og:image:width" content="1200">
@@ -33,7 +33,7 @@
     <button type="button" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">strokerate.app <span>/ dash</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="menu" id="menu" hidden>
       <nav class="tabs" id="tabs" role="tablist" hidden>
-        <a role="tab" id="t-session" href="#session" aria-controls="tab-session" aria-selected="true">Session<small>Map, timeline and what the app showed</small></a>
+        <a role="tab" id="t-outing" href="#outing" aria-controls="tab-outing" aria-selected="true">Outing<small>Map, timeline and what the app showed</small></a>
         <a role="tab" id="t-strokes" href="#strokes" aria-controls="tab-strokes" aria-selected="false">Stroke detection<small>Tune the detector against a reference</small></a>
       </nav>
       <a class="mi" href="../">Go to strokerate.app</a>
@@ -42,18 +42,18 @@
   </div>
   <div class="summary">
     <div class="dd pick" id="pick" hidden>
-      <button id="open" type="button" title="Open another session" aria-haspopup="true" aria-expanded="false" aria-controls="open-menu"><span id="meta"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button id="open" type="button" title="Open another outing" aria-haspopup="true" aria-expanded="false" aria-controls="open-menu"><span id="meta"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="menu pick-menu" id="open-menu" hidden>
         <div id="open-list"></div>
-        <button type="button" class="mi" id="open-file">Open a session .parquet…<small>Or drop one anywhere on this page</small></button>
+        <button type="button" class="mi" id="open-file">Open an outing .parquet…<small>Or drop one anywhere on this page</small></button>
         <div id="open-example"></div>
       </div>
     </div>
     <div class="stats" id="stats" hidden></div>
     <div class="dd save" id="save" hidden>
-      <button id="parquet" type="button" class="icon" title="Download this session" aria-label="Download" aria-haspopup="true" aria-expanded="false" aria-controls="save-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
+      <button id="parquet" type="button" class="icon" title="Download this outing" aria-label="Download" aria-haspopup="true" aria-expanded="false" aria-controls="save-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
       <div class="menu" id="save-menu" hidden>
-        <button type="button" data-get="parquet">Session .parquet<small>Every sample and GPS fix, one GeoParquet file</small></button>
+        <button type="button" data-get="parquet">Outing .parquet<small>Every sample and GPS fix, one GeoParquet file</small></button>
         <button type="button" data-get="anon">Anonymized .parquet<small>The same, moved to Null Island on 1 Jan 1970</small></button>
         <button type="button" data-get="strokes">Per stroke (.csv)<small>One row per stroke, for a spreadsheet</small></button>
         <button type="button" data-get="pieces">Per 500 m (.csv)<small>One row per 500 m, for a spreadsheet</small></button>
@@ -81,23 +81,23 @@
 </header>
 
 <section id="empty">
-  <h1>Session dashboard</h1>
-  <p>Look at a recorded session: the GPS track, the accelerometer, what strokerate.app showed, and how the stroke detector reads it. Everything stays in this browser.</p>
+  <h1>Outing dashboard</h1>
+  <p>Look at a recorded outing: the GPS track, the accelerometer, what strokerate.app showed, and how the stroke detector reads it. Everything stays in this browser.</p>
   <div class="drop" id="drop" tabindex="0">
-    <b>Open a session .parquet</b><br>
+    <b>Open an outing .parquet</b><br>
     <span class="hint">Tap to choose one, or drop it here</span>
   </div>
-  <p class="hint list-head" id="list-head" hidden>Sessions in this browser</p>
-  <ul id="session-list" class="sessions-list"></ul>
+  <p class="hint list-head" id="list-head" hidden>Outings in this browser</p>
+  <ul id="outing-list" class="outings-list"></ul>
 </section>
 
 <div id="dash" hidden>
-  <section class="tab" id="tab-session" aria-labelledby="t-session">
+  <section class="tab" id="tab-outing" aria-labelledby="t-outing">
     <aside>
     <div class="card c-display">
-      <div class="card-head"><h2>The app <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="The real app, fed with this session. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colors."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
+      <div class="card-head"><h2>The app <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="The real app, fed with this outing. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colors."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
       <div class="frame" id="frame" data-orient="portrait">
-        <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this session" tabindex="-1"></iframe>
+        <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this outing" tabindex="-1"></iframe>
       </div>
     </div>
     </aside>
@@ -119,7 +119,7 @@
         </div>
         <div class="table-wrap" data-t="raw" hidden><table class="sum pieces raw"><thead><tr><th title="Time since Start (m:ss.s)">Time</th><th title="Acceleration along the phone’s x axis (across the screen), without gravity, m/s²">ax</th><th title="Acceleration along the phone’s y axis (up the screen), without gravity, m/s²">ay</th><th title="Acceleration along the phone’s z axis (out of the screen), without gravity, m/s²">az</th><th title="Acceleration along x including gravity, m/s²">gx</th><th title="Acceleration along y including gravity, m/s²">gy</th><th title="Acceleration along z including gravity, m/s²">gz</th><th title="GPS latitude (degrees), on rows with a GPS fix">Lat</th><th title="GPS longitude (degrees), on rows with a GPS fix">Lon</th><th title="GPS accuracy: the radius in meters the phone reports for this fix">Acc. m</th><th title="Speed the GPS itself reports for this fix, m/s">GPS m/s</th></tr></thead><tbody id="raw-rows"></tbody></table></div>
         <div class="table-wrap" data-t="strokes"><table class="sum pieces"><thead><tr><th title="Stroke number, as counted by the stroke detector">Stroke</th><th title="Time since Start when the stroke was counted">Time</th><th title="Stroke rate the app showed at this stroke, spm">Rate</th><th title="Split the app showed at this stroke, per 500 m">Split</th><th title="GPS distance since Start at this stroke">Distance m</th><th title="GPS distance since the previous stroke">m/stroke</th><th title="Drive time: catch to release, estimated from the boat’s acceleration">Drive s</th><th title="Recovery time: release to the next catch, estimated from the boat’s acceleration">Recovery s</th><th title="Recovery time divided by drive time, as 1 : x">Drive : recovery</th></tr></thead><tbody id="stroke-rows"></tbody></table></div>
-        <div class="table-wrap" data-t="pieces" hidden><table class="sum pieces"><thead><tr><th title="The 500 m stretch of the session">Distance</th><th title="Time this 500 m took">Elapsed</th><th title="Time per 500 m over this stretch">Split</th><th title="Average stroke rate over this stretch, leaving out rests (gaps over 6 s), spm">Rate</th><th title="Strokes counted in this stretch">Strokes</th><th title="Distance per stroke over this stretch">m/stroke</th><th title="Median drive time in this stretch, estimated from the boat’s acceleration">Drive s</th><th title="Median recovery : drive ratio in this stretch, as 1 : x">Drive : recovery</th></tr></thead><tbody id="pieces"></tbody></table></div>
+        <div class="table-wrap" data-t="pieces" hidden><table class="sum pieces"><thead><tr><th title="The 500 m stretch of the outing">Distance</th><th title="Time this 500 m took">Elapsed</th><th title="Time per 500 m over this stretch">Split</th><th title="Average stroke rate over this stretch, leaving out rests (gaps over 6 s), spm">Rate</th><th title="Strokes counted in this stretch">Strokes</th><th title="Distance per stroke over this stretch">m/stroke</th><th title="Median drive time in this stretch, estimated from the boat’s acceleration">Drive s</th><th title="Median recovery : drive ratio in this stretch, as 1 : x">Drive : recovery</th></tr></thead><tbody id="pieces"></tbody></table></div>
       </div>
     </div>
     <div class="right">
@@ -149,7 +149,7 @@
     <div class="gutter g-row" id="g-dock" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" tabindex="0" title="Drag to resize · double-click to reset"></div>
     <div class="card dock">
       <div class="c-over" data-fill>
-        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag to move the playhead · Ctrl + scroll to zoom</span><span class="touch">Tap or drag to move the playhead · pinch to zoom</span></span><button type="button" id="ov-reset" hidden>Whole session</button></div>
+        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag to move the playhead · Ctrl + scroll to zoom</span><span class="touch">Tap or drag to move the playhead · pinch to zoom</span></span><button type="button" id="ov-reset" hidden>Whole outing</button></div>
         <div id="overview"></div>
         <div class="ov-read"><button type="button" class="k-rate" id="ov-k-rate" aria-pressed="true" title="Hide or show the line">Stroke rate: <b id="ov-rate">--</b> spm</button><button type="button" class="k-split" id="ov-k-split" aria-pressed="true" title="Hide or show the line">Split: <b id="ov-split">-:--.-</b> /500m</button></div>
       </div>
@@ -163,7 +163,7 @@
         <thead><tr><th></th><th>Strokes</th><th>m/stroke</th><th title="Share of 5 s points where the displayed rate is within 1.5 spm of the offline reference">±1.5 spm</th><th title="Share of counted strokes that fall within 0.35 s of the catch, as found afterwards with hindsight">At catch</th></tr></thead>
         <tbody id="sum"></tbody>
       </table>
-      <p class="note">±1.5 spm: share of the session where the rate is within 1.5 spm of the reference (see the plot). m/stroke uses the GPS distance; joost's SpeedCoach sessions run 9.0–10.6 m/stroke. At catch: share of the counted strokes that land on the catch (within 0.35 s of it, as found afterwards). A detector that counts at a consistent moment scores near 100%.</p>
+      <p class="note">±1.5 spm: share of the outing where the rate is within 1.5 spm of the reference (see the plot). m/stroke uses the GPS distance; joost's SpeedCoach outings run 9.0–10.6 m/stroke. At catch: share of the counted strokes that land on the catch (within 0.35 s of it, as found afterwards). A detector that counts at a consistent moment scores near 100%.</p>
     </div>
 
     <div class="card c-tune">
@@ -191,7 +191,7 @@
         <span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span>
       </div>
       <div id="compare"></div>
-      <p class="note">All three are stroke rates in spm. <b>Detector with these settings</b> counts single strokes with the detector and sliders on the left; the display and the Session tab replay it. The app on the phone still counts at the peak (PR 12). <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p>
+      <p class="note">All three are stroke rates in spm. <b>Detector with these settings</b> counts single strokes with the detector and sliders on the left; the display and the Outing tab replay it. The app on the phone still counts at the peak (PR 12). <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p>
     </div>
 
     <div class="card c-detail">

@@ -46,7 +46,7 @@ test('formats', () => {
   assert.equal(clock(65), '1:05');
 });
 
-test('average split over the session', () => {
+test('average split over the outing', () => {
   assert.equal(split(avgSplitSeconds(250, 1000)), '2:05.0');
   assert.equal(avgSplitSeconds(5, 8), null);
   assert.equal(avgSplitSeconds(0, 0), null);

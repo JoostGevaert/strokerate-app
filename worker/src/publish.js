@@ -82,7 +82,7 @@ async function updateIndex(env, change) {
 // What the list shows about an outing, from the file's own outing info.
 function summary(id, md, bytes, env) {
   let s = {};
-  try { s = JSON.parse(md.key_value_metadata.find((x) => x.key === 'strokerate').value).session || {}; } catch (e) {}
+  try { s = JSON.parse(md.key_value_metadata.find((x) => x.key === 'strokerate').value); s = s.outing || s.session || {}; } catch (e) {}
   const sec = (Date.parse(s.endedAt) - Date.parse(s.startedAt)) / 1000;
   return {
     id,

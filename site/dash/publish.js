@@ -30,7 +30,7 @@ let busy = false;
 // Called whenever an outing opens: shows the button (not for the example or a
 // published outing opened by its link) and whether this one is published.
 export async function showPublish() {
-  const own = S.sess && !S.sess.example && !String(S.key || '').startsWith('pub:');
+  const own = S.outing && !S.outing.example && !String(S.key || '').startsWith('pub:');
   btn.hidden = !own || !enabled();
   pub = null;
   if (own && S.key) { try { pub = (await getPublished(S.key)) || null; } catch (e) {} }
@@ -130,7 +130,7 @@ async function call(method, path, { body, token, check } = {}) {
 }
 
 async function publish(listed, check) {
-  if (busy || !S.sess || !S.key) return;
+  if (busy || !S.outing || !S.key) return;
   busy = true;
   const key = S.key;
   try {

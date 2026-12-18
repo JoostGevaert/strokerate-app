@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { anonymize, anonymityProblems, anonymizedParquetFile } from '../site/js/anonymize.js';
-import { sessionParquet, parquetSessionFiles } from '../site/js/parquet.js';
+import { outingParquet, parquetOutingFiles } from '../site/js/parquet.js';
 import { parquetMetadata } from '../site/vendor/hyparquet/hyparquet.js';
-import { readFiles } from '../site/dash/session.js';
+import { readFiles } from '../site/dash/outing.js';
 
 const T0 = Date.parse('2026-12-16T10:00:00Z');
 const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
@@ -49,8 +49,8 @@ test('outing info keeps only start, end, strokes, distance and the phone type', 
 });
 
 test('anonymityProblems passes an anonymized file and names what is wrong with a full one', () => {
-  assert.deepEqual(anonymityProblems(parquetMetadata(sessionParquet(anonymize({ motion, gps, meta })))), []);
-  const bad = anonymityProblems(parquetMetadata(sessionParquet({ motion, gps, meta })));
+  assert.deepEqual(anonymityProblems(parquetMetadata(outingParquet(anonymize({ motion, gps, meta })))), []);
+  const bad = anonymityProblems(parquetMetadata(outingParquet({ motion, gps, meta })));
   for (const p of ['not marked anonymized', 'time is not near 1 Jan 1970', 'gps_fix_time is not near 1 Jan 1970', 'lat is not near Null Island', 'lon is not near Null Island', 'altitude_m is not empty', 'geo bbox is not near Null Island', 'outing info names the phone']) {
     assert.ok(bad.includes(p), p + ' in ' + bad.join('; '));
   }
@@ -60,7 +60,7 @@ test('the anonymized .parquet opens in the dashboard like any outing', async () 
   const files = [{ name: 'x-motion.csv', text: async () => motion }, { name: 'x-gps.csv', text: async () => gps }, { name: 'x-outing.json', text: async () => JSON.stringify(meta) }];
   const f = await anonymizedParquetFile(files);
   assert.equal(f.name, 'strokerate-anonymized.parquet');
-  const sess = await readFiles(await parquetSessionFiles(f));
+  const sess = await readFiles(await parquetOutingFiles(f));
   assert.equal(sess.motion.n, 900);
   assert.equal(sess.gps.length, 15);
   assert.equal(sess.meta.id, 'anonymized');

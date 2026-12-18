@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle } from '../worker/src/publish.js';
-import { sessionParquet } from '../site/js/parquet.js';
+import { outingParquet } from '../site/js/parquet.js';
 import { anonymize } from '../site/js/anonymize.js';
 
 const T0 = Date.parse('2026-12-16T10:00:00Z');
@@ -11,8 +11,8 @@ const GPS_HEAD = 't_ms,recv_ms,lat,lon,accuracy_m,altitude_m,altitude_accuracy_m
 const motion = MOTION_HEAD + '\n' + Array.from({ length: 600 }, (_, i) => `${(T0 + i * 16.7).toFixed(1)},16.7,0.1,0.2,0.3,-4.3,7.2,6.1,1,2,3`).join('\n') + '\n';
 const gps = GPS_HEAD + '\n' + Array.from({ length: 10 }, (_, i) => `${T0 + i * 1000},${T0 + i * 1000 + 5},${52 + i * 1e-4},${4.5 + i * 1e-4},4,-1.5,3,3.9,45`).join('\n') + '\n';
 const meta = { id: '2026-12-16T10:00:00.000Z', startedAt: '2026-12-16T10:00:00.000Z', endedAt: '2026-12-16T10:00:10.000Z', ua: 'Mozilla/5.0 (Linux; Android 10; SM-G973F)', strokes: 3, distance_m: 120 };
-const full = () => sessionParquet({ motion, gps, meta });
-const anon = () => sessionParquet(anonymize({ motion, gps, meta }));
+const full = () => outingParquet({ motion, gps, meta });
+const anon = () => outingParquet(anonymize({ motion, gps, meta }));
 
 function bucket() {
   const objs = new Map();
