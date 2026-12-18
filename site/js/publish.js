@@ -190,6 +190,7 @@ async function renderTurnstile(el, onToken) {
   if (widget !== null) { ts.reset(widget); return; }
   widget = ts.render(el, {
     sitekey: TURNSTILE_SITEKEY, theme: 'dark', action: 'publish',
+    appearance: 'interaction-only', // shows only when Cloudflare wants a click; usually nothing
     callback: (t) => onToken(t), 'expired-callback': () => onToken(''),
   });
 }
