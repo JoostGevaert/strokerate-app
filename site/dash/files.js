@@ -41,6 +41,21 @@ export async function listFiles() {
   return all.map(({ blob, ...x }) => x).sort((a, b) => (b.startedAt || b.addedAt).localeCompare(a.startedAt || a.addedAt));
 }
 
+// Files kept before the list showed the average split while rowing get it once.
+// Returns whether any changed.
+export async function addFileSplits() {
+  const all = (await req((await store('readonly')).getAll())).filter((x) => !('split_s' in x) && x.blob);
+  if (!all.length) return false;
+  const { parquetOutingFiles } = await import('../js/parquet.js');
+  const { avgSplitFromGps } = await import('../js/speed.js');
+  for (const x of all) {
+    let v = null;
+    try { v = avgSplitFromGps(await (await parquetOutingFiles(x.blob))[1].text()); } catch (e) {}
+    await req((await store('readwrite')).put({ ...x, split_s: v === null ? null : Math.round(v * 10) / 10 }));
+  }
+  return true;
+}
+
 export async function getFile(id) {
   const x = await req((await store('readonly')).get(id));
   return x ? new File([x.blob], x.name, { lastModified: x.lastModified }) : null;

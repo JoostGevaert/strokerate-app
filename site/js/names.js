@@ -20,16 +20,18 @@ function duration(sec) {
   return m >= 60 ? `${Math.floor(m / 60)}h${pad(m % 60)}m` : m ? `${m}m` : `${Math.floor(sec)}s`;
 }
 
-// info: { startedAt, endedAt or sec, boat, distance_m, split_s }; kind: 'outing', 'stroke' or '500m-split'.
+// info: { startedAt, endedAt or sec, boat, distance_m, split_s }; the split may
+// also come as split_s_per_500m or summary.split_s_per_500m (a file's or the Worker's info).; kind: 'outing', 'stroke' or '500m-split'.
 export function outingFileName(info = {}, kind = 'outing', { anon = false } = {}) {
   const sec = Number.isFinite(info.sec) ? info.sec : (Date.parse(info.endedAt) - Date.parse(info.startedAt)) / 1000;
   const m = info.distance_m;
+  const sp = [info.split_s, info.split_s_per_500m, info.summary?.split_s_per_500m].find((x) => Number.isFinite(x) && x > 0);
   const parts = [
     anon ? '' : stamp(info.startedAt || info.id),
     BOAT_CODES.includes(info.boat) ? info.boat : '',
     Number.isFinite(m) && m > 0 ? (m / 1000).toFixed(1) + 'km' : '',
     Number.isFinite(sec) && sec > 0 ? duration(sec) : '',
-    Number.isFinite(m) && m > 0 && sec > 0 ? (() => { const s = Math.floor(Number.isFinite(info.split_s) && info.split_s > 0 ? info.split_s : sec / (m / 500)); return s < 600 ? `${Math.floor(s / 60)}m${pad(s % 60)}split` : ''; })() : '',
+    Number.isFinite(m) && m > 0 && sec > 0 ? (() => { const s = Math.floor(sp ?? sec / (m / 500)); return s < 600 ? `${Math.floor(s / 60)}m${pad(s % 60)}split` : ''; })() : '',
     anon ? 'anonymized' : '',
     kind,
   ].filter(Boolean);
