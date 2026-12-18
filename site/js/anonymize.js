@@ -142,7 +142,7 @@ export async function anonymizedParquetFile(files) {
   // the summary from the outing as rowed (moving it to Null Island changes nothing in it)
   const summary = await (await import('./summary.js')).outingSummary({ motion, gps }).catch(() => null);
   const buf = outingParquet(anonymize({ motion, gps, meta: summary ? { ...meta, summary } : meta }));
-  return new File([buf], outingFileName(meta, 'outing', { anon: true }), { type: 'application/vnd.apache.parquet' });
+  return new File([buf], outingFileName(summary ? { ...meta, summary } : meta, 'outing', { anon: true }), { type: 'application/vnd.apache.parquet' });
 }
 
 // Checks an outing .parquet's metadata (hyparquet's parquetMetadata()) without
