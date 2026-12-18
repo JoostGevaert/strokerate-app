@@ -155,11 +155,11 @@ function drawBoat(ctx, code, right, base, style) {
   // the biggest font size up to `size` that fits `max` pixels
   const fit = (t, size, max) => { do ctx.font = `600 ${size}px ${NUM}`; while (ctx.measureText(t).width > max && --size > 20); return size; };
   if (style === 'label') {
-    // like the numbers, above the track: a small "Boat" label, then "1x Skiff"
+    // like the numbers, at the top of their column: a small "Boat" label, then "1x Skiff"
     ctx.textAlign = 'left';
-    ctx.font = `500 26px ${UI}`; ctx.fillStyle = GREY; ctx.fillText('Boat', 60, 84);
-    fit(name ? `${text} ${name}` : text, 64, 470); ctx.fillStyle = YELLOW;
-    ctx.fillText(name ? `${text} ${name}` : text, 60, 140);
+    ctx.font = `500 26px ${UI}`; ctx.fillStyle = GREY; ctx.fillText('Boat', 600, 58);
+    fit(name ? `${text} ${name}` : text, 64, 540); ctx.fillStyle = YELLOW;
+    ctx.fillText(name ? `${text} ${name}` : text, 600, 114);
   } else if (style === 'pill') {
     // an outlined pill: "1x · Skiff"
     const t = name ? `${text} · ${name}` : text;
@@ -180,9 +180,9 @@ export const BOAT_STYLES = ['label', 'pill', 'name'];
 const LAYOUTS = {
   // A: the track on the left, six numbers on the right.
   track(ctx, pts, n, boat, opts) {
-    const under = boat && opts.boatStyle === 'label'; // the boat above the track
-    drawTrack(ctx, pts, under ? { x: 60, y: 190, w: 470, h: 390 } : { x: 60, y: 60, w: 470, h: 510 }, { width: 7 });
-    brand(ctx, 600, 104, 52);
+    const left = opts.boatStyle === 'label'; // the logo above the track, the boat above the numbers
+    drawTrack(ctx, pts, left ? { x: 60, y: 170, w: 470, h: 400 } : { x: 60, y: 60, w: 470, h: 510 }, { width: 7 });
+    brand(ctx, left ? 60 : 600, 104, 52);
     drawBoat(ctx, boat, 1140, 100, opts.boatStyle);
     const cols = [600, 880], rows = [262, 412, 562];
     const s = [
