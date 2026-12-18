@@ -148,7 +148,8 @@ const CSS = `
 .pub-dialog button { font: 600 15px "Barlow", system-ui, sans-serif; padding: 8px 16px; border-radius: 8px; cursor: pointer; border: 1px solid #2c3010; background: none; color: #f4f7e0; }
 .pub-dialog button.pub-go { background: #eaff00; color: #000; border-color: #eaff00; font-weight: 700; }
 .pub-dialog button:disabled { opacity: .45; cursor: default; }
-.pub-dialog .pub-boat:empty { display: none; }
+.pub-dialog .pub-boat:empty, .pub-dialog .pub-wait:empty { display: none; }
+.pub-dialog .pub-wait { margin: 10px 0 0; text-align: right; }
 .pub-dialog .pub-boat { margin: 12px 0 4px; }
 .pub-dialog .pub-boat p { margin: 0 0 6px; font-weight: 600; }
 .pub-dialog .pub-boats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -171,6 +172,7 @@ function dialog() {
     <p class="pub-hint">You publish it under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: anyone may use it, crediting strokerate.app contributors. You can unpublish it from this browser later, but copies people already downloaded stay theirs.</p>
     <div class="pub-boat"></div>
     <div class="pub-check"></div>
+    <p class="pub-hint pub-wait" aria-live="polite"></p>
     <div class="pub-buttons"><button type="button" class="pub-cancel">Cancel</button><button type="button" class="pub-go">Publish</button></div>`;
   document.body.append(dlg);
   return dlg;
@@ -181,9 +183,18 @@ export function askPublish(listed, { boat = null } = {}) {
   d.querySelector('.pub-where').textContent = listed
     ? 'It is listed in the open data catalog, where anyone can find, download and analyze it.'
     : 'It is not listed anywhere. Anyone with the link can open it, so share the link only with people you want to.';
-  go.textContent = listed ? 'Publish' : 'Make link';
-  let token = '', pick = boat;
-  const ready = () => { go.disabled = !pick || (Boolean(CHECK_KEY) && !token); };
+  const label = listed ? 'Publish' : 'Make link';
+  let token = '', pick = boat, failed = '';
+  // Publish waits for the boat and for Cloudflare's check that this is a person
+  // (it runs by itself, usually in a few seconds); the line above the buttons says which.
+  const ready = () => {
+    const checking = Boolean(CHECK_KEY) && !token;
+    go.disabled = !pick || checking;
+    go.textContent = checking && !failed ? 'Checking…' : label;
+    d.querySelector('.pub-wait').textContent = failed ? 'The check that you are a person did not work: ' + failed + ' Cancel and try again.'
+      : checking ? 'Checking that you are a person (Cloudflare). This takes a few seconds.'
+      : !pick ? 'Pick the boat to publish.' : '';
+  };
   // an outing recorded before boats existed: which boat was it?
   const box = d.querySelector('.pub-boat'); box.textContent = '';
   if (!boat) {
@@ -205,7 +216,10 @@ export function askPublish(listed, { boat = null } = {}) {
     d.querySelector('.pub-cancel').onclick = () => done(null);
     d.oncancel = () => done(null);
     d.showModal();
-    if (CHECK_KEY) renderTurnstile(d.querySelector('.pub-check'), (t) => { token = t; ready(); });
+    if (CHECK_KEY) {
+      renderTurnstile(d.querySelector('.pub-check'), (t) => { token = t; failed = ''; ready(); }, (why) => { token = ''; failed = why; ready(); })
+        .catch((e) => { failed = e.message; ready(); });
+    }
   });
 }
 function loadTurnstile() {
@@ -217,12 +231,18 @@ function loadTurnstile() {
     document.head.append(s);
   });
 }
-async function renderTurnstile(el, onToken) {
+// The widget is made once and reset for each later dialog, so its callbacks go
+// through `on`, which each dialog points at itself.
+const on = { token: () => {}, fail: () => {} };
+async function renderTurnstile(el, onToken, onFail) {
+  on.token = onToken; on.fail = onFail;
   const ts = await loadTurnstile();
   if (widget !== null) { ts.reset(widget); return; }
   widget = ts.render(el, {
     sitekey: CHECK_KEY, theme: 'dark', action: 'publish',
     appearance: 'interaction-only', // shows only when Cloudflare wants a click; usually nothing
-    callback: (t) => onToken(t), 'expired-callback': () => onToken(''),
+    callback: (t) => on.token(t), 'expired-callback': () => on.token(''),
+    'error-callback': () => { on.fail('Cloudflare could not finish it.'); return true; },
+    'timeout-callback': () => on.fail('it took too long.'),
   });
 }
