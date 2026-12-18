@@ -18,6 +18,8 @@ The site itself stays static; this is the only server-side part.
 | `POST /outings/<id>/list`, header `Authorization: Bearer <token>` | Adds an unlisted outing to the catalog (the file stays where it is, so its link keeps working). |
 | `DELETE /outings/<id>`, header `Authorization: Bearer <token>` | Unpublishes: deletes the file, its item and its link. |
 
+An `<id>` reads like the outing's anonymized file name plus a random part, e.g. `4xplus_11.9km_1h11m_2m59split_Xk3J9aQ2bLw` (site/js/names.js `outingSlug`; `+` is spelled `plus`, an 8+ is `8`). The random part keeps unlisted outings unguessable and ids unique.
+
 The bucket is a static Portolan catalog, written by the Worker (the fixed files on the first listed publish):
 
 ```

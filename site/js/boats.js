@@ -4,8 +4,10 @@
 export const BOATS = [
   ['1x', 'Skiff'], ['2x', 'Double scull'], ['2-', 'Pair'], ['8+', 'Eight'],
   ['4x', 'Quad'], ['4x+', 'Coxed quad'], ['4-', 'Four'], ['4+', 'Coxed four'],
-  ['C1x', ''], ['C2x', ''], ['C4x+', ''], ['C4+', ''], ['other', 'Other'],
+  ['C1', ''], ['C2', ''], ['C4', ''], ['other', 'Other'],
 ];
 export const BOAT_CODES = BOATS.map((b) => b[0]);
 // How a boat shows in a list: its code, or "Other boat".
 export const boatText = (code) => (code === 'other' ? 'Other boat' : BOAT_CODES.includes(code) ? code : '');
+// In web addresses (a published outing's id) a + reads as a space, so: 4xplus, 4plus, and 8 (an eight always has a cox).
+export const boatSlug = (code) => (code === '8+' ? '8' : BOAT_CODES.includes(code) ? code.replace('+', 'plus') : '');

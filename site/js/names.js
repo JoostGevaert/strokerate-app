@@ -6,6 +6,8 @@
 // Only what does not depend on stroke detection: boat, GPS distance, time from
 // Start to Stop, and the average split from those two. Missing fields are left out.
 // No colons: Windows does not allow them.
+import { BOAT_CODES, boatSlug } from './boats.js';
+
 const pad = (n) => String(n).padStart(2, '0');
 function stamp(iso) {
   const d = new Date(iso);
@@ -14,9 +16,8 @@ function stamp(iso) {
 }
 function duration(sec) {
   const m = Math.floor(sec / 60);
-  return m >= 60 ? `${Math.floor(m / 60)}h${pad(m % 60)}m` : `${m}m`;
+  return m >= 60 ? `${Math.floor(m / 60)}h${pad(m % 60)}m` : m ? `${m}m` : `${Math.floor(sec)}s`;
 }
-const BOAT_RE = /^(1x|2x|2-|8\+|4x|4x\+|4-|4\+|C1x|C2x|C4x\+|C4\+|other)$/;
 
 // info: { startedAt, endedAt or sec, boat, distance_m }; kind: 'outing', 'stroke' or '500m-split'.
 export function outingFileName(info = {}, kind = 'outing', { anon = false } = {}) {
@@ -24,7 +25,7 @@ export function outingFileName(info = {}, kind = 'outing', { anon = false } = {}
   const m = info.distance_m;
   const parts = [
     anon ? '' : stamp(info.startedAt || info.id),
-    BOAT_RE.test(info.boat || '') ? info.boat : '',
+    BOAT_CODES.includes(info.boat) ? info.boat : '',
     Number.isFinite(m) && m > 0 ? (m / 1000).toFixed(1) + 'km' : '',
     Number.isFinite(sec) && sec > 0 ? duration(sec) : '',
     Number.isFinite(m) && m > 0 && sec > 0 ? (() => { const s = Math.floor(sec / (m / 500)); return s < 600 ? `${Math.floor(s / 60)}m${pad(s % 60)}split` : ''; })() : '',
@@ -32,4 +33,11 @@ export function outingFileName(info = {}, kind = 'outing', { anon = false } = {}
     kind,
   ].filter(Boolean);
   return parts.join('_') + (kind === 'outing' ? '.parquet' : '.csv');
+}
+
+// The readable part of a published outing's id (the Worker adds a random part):
+// 4xplus_11.9km_1h11m_2m59split. No date, as in the anonymized file name.
+export function outingSlug(info = {}) {
+  const base = outingFileName({ ...info, boat: undefined }, 'x', { anon: true }).replace(/_?anonymized_x\.csv$/, '');
+  return [boatSlug(info.boat), base].filter(Boolean).join('_');
 }

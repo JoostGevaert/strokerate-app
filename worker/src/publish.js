@@ -19,11 +19,12 @@
 // custom domain can't be listed.
 import { parquetMetadata } from '../../site/vendor/hyparquet/hyparquet.js';
 import { anonymityProblems } from '../../site/js/anonymize.js';
-import { outingFileName } from '../../site/js/names.js';
+import { outingFileName, outingSlug } from '../../site/js/names.js';
 import { CATALOG_AGENTS, CATALOG_README, COLLECTION, COLLECTION_AGENTS, COLLECTION_README, catalogJson, collectionJson, collectionKey, fileKey, itemJson, itemKey, itemTitle, multihash } from './catalog.js';
 
 const MAX_BYTES = 32 * 1024 * 1024; // a 3-hour outing is ~13 MB
-const ID_RE = /^[A-Za-z0-9_-]{16}$/;
+// <boat>_<km>_<time>_<split>_<random> (names.js outingSlug), or older 16-character random ids
+const ID_RE = /^[A-Za-z0-9_.-]{8,100}$/;
 
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const random = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -157,8 +158,10 @@ async function publish(req, env, h, opts) {
   const problems = anonymityProblems(md);
   if (problems.length) return json({ error: 'That outing is not anonymized: ' + problems.join('; ') + '.', problems }, 422, h);
 
-  const id = random(12), token = random(32);
-  const info = { ...summary(id, md, buf.byteLength, env), checksum: await multihash(buf) };
+  const token = random(32);
+  const pre = summary('', md, buf.byteLength, env);
+  const id = [outingSlug(pre), random(8)].filter(Boolean).join('_');
+  const info = { ...pre, id, checksum: await multihash(buf) };
   await env.BUCKET.put(fileKey(id), buf, {
     httpMetadata: { contentType: 'application/vnd.apache.parquet', contentDisposition: 'attachment; filename="' + outingFileName(info, 'outing', { anon: true }) + '"', cacheControl: 'public, max-age=3600' },
     customMetadata: { tokenHash: await sha256(token), listed: listed ? '1' : '0', summary: JSON.stringify(info) },
