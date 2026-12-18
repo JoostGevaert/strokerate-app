@@ -67,7 +67,7 @@ export function afterOuting({ $, loadPub, toast, redraw }) {
       box.append(b);
     }
     $('modes-hint').textContent = asking()
-      ? 'After Stop, the app asks whether to publish the outing as open data. It only asks when the outing can be: at least 500 m, 3 minutes and 20 strokes.'
+      ? 'After Stop, the app asks whether to publish good outings as open data: at least 500 m, 3 minutes and 20 strokes.'
       : 'The app doesn\'t ask. You can still publish an outing from the list below.';
   }
   async function showSetting() {
