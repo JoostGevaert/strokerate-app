@@ -123,16 +123,18 @@ export function setSize(key, v, r) {
 // the outing's date and totals (and the font), not on a fixed width.
 export function fitHeader() {
   const h = document.querySelector('header'), sum = h.querySelector('.summary');
-  h.classList.remove('stacked', 'three', 'wrapped');
+  h.classList.remove('stacked', 'three', 'wrapped', 'short');
   const a = h.querySelector('.dd').getBoundingClientRect(), b = sum.getBoundingClientRect();
   const one = b.top < a.bottom - 4 && b.height <= 52; // same line, and the totals didn't wrap
   if (one) return;
   // next: the block beside the menu with the totals on one line under the date,
-  // then the totals in two rows of three, and last the block below the menu
+  // then the totals in two rows of three, then with short labels, and last the block below the menu
   const fits = () => sum.scrollWidth <= sum.clientWidth + 1 && sum.getBoundingClientRect().right <= h.getBoundingClientRect().right + 1;
   h.classList.add('stacked'); if (fits()) return;
   h.classList.add('three'); if (fits()) return;
-  h.classList.add('wrapped');
+  h.classList.add('short'); if (fits()) return; // short labels (spm, m/stroke) before leaving the menu's side (joost)
+  h.classList.remove('short'); h.classList.add('wrapped'); if (fits()) return; // below the menu, full labels when they fit
+  h.classList.add('short');
 }
 let headerW = 0;
 new ResizeObserver(() => { if (innerWidth !== headerW) { headerW = innerWidth; fitHeader(); } }).observe(document.body);
