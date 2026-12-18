@@ -170,7 +170,7 @@ Anonymized rowing outings recorded with [strokerate.app](https://strokerate.app)
 - **Provenance**: recorded by rowers' phones with strokerate.app (accelerometer, gyroscope and GPS), anonymized in the browser before upload and checked again by the publish service. Source code: ${REPO}.
 - **Catalog**: ${base}/catalog.json (STAC 1.1, [Portolan](https://github.com/portolan-sdi/portolan-spec)).
 
-Anonymizing moves each track to start at 0° N 0° E (Null Island) with its shape and length kept, resets the time so the outing starts at 00:00 on 1 Jan 1970, and removes altitude and the phone model.
+Anonymizing moves each track to start at 0° N 0° E ([Null Island](https://en.wikipedia.org/wiki/Null_Island)) with its shape and length kept, resets the time so the outing starts at 00:00 on 1 Jan 1970 (the [Unix epoch](https://en.wikipedia.org/wiki/Unix_time)), and removes altitude and the phone model.
 `;
 
 export const CATALOG_AGENTS = (base) => `# AGENTS.md: strokerate.app open data
