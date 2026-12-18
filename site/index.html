@@ -256,8 +256,6 @@ body {
 .after[hidden], #after-block[hidden] { display: none; }
 .after b { font-size: 17px; }
 .after p { margin: 0; font-size: 14px; line-height: 1.4; }
-.after .check { display: flex; align-items: center; gap: 8px; }
-.after .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--sheet-accent); }
 .btn.primary { background: var(--sheet-accent); color: #000; border-color: var(--sheet-accent); font-weight: 700; }
 .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
 .open-totals b { color: var(--sheet-fg); font-weight: 600; }
@@ -459,7 +457,6 @@ body {
       <b>Help make stroke detection better</b>
       <p>Publish this outing anonymously as open data. Stroke detection is tuned on these outings, so yours makes it more accurate for everyone.</p>
       <div class="actions"><button class="btn primary" type="button" id="after-pub">Publish</button><button class="btn" type="button" id="after-no">Not now</button></div>
-      <label class="hint check"><input type="checkbox" id="after-stop-asking"> Don't ask again</label>
     </div>
     <p class="fix" id="fix" role="status" hidden></p>
     <div class="sheet-hd">

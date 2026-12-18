@@ -2,9 +2,8 @@
 // open data, which is what stroke detection is tuned on. Only outings that can be
 // published as open data are asked about (anonymize.js openDataProblems), so a
 // false start or a test on the jetty never brings it up. Publishing always goes
-// through the usual confirm dialog. "Don't ask again" (also in the settings
-// panel, "After each outing") turns the question off; publishing from the
-// outing list keeps working either way.
+// through the usual confirm dialog. The settings panel ("After each outing")
+// can turn the question off; publishing from the outing list works either way.
 import { outingFiles } from './recorder.js';
 import { boatText, withBoat } from './boats.js';
 import { totals } from './format.js';
@@ -21,7 +20,7 @@ const filesOf = async (x) => withBoat(await outingFiles(x), x.boat);
 
 // loadPub(): the publishing module (or null); toast(text, ms); redraw(): the outing list.
 export function afterOuting({ $, loadPub, toast, redraw }) {
-  const card = $('after'), stopAsking = $('after-stop-asking');
+  const card = $('after');
   let current = null; // the outing the card asks about
 
   function hide() { card.hidden = true; current = null; }
@@ -33,7 +32,7 @@ export function afterOuting({ $, loadPub, toast, redraw }) {
     if (!x || !lib || !lib.enabled() || !asking()) return;
     const bad = await lib.openDataCheck(await filesOf(x)).catch(() => ['?']);
     if (bad.length) return;
-    current = x; stopAsking.checked = false;
+    current = x;
     card.hidden = false;
     card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
@@ -55,7 +54,6 @@ export function afterOuting({ $, loadPub, toast, redraw }) {
   });
   $('after-no').addEventListener('click', (e) => {
     e.stopPropagation();
-    if (stopAsking.checked) { setAsking(false); drawSetting(); toast('No more asking. Turn it back on under After each outing.', 6000); }
     hide();
   });
 
