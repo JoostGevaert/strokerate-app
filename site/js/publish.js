@@ -235,7 +235,7 @@ export function askPublish(listed, { boat = null } = {}) {
   const d = dialog(), go = d.querySelector('.pub-go');
   d.querySelector('h2').textContent = listed ? 'Publish as open data' : 'Share by link';
   d.querySelector('.pub-why').textContent = listed
-    ? 'Thank you! Outings published as open data are what stroke detection is tested and tuned on, so yours helps make it more accurate for everyone.'
+    ? 'Thank you! Your outing helps make stroke detection more accurate.'
     : '';
   d.querySelector('.pub-where').textContent = listed
     ? 'It is listed in the open data catalog, where anyone can find, download and analyze it.'
