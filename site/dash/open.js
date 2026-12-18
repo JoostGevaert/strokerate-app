@@ -77,14 +77,15 @@ async function loadFiles(files, opts = {}) {
   }
 }
 
-// Back to the list of outings (the browser's Back, from an outing).
+// Back to the list of outings: the menu's All outings, or the browser's Back.
+$('go-home').addEventListener('click', (e) => { e.preventDefault(); history.pushState(null, '', location.pathname); showHome(); });
 function showHome() {
   navSeq++;
   status('');
   setPlay(false);
   S.outing = null; S.key = null; S.files = null;
   if (S.map) { S.map.remove(); S.map = null; S.mapReady = false; }
-  for (const id of ['dash', 'tabs', 'save', 'pick', 'stats']) $(id).hidden = true;
+  for (const id of ['dash', 'tabs', 'save', 'pick', 'stats', 'go-home']) $(id).hidden = true;
   $('empty').hidden = false;
   setOpenMenu(false);
   renderHome();
@@ -111,7 +112,7 @@ async function open(outing) {
   S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
   S.cyc = strokePhases(m, S.tuned);
-  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('save').hidden = false; $('pick').hidden = false; $('stats').hidden = false;
+  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('save').hidden = false; $('pick').hidden = false; $('stats').hidden = false; $('go-home').hidden = false;
   showMeta();
   showPublish();
   buildPlots();
