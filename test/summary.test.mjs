@@ -24,3 +24,15 @@ test('the example outing summary is what /dash shows', async () => {
   const s = await outingSummary({ motion: await m.text(), gps: await g.text() });
   assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 179.8, strokes: 1188, rate_spm: 20.2, m_per_stroke: 10, detector: DETECTOR });
 });
+
+test('the summary is kept in the full and the anonymized .parquet', async () => {
+  const { anonymizedParquetFile } = await import('../site/js/anonymize.js');
+  const b = readFileSync(new URL('../site/public/example-outing.parquet', import.meta.url));
+  const file = { name: 'x.parquet', arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) };
+  const info = async (f) => JSON.parse(await (await parquetOutingFiles(f))[2].text());
+  const full = await info(file);
+  assert.equal(full.summary.strokes, 1188);
+  assert.equal(full.summary.detector, DETECTOR);
+  const anon = await info(await anonymizedParquetFile(await parquetOutingFiles(file)));
+  assert.deepEqual(anon.summary, full.summary);
+});

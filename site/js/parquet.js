@@ -51,13 +51,15 @@ export function csvColumns(text, wanted) {
   return out;
 }
 
-// Only plain values from outing.json travel into the file's metadata.
-function plainMeta(meta) {
+// Only plain values from outing.json travel into the file's metadata, plus
+// the summary object (itself plain values, see summary.js).
+function plainMeta(meta, nested = true) {
   const out = {};
   if (!meta || typeof meta !== 'object') return out;
   for (const [k, v] of Object.entries(meta)) {
     if (typeof v === 'string') out[k] = v.slice(0, 500);
     else if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) out[k] = v;
+    else if (nested && k === 'summary' && v && typeof v === 'object') out[k] = plainMeta(v, false);
   }
   return out;
 }
