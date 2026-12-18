@@ -1,0 +1,53 @@
+name: Publish Worker
+
+# The Worker (worker/) also bundles code from site/js and site/vendor, so a
+# change there can change it too.
+# Pull requests: run the tests and check that it bundles (no Cloudflare login needed).
+# main: run the tests, then deploy it to publish.strokerate.app.
+# Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
+# (worker/README.md). TURNSTILE_SECRET stays on Cloudflare: deploys keep it.
+on:
+  pull_request:
+    paths: ["worker/**", "site/js/**", "site/vendor/**", ".github/workflows/worker.yml"]
+  push:
+    branches: [main]
+    paths: ["worker/**", "site/js/**", "site/vendor/**", ".github/workflows/worker.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one deploy at a time; a newer push waits for the running one
+concurrency:
+  group: worker-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/worker.test.mjs test/anonymize.test.mjs test/names.test.mjs test/summary.test.mjs
+      - name: Bundle (dry run)
+        working-directory: worker
+        run: npx --yes wrangler@4 deploy --dry-run --outdir dist
+
+  deploy:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: cloudflare
+      url: https://publish.strokerate.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          wranglerVersion: "4"
+          command: deploy
