@@ -30,6 +30,11 @@
 // close to the offline reference rate as stroke.js, but the count always
 // lands on the catch instead of switching between the catch and the drive.
 
+// Which detector counted an outing's strokes, saved with its summary (summary.js).
+// Bump it with every change to how strokes are found or rate is averaged (this
+// file or rate.js); test/summary.test.mjs fails until you do.
+export const DETECTOR = 'catch 1.0';
+
 export const DEFAULTS = Object.freeze({
   TAU_GRAVITY: 1.0,      // s, gravity estimate
   TAU_SMOOTH: 0.15,      // s, each of the two low-pass stages on the horizontal signal

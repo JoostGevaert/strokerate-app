@@ -171,6 +171,8 @@ export async function outingParquetFile(files) {
     else if (/-gps\.csv$/i.test(name) || /^t_ms,recv_ms,lat/.test(text)) gps = text;
   }
   if (!motion && !gps) throw new Error('No motion.csv or gps.csv found');
+  const summary = await (await import('./summary.js')).outingSummary({ motion, gps }).catch(() => null);
+  if (summary) meta = { ...meta, summary };
   const buf = outingParquet({ motion, gps, meta });
   return new File([buf], outingFileName(meta), { type: 'application/vnd.apache.parquet' });
 }

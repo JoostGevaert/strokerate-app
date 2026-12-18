@@ -36,7 +36,10 @@ export function openDataProblems({ distance_m: m, sec, moving_s: mv, strokes } =
 }
 export const MAX_DEG = 2;               // a published track stays within 2° (~220 km) of Null Island
 export const MAX_MS = 2 * 86400_000;    // and within 2 days of 1 Jan 1970
-export const ANON_META_KEYS = ['id', 'startedAt', 'endedAt', 'ua', 'source', 'strokes', 'distance_m', 'moving_s', 'boat'];
+export const ANON_META_KEYS = ['id', 'startedAt', 'endedAt', 'ua', 'source', 'strokes', 'distance_m', 'moving_s', 'boat', 'summary'];
+// outing.summary (summary.js): six numbers and the detector's name
+const SUMMARY_KEYS = ['distance_m', 'duration_s', 'split_s_per_500m', 'strokes', 'rate_spm', 'm_per_stroke', 'detector'];
+const summaryOk = (x) => x && typeof x === 'object' && Object.entries(x).every(([k, v]) => SUMMARY_KEYS.includes(k) && (k === 'detector' ? typeof v === 'string' && v.length < 40 : v === null || Number.isFinite(v)));
 const ANON_UA = ['', 'Android', 'iOS'];
 
 const table = (text) => {
@@ -114,6 +117,7 @@ export function anonymize({ motion, gps, meta = {} }) {
   const mv = movingSeconds(gps);
   if (mv > 0) info.moving_s = mv;
   if (BOAT_CODES.includes(meta.boat)) info.boat = meta.boat;
+  if (summaryOk(meta.summary)) info.summary = meta.summary;
   return { motion: csv(m), gps: csv(g), meta: info };
 }
 
@@ -130,7 +134,9 @@ export async function anonymizedParquetFile(files) {
     else if (/-gps\.csv$/i.test(name) || /^t_ms,recv_ms,lat/.test(text)) gps = text;
   }
   const { outingParquet } = await import('./parquet.js');
-  const buf = outingParquet(anonymize({ motion, gps, meta }));
+  // the summary from the outing as rowed (moving it to Null Island changes nothing in it)
+  const summary = await (await import('./summary.js')).outingSummary({ motion, gps }).catch(() => null);
+  const buf = outingParquet(anonymize({ motion, gps, meta: summary ? { ...meta, summary } : meta }));
   return new File([buf], outingFileName(meta, 'outing', { anon: true }), { type: 'application/vnd.apache.parquet' });
 }
 
@@ -158,6 +164,7 @@ export function anonymityProblems(md) {
   if (!(Date.parse(s.endedAt) >= 0 && Date.parse(s.endedAt) < MAX_MS)) bad.push('ends later than 2 Jan 1970');
   if (!ANON_UA.includes(s.ua ?? '')) bad.push('outing info names the phone');
   if (s.boat !== undefined && !BOAT_CODES.includes(s.boat)) bad.push('unknown boat');
+  if (s.summary !== undefined && !summaryOk(s.summary)) bad.push('unexpected summary');
 
   const names = (md.schema || []).slice(1).map((c) => c.name);
   if (names.join() !== ANON_COLUMNS.join()) bad.push('columns differ from a strokerate outing');
