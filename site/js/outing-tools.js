@@ -74,10 +74,11 @@ export function outingTools({ toast, cls = 'btn icon' }) {
         const bad = await lib.openDataCheck(await getFiles()).catch(() => []);
         if (bad.length) { toast(lib.openDataText(bad), 9000); return; }
       }
-      const check = await lib.askPublish(listed);
-      if (check === null) return;
+      const files = await getFiles();
+      const ok = await lib.askPublish(listed, { boat: await lib.filesBoat(files, key) });
+      if (!ok) return;
       try {
-        const r = await lib.publishOuting({ key, files: await getFiles(), listed, check, info, onStep: (t) => toast(t, 0) });
+        const r = await lib.publishOuting({ key, files, listed, check: ok.check, boat: ok.boat, info, onStep: (t) => toast(t, 0) });
         if (listed) toast('Published to open data', 4000); else await copyLink(lib, r.id, 'Shared. The link is copied');
         redraw();
       } catch (e) { toast('Publishing failed: ' + e.message); }

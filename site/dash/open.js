@@ -14,7 +14,7 @@ import { seek, setPlay } from './playback.js';
 import { buildPlots } from './plots.js';
 import { showPublish } from './publish.js';
 import { outingTools } from '../js/outing-tools.js';
-import { boatText } from '../js/boats.js';
+import { boatText, rememberedBoat, withBoat } from '../js/boats.js';
 import { fetchPublished, publishedText } from '../js/publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
@@ -66,7 +66,10 @@ async function loadFiles(files, opts = {}) {
     if (n !== navSeq) return false; // Back (or another outing) while this was read
     if (opts.example || outing.meta?.source === 'example' || outing.meta?.id === 'example') outing.example = true;
     S.key = opts.key || (outing.example ? 'example' : null);
-    S.files = files;
+    // recorded before boats existed, but a boat was picked for it since
+    const later = !outing.meta.boat && rememberedBoat(S.key);
+    if (later) outing.meta.boat = later;
+    S.files = later ? await withBoat(files, later) : files;
     const url = location.pathname + (opts.query || '') + location.hash;
     if (opts.fromAddress) history.replaceState(null, '', url); else history.pushState(null, '', url);
     await open(outing);
@@ -124,7 +127,7 @@ async function open(outing) {
   requestAnimationFrame(fitPlots); // now that the legends are in, fill plots fit their cards
 }
 
-function showMeta() {
+export function showMeta() {
   const { meta, gps, motion, name } = S.outing;
   const start = meta.startedAt ? new Date(meta.startedAt) : new Date(S.t0);
   const el = $('meta'); el.textContent = '';
@@ -225,8 +228,9 @@ async function renderHome() {
     v.onclick = () => view();
     li.append(v); ul.append(li);
   };
-  const icons = ({ key, files, original, info, remove }) => {
+  const icons = ({ key, files: raw, original, info, remove }) => {
     const p = pubOf.get(key);
+    const files = async () => withBoat(await raw(), rememberedBoat(key));
     return [
       tools.download({ getFiles: files, original }),
       ...(on ? [tools.publish(lib, { key, rec: p, getFiles: files, info, redraw: renderHome })] : []),
@@ -235,11 +239,13 @@ async function renderHome() {
         remove: async () => { armed = null; await remove(); renderHome(); } }),
     ];
   };
-  for (const x of rec) {
+  for (const x0 of rec) {
+    const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat(x0.id) };
     row(when(new Date(x.startedAt)), outingLine(x), () => openDevice(x), publishedText(pubOf.get(x.id)),
       icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: outingLine(x) }, remove: () => deleteOuting(x.id) }));
   }
-  for (const x of kept) {
+  for (const x0 of kept) {
+    const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat('file:' + x0.id) };
     const original = async () => { const f = await getFile(x.id); if (!f) throw new Error('it is no longer in this browser'); return f; };
     row(keptTitle(x), keptLine(x), () => openKept(x.id), [x.name, publishedText(pubOf.get('file:' + x.id))].filter(Boolean).join(' · '),
       icons({ key: 'file:' + x.id, original, files: async () => (await import('../js/parquet.js')).parquetOutingFiles(await original()),

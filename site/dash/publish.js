@@ -1,7 +1,8 @@
 // The Publish menu on /dash. The publishing itself, the records this browser keeps
 // and the confirm step are shared with the app: ../js/publish.js.
-import { addToOpenData as addToOpen, askPublish, openDataCheck, openDataText, copyText, enabled, getPublished, publishOuting, shareLink, unpublishOuting } from '../js/publish.js';
-import { status, toast } from './open.js';
+import { addToOpenData as addToOpen, askPublish, filesBoat, openDataCheck, openDataText, copyText, enabled, getPublished, publishOuting, shareLink, unpublishOuting } from '../js/publish.js';
+import { showMeta, status, toast } from './open.js';
+import { withBoat } from '../js/boats.js';
 import { $, S } from './state.js';
 import { outingStats } from './outing.js';
 import { totals } from '../js/format.js';
@@ -66,12 +67,12 @@ async function confirmPublish(listed) {
     const bad = await openDataCheck(S.files).catch(() => []);
     if (bad.length) { toast(openDataText(bad), 9000); return; }
   }
-  let check;
-  try { check = await askPublish(listed); } catch (e) { toast(e.message, 8000); return; }
-  if (check !== null) publish(listed, check);
+  let ok;
+  try { ok = await askPublish(listed, { boat: S.files ? await filesBoat(S.files, S.key) : null }); } catch (e) { toast(e.message, 8000); return; }
+  if (ok) publish(listed, ok.check, ok.boat);
 }
 
-async function publish(listed, check) {
+async function publish(listed, check, boat) {
   if (busy || !S.outing || !S.key) return;
   busy = true;
   const key = S.key;
@@ -79,8 +80,12 @@ async function publish(listed, check) {
     // what the list shows if the outing later leaves this browser
     const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
     const info = { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), line: totals({ distance_m: st.dist, sec: st.sec }) };
-    const rec = await publishOuting({ key, files: S.files, listed, check, info, onStep: status });
-    if (S.key === key) { pub = rec; mark(); }
+    const rec = await publishOuting({ key, files: S.files, listed, check, boat, info, onStep: status });
+    if (S.key === key) {
+      pub = rec; mark();
+      // a boat picked just now: this outing has it from here on
+      if (boat && !S.outing.meta.boat) { S.outing.meta.boat = boat; S.files = await withBoat(S.files, boat); showMeta(); }
+    }
     if (listed) toast('Published to open data');
     else await copy(shareLink(rec.id), 'Shared. The link is copied');
   } catch (e) {

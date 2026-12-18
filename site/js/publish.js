@@ -10,6 +10,7 @@
 // open data, and Unpublish, also after the outing itself was deleted here.
 // Clear the site's data and that is gone (the outing stays up).
 import { anonymizedParquetFile, movingSeconds, openDataProblems } from './anonymize.js';
+import { BOATS, filesBoat, rememberBoat, withBoat } from './boats.js';
 import { forgetPublished, getPublished, keepPublished, listPublished } from '../dash/files.js';
 
 export { getPublished, listPublished };
@@ -101,14 +102,17 @@ export async function openDataCheck(files) {
   try { moving_s = movingSeconds(await g.text()); } catch (e) {}
   return openDataProblems({ distance_m: m.distance_m, sec: (Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 1000, moving_s, strokes: m.strokes });
 }
+export { filesBoat };
 export const openDataText = (bad) => 'This outing can\'t go to open data: ' + bad.join(', ') + '. Share by link still works.';
 
 // Publishes the outing's files (motion.csv, gps.csv, outing.json). key: where the
 // record is kept; info: { startedAt, line } for the list once the outing is gone.
-// Returns the record. onStep(text) tells what it is doing.
-export async function publishOuting({ key, files, listed, check, info = {}, onStep = () => {} }) {
+// Returns the record. onStep(text) tells what it is doing. boat: the one picked
+// in the dialog for an outing without one; it is kept for the outing too.
+export async function publishOuting({ key, files, listed, check, boat, info = {}, onStep = () => {} }) {
   onStep('Anonymizing…');
   await new Promise((r) => setTimeout(r, 30));
+  if (boat) { files = await withBoat(files, boat); rememberBoat(key, boat); }
   const file = await anonymizedParquetFile(files);
   onStep('Publishing ' + (file.size / 1e6).toFixed(1) + ' MB…');
   const out = await call('POST', '/outings?listed=' + (listed ? 1 : 0), { body: file, check });
@@ -128,7 +132,8 @@ export async function unpublishOuting(key, p) {
 }
 
 // ---------- the confirm step ----------
-// Resolves with Turnstile's token ('' when there is no Turnstile), or null if cancelled.
+// opts.boat: the outing's boat; without one the dialog asks for it.
+// Resolves with { check: Turnstile's token ('' without Turnstile), boat }, or null if cancelled.
 const CSS = `
 .pub-dialog { max-width: min(480px, calc(100vw - 32px)); padding: 20px 22px; background: #0b0c04; color: #f4f7e0; border: 1px solid #2c3010; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.7); font: 15px/1.45 "Barlow", system-ui, sans-serif; }
 .pub-dialog::backdrop { background: rgba(0,0,0,.6); }
@@ -142,7 +147,15 @@ const CSS = `
 .pub-dialog .pub-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .pub-dialog button { font: 600 15px "Barlow", system-ui, sans-serif; padding: 8px 16px; border-radius: 8px; cursor: pointer; border: 1px solid #2c3010; background: none; color: #f4f7e0; }
 .pub-dialog button.pub-go { background: #eaff00; color: #000; border-color: #eaff00; font-weight: 700; }
-.pub-dialog button:disabled { opacity: .45; cursor: default; }`;
+.pub-dialog button:disabled { opacity: .45; cursor: default; }
+.pub-dialog .pub-boat:empty, .pub-dialog .pub-wait:empty { display: none; }
+.pub-dialog .pub-wait { margin: 10px 0 0; text-align: right; }
+.pub-dialog .pub-boat { margin: 12px 0 4px; }
+.pub-dialog .pub-boat p { margin: 0 0 6px; font-weight: 600; }
+.pub-dialog .pub-boats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pub-dialog .pub-boats button { padding: 6px 4px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pub-dialog .pub-boats button small { font: 500 11px/1.1 "Barlow", system-ui, sans-serif; opacity: .75; }
+.pub-dialog .pub-boats button[aria-pressed="true"] { border-color: #eaff00; color: #eaff00; }`;
 let dlg = null, widget = null;
 function dialog() {
   if (dlg) return dlg;
@@ -157,27 +170,56 @@ function dialog() {
       <li>Strokes, speed and the motion sensors stay as recorded.</li>
     </ul>
     <p class="pub-hint">You publish it under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>: anyone may use it, crediting strokerate.app contributors. You can unpublish it from this browser later, but copies people already downloaded stay theirs.</p>
+    <div class="pub-boat"></div>
     <div class="pub-check"></div>
+    <p class="pub-hint pub-wait" aria-live="polite"></p>
     <div class="pub-buttons"><button type="button" class="pub-cancel">Cancel</button><button type="button" class="pub-go">Publish</button></div>`;
   document.body.append(dlg);
   return dlg;
 }
-export function askPublish(listed) {
+export function askPublish(listed, { boat = null } = {}) {
   const d = dialog(), go = d.querySelector('.pub-go');
   d.querySelector('h2').textContent = listed ? 'Publish to open data' : 'Share by link';
   d.querySelector('.pub-where').textContent = listed
     ? 'It is listed in the open data catalog, where anyone can find, download and analyze it.'
     : 'It is not listed anywhere. Anyone with the link can open it, so share the link only with people you want to.';
-  go.textContent = listed ? 'Publish' : 'Make link';
-  go.disabled = Boolean(CHECK_KEY);
-  let token = '';
+  const label = listed ? 'Publish' : 'Make link';
+  let token = '', pick = boat, failed = '';
+  // Publish waits for the boat and for Cloudflare's check that this is a person
+  // (it runs by itself, usually in a few seconds); the line above the buttons says which.
+  const ready = () => {
+    const checking = Boolean(CHECK_KEY) && !token;
+    go.disabled = !pick || checking;
+    go.textContent = checking && !failed ? 'Checking…' : label;
+    d.querySelector('.pub-wait').textContent = failed ? 'The check that you are a person did not work: ' + failed + ' Cancel and try again.'
+      : checking ? 'Checking that you are a person (Cloudflare). This takes a few seconds.'
+      : !pick ? 'Pick the boat to publish.' : '';
+  };
+  // an outing recorded before boats existed: which boat was it?
+  const box = d.querySelector('.pub-boat'); box.textContent = '';
+  if (!boat) {
+    const p = document.createElement('p'); p.textContent = 'Which boat was this outing in?';
+    const grid = document.createElement('div'); grid.className = 'pub-boats';
+    for (const [code, name] of BOATS) {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+      b.append(code === 'other' ? 'Other' : code);
+      if (name && code !== 'other') { const s = document.createElement('small'); s.textContent = name; b.append(s); }
+      b.onclick = () => { pick = code; for (const x of grid.children) x.setAttribute('aria-pressed', String(x === b)); ready(); };
+      grid.append(b);
+    }
+    box.append(p, grid);
+  }
+  ready();
   return new Promise((resolve) => {
     const done = (v) => { d.close(); go.onclick = null; d.querySelector('.pub-cancel').onclick = null; d.oncancel = null; resolve(v); };
-    go.onclick = () => done(token);
+    go.onclick = () => done({ check: token, boat: pick });
     d.querySelector('.pub-cancel').onclick = () => done(null);
     d.oncancel = () => done(null);
     d.showModal();
-    if (CHECK_KEY) renderTurnstile(d.querySelector('.pub-check'), (t) => { token = t; go.disabled = !t; });
+    if (CHECK_KEY) {
+      renderTurnstile(d.querySelector('.pub-check'), (t) => { token = t; failed = ''; ready(); }, (why) => { token = ''; failed = why; ready(); })
+        .catch((e) => { failed = e.message; ready(); });
+    }
   });
 }
 function loadTurnstile() {
@@ -189,12 +231,18 @@ function loadTurnstile() {
     document.head.append(s);
   });
 }
-async function renderTurnstile(el, onToken) {
+// The widget is made once and reset for each later dialog, so its callbacks go
+// through `on`, which each dialog points at itself.
+const on = { token: () => {}, fail: () => {} };
+async function renderTurnstile(el, onToken, onFail) {
+  on.token = onToken; on.fail = onFail;
   const ts = await loadTurnstile();
   if (widget !== null) { ts.reset(widget); return; }
   widget = ts.render(el, {
     sitekey: CHECK_KEY, theme: 'dark', action: 'publish',
     appearance: 'interaction-only', // shows only when Cloudflare wants a click; usually nothing
-    callback: (t) => onToken(t), 'expired-callback': () => onToken(''),
+    callback: (t) => on.token(t), 'expired-callback': () => on.token(''),
+    'error-callback': () => { on.fail('Cloudflare could not finish it.'); return true; },
+    'timeout-callback': () => on.fail('it took too long.'),
   });
 }
