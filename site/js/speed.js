@@ -75,5 +75,20 @@ export function strokeSpeed(tracker, catches, now, maxGap = 6000) {
 // 500 m split in seconds, or null when not moving.
 export const splitSeconds = (v) => (v && v > 0.3 ? 500 / v : null);
 
-// Average 500 m split over the outing so far (time / distance), or null for the first 10 m.
+// Average 500 m split of time / distance, or null for the first 10 m.
 export const avgSplitSeconds = (elapsed, dist) => (dist >= 10 && elapsed > 0 ? elapsed * 500 / dist : null);
+
+// The average split while rowing: only the time and distance from one catch to
+// the next, when they are at most maxGap ms apart (the same rule as the rate).
+// Rests, drifting and turning between pieces don't count. Feed it every catch
+// with the distance at that moment.
+export class RowingAverage {
+  constructor(maxGap = 6000) { this.maxGap = maxGap; this.reset(); }
+  reset() { this.sec = 0; this.dist = 0; this.last = null; }
+  stroke(t, dist) {
+    const p = this.last;
+    if (p && t > p.t && t - p.t <= this.maxGap) { this.sec += (t - p.t) / 1000; this.dist += Math.max(0, dist - p.dist); }
+    this.last = { t, dist };
+  }
+  split() { return avgSplitSeconds(this.sec, this.dist); }
+}

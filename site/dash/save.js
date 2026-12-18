@@ -19,7 +19,7 @@ function nameInfo() {
   let st = {};
   try { st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1); } catch (e) {}
   const timed = Number.isFinite(Date.parse(m.endedAt) - Date.parse(m.startedAt));
-  return { startedAt: m.startedAt, endedAt: m.endedAt, sec: timed ? undefined : st.sec, boat: m.boat, distance_m: Number.isFinite(m.distance_m) ? m.distance_m : st.dist };
+  return { startedAt: m.startedAt, endedAt: m.endedAt, sec: timed ? undefined : st.sec, boat: m.boat, distance_m: Number.isFinite(m.distance_m) ? m.distance_m : st.dist, split_s: st.split };
 }
 export async function saveParquet(files, anon = false) {
   let handle = null;

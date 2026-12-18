@@ -10,12 +10,13 @@ export function split(sec) {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
-// An outing in a list: "11.88 km · 1:11:10 · 2:59.8 /500m" (the split over the whole
-// outing, rests included, as on the dashboard). Leaves out what isn't known.
-export function totals({ distance_m, sec } = {}) {
+// An outing in a list: "11.88 km · 1:11:10 · 2:37.6 /500m". Leaves out what isn't known.
+// split_s: the average split while rowing (rests left out, as on the dashboard),
+// where known; otherwise time / distance (older outings).
+export function totals({ distance_m, sec, split_s } = {}) {
   const km = Number.isFinite(distance_m) ? (distance_m / 1000).toFixed(2) + ' km' : null;
   const t = Number.isFinite(sec) && sec > 0 ? clock(sec) : null;
-  const sp = km && t && distance_m > 0 ? split(sec / (distance_m / 500)) + ' /500m' : null;
+  const sp = Number.isFinite(split_s) && split_s > 0 ? split(split_s) + ' /500m' : km && t && distance_m > 0 ? split(sec / (distance_m / 500)) + ' /500m' : null;
   return [km, t, sp].filter(Boolean).join(' · ');
 }
 

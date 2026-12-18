@@ -22,7 +22,7 @@ test('the example outing summary is what /dash shows', async () => {
   const b = readFileSync(new URL('../site/public/example-outing.parquet', import.meta.url));
   const [m, g] = await parquetOutingFiles({ name: 'x.parquet', arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) });
   const s = await outingSummary({ motion: await m.text(), gps: await g.text() });
-  assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 179.8, strokes: 1188, rate_spm: 20.2, m_per_stroke: 10, stroke_detector: STROKE_DETECTOR });
+  assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 157.6, strokes: 1188, rate_spm: 20.2, m_per_stroke: 10, stroke_detector: STROKE_DETECTOR });
 });
 
 test('the summary is kept in the full and the anonymized .parquet', async () => {

@@ -282,10 +282,23 @@ function rowingRate(strokes, i0, i1, maxGap = 6000) {
 }
 const firstAtOrAfter = (arr, v) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; } return lo; };
 
-// Whole-outing numbers, like a rowing computer's summary.
+// Time (s) and distance (m) while rowing: catch to catch, only gaps of a rowing
+// stroke (rests left out), as RowingAverage does in the app.
+function rowingTime(strokes, sp, maxGap = 6000) {
+  let sec = 0, dist = 0;
+  for (let i = 1; i < strokes.length; i++) {
+    const g = strokes[i] - strokes[i - 1];
+    if (g > 0 && g <= maxGap) { sec += g / 1000; dist += Math.max(0, distAt(sp, strokes[i]) - distAt(sp, strokes[i - 1])); }
+  }
+  return { sec, dist };
+}
+
+// Whole-outing numbers, like a rowing computer's summary. time and distance are
+// Start to Stop; the split is the average while rowing (rowSec, rowDist).
 export function outingStats(strokes, sp, t0, t1) {
   const sec = (t1 - t0) / 1000, dist = distAt(sp, t1) - distAt(sp, t0), n = strokes.length;
-  return { sec, dist, strokes: n, split: dist >= 10 ? sec * 500 / dist : NaN, rate: rowingRate(strokes, 0, n), mPerStroke: n ? dist / n : NaN };
+  const row = rowingTime(strokes, sp);
+  return { sec, dist, rowSec: row.sec, rowDist: row.dist, strokes: n, split: row.dist >= 10 ? row.sec * 500 / row.dist : NaN, rate: rowingRate(strokes, 0, n), mPerStroke: n ? dist / n : NaN };
 }
 
 // One row per `every` metres (the last one may be shorter): time, split, rate and metres per stroke.

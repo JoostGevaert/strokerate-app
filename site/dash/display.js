@@ -1,6 +1,6 @@
 // The real app, embedded in a phone frame and fed this outing's numbers.
 import { clock } from '../js/format.js';
-import { lastAtOrBefore, rateAt } from './outing.js';
+import { lastAtOrBefore, outingStats, rateAt } from './outing.js';
 import { stepAt } from './detect.js';
 import { headData } from './map.js';
 import { placeClock } from './playback.js';
@@ -55,6 +55,7 @@ export function renderDisplay() {
   if (S.appReady) {
     appWin().postMessage({
       type: 'strokerate-replay', elapsed: S.at / 1000, rate: rateAt(S.tuned, t), speed: v,
+      avg: count ? outingStats(S.tuned.strokes.slice(0, count), S.speed, S.t0, t).split : null,
       dist: S.speed.dist[k], strokes: count, catch: S.play && count === S.lastCount + 1, boat: S.outing?.meta?.boat,
     }, '*');
   }

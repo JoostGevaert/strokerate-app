@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeedTracker, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
+import { SpeedTracker, RowingAverage, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
 import { split, clock } from '../site/js/format.js';
 
 const at = (m) => ({ lat: 52 + m / 111195, lon: 4.9 });  // m metres north
@@ -50,6 +50,19 @@ test('average split over the outing', () => {
   assert.equal(split(avgSplitSeconds(250, 1000)), '2:05.0');
   assert.equal(avgSplitSeconds(5, 8), null);
   assert.equal(avgSplitSeconds(0, 0), null);
+});
+
+test('the average split counts only time and distance while rowing', () => {
+  const r = new RowingAverage(6000);
+  // 20 strokes 3 s apart at 4 m/s: 57 s, 228 m
+  for (let i = 0; i < 20; i++) r.stroke(i * 3000, i * 12);
+  assert.equal(split(r.split()), '2:05.0');
+  // a 2 minute rest, drifting 30 m, then 20 more strokes at 4 m/s
+  for (let i = 0; i < 20; i++) r.stroke(177000 + i * 3000, 258 + i * 12);
+  assert.equal(r.sec, 114);
+  assert.equal(r.dist, 456);
+  assert.equal(split(r.split()), '2:05.0', 'the rest and the drift are left out');
+  assert.equal(new RowingAverage().split(), null);
 });
 
 test('while rowing, the speed is the average over whole strokes', async () => {

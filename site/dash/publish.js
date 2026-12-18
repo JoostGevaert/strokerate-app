@@ -79,7 +79,7 @@ async function publish(listed, check, boat) {
   try {
     // what the list shows if the outing later leaves this browser
     const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-    const info = { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), line: totals({ distance_m: st.dist, sec: st.sec }) };
+    const info = { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), line: totals({ distance_m: st.dist, sec: st.sec, split_s: st.split }) };
     const rec = await publishOuting({ key, files: S.files, listed, check, boat, info, onStep: status });
     if (S.key === key) {
       pub = rec; mark();
