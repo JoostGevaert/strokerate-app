@@ -1,14 +1,14 @@
 // The dashboard's shared state, colors, the detectors' tunable settings, and what this
 // browser remembers. Every other module builds on this one; it imports none of them.
-import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js';
-import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
+import { StrokeDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-detector.js';
+import { PeakDetector, DEFAULTS } from '../js/stroke-peak.js';
 
 
 export const $ = (id) => document.getElementById(id);
 export const C = { fg: '#eaff00', old: '#ff8a1f', ref: '#f4f7e0', raw: '#5d6440', dim: '#9aa080', grid: '#1b1e0b', speed: '#3cc8ff', x: '#ff40c8', y: '#39ff14', z: '#3cc8ff' };
 
-// What can be tuned, with ranges for the sliders. Help text matches stroke.js
-// and stroke-catch.js.
+// What can be tuned, with ranges for the sliders. Help text matches stroke-peak.js
+// and stroke-detector.js.
 const CATCH_PARAMS = [
   ['MIN_SWING', 'Minimum swing', 'm/s². A dip or top only counts once the signal has turned back at least this much.', 0.2, 3, 0.05],
   ['SWING_FRACTION', 'Swing fraction', '... or this × the recent top-to-bottom height, if more.', 0.1, 0.9, 0.05],
@@ -39,8 +39,8 @@ const PEAK_PARAMS = [
 // Two live detectors to choose from: count at the catch (new), or at the
 // clearest peak, which can be the catch or the drive (PR 12).
 export const KINDS = {
-  catch: { Det: CatchDetector, DEFAULTS: CATCH_DEFAULTS, PARAMS: CATCH_PARAMS },
-  peak: { Det: StrokeDetector, DEFAULTS, PARAMS: PEAK_PARAMS },
+  catch: { Det: StrokeDetector, DEFAULTS: CATCH_DEFAULTS, PARAMS: CATCH_PARAMS },
+  peak: { Det: PeakDetector, DEFAULTS, PARAMS: PEAK_PARAMS },
 };
 export const K = () => KINDS[S.kind];
 

@@ -140,7 +140,7 @@ function summary(id, md, bytes, env) {
     rate_spm: s.summary?.rate_spm ?? null,
     split_s_per_500m: s.summary?.split_s_per_500m ?? null,
     m_per_stroke: s.summary?.m_per_stroke ?? null,
-    detector: typeof s.summary?.detector === 'string' ? s.summary.detector : null,
+    stroke_detector: typeof s.summary?.stroke_detector === 'string' ? s.summary.stroke_detector : null,
     phone: s.ua || '',
     boat: typeof s.boat === 'string' ? s.boat : null,
     moving_s: Number.isFinite(s.moving_s) ? s.moving_s : null,

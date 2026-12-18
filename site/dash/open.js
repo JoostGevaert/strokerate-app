@@ -3,8 +3,8 @@
 import { fileId, keepFile, listFiles, getFile, forgetFile, listPublished } from './files.js';
 import { outingStats, readFiles, runDetector, replaySpeed, referenceRate, score, strokePhases } from './outing.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
-import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
-import { CatchDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-catch.js';
+import { PeakDetector, DEFAULTS } from '../js/stroke-peak.js';
+import { StrokeDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-detector.js';
 import { when, totals } from '../js/format.js';
 import { listOutings, outingFiles, deleteOuting } from '../js/recorder.js';
 import { refreshTuned } from './detect.js';
@@ -103,13 +103,13 @@ async function open(outing) {
   status('Running stroke detectors…'); await tick();
   S.old = runDetector(OldDetector, m);
   S.speed = replaySpeed(outing.gps, S.t0, S.t1);
-  const base = runDetector(StrokeDetector, m, DEFAULTS, { linear: true });
+  const base = runDetector(PeakDetector, m, DEFAULTS, { linear: true });
   S.ref = referenceRate(m.t, base.x);
   S.base = score(base, S.ref, S.speed.dist[S.speed.dist.length - 1]);
   // catches found afterwards with hindsight: the yardstick for "counts at the catch"
   S.catches = strokePhases(m, base).phases.map((p) => p.catch);
   S.base.atCatch = atCatch(base);
-  const bc = runDetector(CatchDetector, m, CATCH_DEFAULTS, { linear: true });
+  const bc = runDetector(StrokeDetector, m, CATCH_DEFAULTS, { linear: true });
   S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
   S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
   S.cyc = strokePhases(m, S.tuned);

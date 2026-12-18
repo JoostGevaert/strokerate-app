@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { StrokeDetector } from '../site/js/stroke.js';
+import { PeakDetector } from '../site/js/stroke-peak.js';
 
 const dir = new URL('./fixtures/', import.meta.url);
 
@@ -21,7 +21,7 @@ function load(name) {
 const refRate = (ref, t) => ref.rate.reduce((best, r) => (Math.abs(r[0] - t) < Math.abs(best[0] - t) ? r : best))[1];
 
 function run(samples, ref, { linear = true } = {}) {
-  const d = new StrokeDetector();
+  const d = new PeakDetector();
   const shown = [];
   let counted = 0;
   for (const s of samples) {

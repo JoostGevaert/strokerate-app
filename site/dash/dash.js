@@ -63,7 +63,7 @@ $('copy').addEventListener('click', async () => {
   const changed = PARAMS.filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (default ${DEFAULTS[k]})`);
   const s = S.tuned ? score(S.tuned, S.ref, S.speed.dist[S.speed.dist.length - 1]) : null;
   const text = [
-    S.kind === 'catch' ? 'Detector: at the catch (stroke-catch.js).' : 'Detector: at the peak (stroke.js, PR 12).',
+    S.kind === 'catch' ? 'Detector: at the catch (stroke-detector.js).' : 'Detector: at the peak (stroke-peak.js, PR 12).',
     changed.length ? changed.join('\n') : 'Default values.',
     S.linear ? '' : 'Without the browser\'s gravity-free acceleration.',
     s ? `Result: ${s.strokes} strokes, ${s.mPerStroke.toFixed(1)} m/stroke, ${Math.round(s.within * 100)}% within 1.5 spm of the reference.` : '',

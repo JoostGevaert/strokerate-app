@@ -141,7 +141,7 @@ export function itemJson(x) {
       'strokerate:rate_spm': x.rate_spm ?? null,
       'strokerate:split_s_per_500m': x.split_s_per_500m ?? null,
       'strokerate:m_per_stroke': x.m_per_stroke ?? null,
-      'strokerate:detector': x.detector ?? null,
+      'strokerate:stroke_detector': x.stroke_detector ?? null,
       'strokerate:phone': x.phone || null,
       'strokerate:boat': x.boat || null,
       'table:primary_geometry': 'geometry',
@@ -213,7 +213,7 @@ select decode(value)::json from parquet_kv_metadata('${base}/${COLLECTION}/<id>/
 \`\`\`
 
 Notes:
-- The fore-aft axis of the boat isn't any fixed phone axis: the phone can be mounted at any angle. strokerate.app finds it from the data (${REPO}, \`site/js/stroke-catch.js\`).
+- The fore-aft axis of the boat isn't any fixed phone axis: the phone can be mounted at any angle. strokerate.app finds it from the data (${REPO}, \`site/js/stroke-detector.js\`).
 - Rows with no motion sample within 100 ms of a GPS fix are rows of their own, with the motion columns null.
 - Coordinates are WGS 84 degrees, but only shapes and distances are real: every track starts at 0° N 0° E.
 - Times are real durations, but every outing starts at 1970-01-01 00:00 UTC.

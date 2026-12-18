@@ -2,27 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { DETECTOR } from '../site/js/stroke-catch.js';
+import { STROKE_DETECTOR } from '../site/js/stroke-detector.js';
 import { outingSummary } from '../site/js/summary.js';
 import { parquetOutingFiles } from '../site/js/parquet.js';
 
-// Every change to the catch detector (stroke-catch.js or rate.js) needs a new DETECTOR version, so stroke
+// Every change to the stroke detector (stroke-detector.js or rate.js) needs a new STROKE_DETECTOR version, so stroke
 // counts saved in files can be traced back to the detector that made them.
-// When this fails: bump DETECTOR in site/js/stroke-catch.js, then put the new
+// When this fails: bump STROKE_DETECTOR in site/js/stroke-detector.js, then put the new
 // version and the fingerprint the failure shows here.
-const KNOWN = { 'catch 1.0': 'bddcff5caf506629' };
-test('the catch detector has a version for its current code', () => {
-  // rate.js is part of the detector: it turns catches into the spm in the files.
-  const src = ['stroke-catch.js', 'rate.js'].map((f) => readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8')).join('\n');
-  const print = createHash('sha256').update(src.split('\n').filter((l) => !l.startsWith('export const DETECTOR = ')).join('\n')).digest('hex').slice(0, 16);
-  assert.equal(KNOWN[DETECTOR], print, 'stroke-catch.js or rate.js changed: bump DETECTOR (now ' + DETECTOR + ') and record ' + print);
+const KNOWN = { '1.0': '24357a5b19f17299' };
+test('the stroke detector has a version for its current code', () => {
+  // rate.js is part of the stroke detector: it turns catches into the spm in the files.
+  const src = ['stroke-detector.js', 'rate.js'].map((f) => readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8')).join('\n');
+  const print = createHash('sha256').update(src.split('\n').filter((l) => !l.startsWith('export const STROKE_DETECTOR = ')).join('\n')).digest('hex').slice(0, 16);
+  assert.equal(KNOWN[STROKE_DETECTOR], print, 'stroke-detector.js or rate.js changed: bump STROKE_DETECTOR (now ' + STROKE_DETECTOR + ') and record ' + print);
 });
 
 test('the example outing summary is what /dash shows', async () => {
   const b = readFileSync(new URL('../site/public/example-outing.parquet', import.meta.url));
   const [m, g] = await parquetOutingFiles({ name: 'x.parquet', arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) });
   const s = await outingSummary({ motion: await m.text(), gps: await g.text() });
-  assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 179.8, strokes: 1188, rate_spm: 20.2, m_per_stroke: 10, detector: DETECTOR });
+  assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 179.8, strokes: 1188, rate_spm: 20.2, m_per_stroke: 10, stroke_detector: STROKE_DETECTOR });
 });
 
 test('the summary is kept in the full and the anonymized .parquet', async () => {
@@ -32,7 +32,7 @@ test('the summary is kept in the full and the anonymized .parquet', async () => 
   const info = async (f) => JSON.parse(await (await parquetOutingFiles(f))[2].text());
   const full = await info(file);
   assert.equal(full.summary.strokes, 1188);
-  assert.equal(full.summary.detector, DETECTOR);
+  assert.equal(full.summary.stroke_detector, STROKE_DETECTOR);
   const anon = await info(await anonymizedParquetFile(await parquetOutingFiles(file)));
   assert.deepEqual(anon.summary, full.summary);
 });

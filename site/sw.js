@@ -15,7 +15,7 @@ const SHELL = [
   'index.html',
   'record/',
   'js/app.js',
-  'js/stroke-catch.js',
+  'js/stroke-detector.js',
   'js/rate.js',
   'js/speed.js',
   'js/format.js',

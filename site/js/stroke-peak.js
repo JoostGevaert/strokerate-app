@@ -21,7 +21,7 @@
 // see test/fixtures/README.md).
 
 // Defaults, tuned on real data. Pass an object with any of these to
-// new StrokeDetector(...) to try other values (the /dash page does).
+// new PeakDetector(...) to try other values (the /dash page does).
 export const DEFAULTS = Object.freeze({
   TAU_GRAVITY: 1.0,     // s, gravity estimate
   TAU_SMOOTH: 0.15,     // s, each of the two low-pass stages on the horizontal signal
@@ -37,7 +37,7 @@ export const DEFAULTS = Object.freeze({
 
 const ema = (prev, x, dt, tau) => prev + (x - prev) * (dt / (tau + dt));
 
-export class StrokeDetector {
+export class PeakDetector {
   constructor(options = {}) {
     this.p = Object.assign({}, DEFAULTS, options);
     this.reset();

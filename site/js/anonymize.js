@@ -38,8 +38,8 @@ export const MAX_DEG = 2;               // a published track stays within 2° (~
 export const MAX_MS = 2 * 86400_000;    // and within 2 days of 1 Jan 1970
 export const ANON_META_KEYS = ['id', 'startedAt', 'endedAt', 'ua', 'source', 'strokes', 'distance_m', 'moving_s', 'boat', 'summary'];
 // outing.summary (summary.js): six numbers and the detector's name
-const SUMMARY_KEYS = ['distance_m', 'duration_s', 'split_s_per_500m', 'strokes', 'rate_spm', 'm_per_stroke', 'detector'];
-const summaryOk = (x) => x && typeof x === 'object' && Object.entries(x).every(([k, v]) => SUMMARY_KEYS.includes(k) && (k === 'detector' ? typeof v === 'string' && v.length < 40 : v === null || Number.isFinite(v)));
+const SUMMARY_KEYS = ['distance_m', 'duration_s', 'split_s_per_500m', 'strokes', 'rate_spm', 'm_per_stroke', 'stroke_detector'];
+const summaryOk = (x) => x && typeof x === 'object' && Object.entries(x).every(([k, v]) => SUMMARY_KEYS.includes(k) && (k === 'stroke_detector' ? typeof v === 'string' && v.length < 40 : v === null || Number.isFinite(v)));
 const ANON_UA = ['', 'Android', 'iOS'];
 
 const table = (text) => {

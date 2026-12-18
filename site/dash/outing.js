@@ -95,7 +95,7 @@ export async function readFiles(files) {
 }
 
 // Runs a detector over the motion data and keeps a trace of what it saw.
-// Works with the catch detector (stroke-catch.js), the peak detector (stroke.js) and the old one.
+// Works with the catch detector (stroke-detector.js), the peak detector (stroke-peak.js) and the old one.
 export function runDetector(Detector, m, options = {}, { linear = true, oldMinPeak = 0.35 } = {}) {
   const d = new Detector(options);
   const n = m.n;

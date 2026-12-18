@@ -1,7 +1,7 @@
 // Wires the sensors to the display: an outing starts on a tap of Start and
 // stops on a one-second hold. During an outing every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
-import { CatchDetector } from './stroke-catch.js';
+import { StrokeDetector } from './stroke-detector.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
@@ -150,7 +150,7 @@ async function start() {
     try { res = await DeviceMotionEvent.requestPermission(); } catch (e) {}
     if (res !== 'granted') warn('Motion is blocked: no stroke rate.', 'motion');
   }
-  detector = new CatchDetector();
+  detector = new StrokeDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
   strokes = 0; gotMotion = false;
   setStrokes(0);

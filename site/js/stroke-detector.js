@@ -1,6 +1,6 @@
 // Stroke detection that always counts a stroke at the catch.
 //
-// Same input as stroke.js: samples { t (ms), ax, ay, az } with gravity, and
+// Same input as stroke-peak.js: samples { t (ms), ax, ay, az } with gravity, and
 // optionally { lx, ly, lz } without it. Steps 1-3 are the same as there:
 // gravity, the horizontal plane, two low-pass stages and the fore-aft axis
 // (principal component). After that it works differently:
@@ -27,13 +27,13 @@
 // The rate is worked out separately, by StrokeRate (rate.js), from the dips.
 //
 // Tuned on the 16 Dec 2026 outing (see test/fixtures/README.md): about as
-// close to the offline reference rate as stroke.js, but the count always
+// close to the offline reference rate as stroke-peak.js, but the count always
 // lands on the catch instead of switching between the catch and the drive.
 
 // Which detector counted an outing's strokes, saved with its summary (summary.js).
 // Bump it with every change to how strokes are found or rate is averaged (this
 // file or rate.js); test/summary.test.mjs fails until you do.
-export const DETECTOR = 'catch 1.0';
+export const STROKE_DETECTOR = '1.0';
 
 export const DEFAULTS = Object.freeze({
   TAU_GRAVITY: 1.0,      // s, gravity estimate
@@ -58,7 +58,7 @@ import { StrokeRate } from './rate.js';
 
 const ema = (prev, x, dt, tau) => prev + (x - prev) * (dt / (tau + dt));
 
-export class CatchDetector {
+export class StrokeDetector {
   constructor(options = {}) {
     this.p = Object.assign({}, DEFAULTS, options);
     this.reset();
@@ -82,7 +82,7 @@ export class CatchDetector {
     this.turns = [];           // last turning points { t, v, kind: 1 top, -1 bottom }
     this.votes = 0;            // forward-direction votes, -ORIENT_VOTES..ORIENT_VOTES
     this.orient = 0;           // +1: forward is +x, -1: forward is -x, 0: not known yet
-    this.sign = 0;             // 0 or 1, as in stroke.js: 1 when forward is -x
+    this.sign = 0;             // 0 or 1, as in stroke-peak.js: 1 when forward is -x
     this.strokes = [];         // catch times, ms
     this.dips = [];            // the smoothed dips behind them, ms: steadier, so the rate uses these
     this.added = [];           // catch times counted by the last push (usually none or one)
