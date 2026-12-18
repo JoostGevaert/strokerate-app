@@ -18,7 +18,7 @@
 // are only reachable by their (random, unguessable) id: a public R2 bucket on a
 // custom domain can't be listed.
 import { parquetMetadata } from '../../site/vendor/hyparquet/hyparquet.js';
-import { anonymityProblems } from '../../site/js/anonymize.js';
+import { anonymityProblems, openDataProblems } from '../../site/js/anonymize.js';
 import { outingFileName, outingSlug } from '../../site/js/names.js';
 import { CATALOG_AGENTS, CATALOG_README, COLLECTION, COLLECTION_AGENTS, COLLECTION_README, catalogJson, collectionJson, collectionKey, fileKey, itemJson, itemKey, itemTitle, multihash } from './catalog.js';
 
@@ -110,6 +110,7 @@ async function addItem(env, info, opts) {
   await ensureCatalog(env, opts);
   await env.BUCKET.put(itemKey(info.id), JSON.stringify(itemJson(info), null, 1), { httpMetadata: { ...JSON_META, contentType: 'application/geo+json' } });
   await updateCollection(env, (items) => [...items.filter((x) => x.id !== info.id), { id: info.id, title: itemTitle(info) }], opts);
+  if (info.checksum) await env.BUCKET.put(dedupeKey(info.checksum), info.id);
 }
 
 async function removeItem(env, id, opts) {
@@ -158,16 +159,32 @@ async function publish(req, env, h, opts) {
   const problems = anonymityProblems(md);
   if (problems.length) return json({ error: 'That outing is not anonymized: ' + problems.join('; ') + '.', problems }, 422, h);
 
-  const token = random(32);
   const pre = summary('', md, buf.byteLength, env);
+  const checksum = await multihash(buf);
+  if (listed) { const no = await openDataNo(env, pre, checksum, h); if (no) return no; }
+  const token = random(32);
   const id = [outingSlug(pre), random(8)].filter(Boolean).join('_');
-  const info = { ...pre, id, checksum: await multihash(buf) };
+  const info = { ...pre, id, checksum };
   await env.BUCKET.put(fileKey(id), buf, {
     httpMetadata: { contentType: 'application/vnd.apache.parquet', contentDisposition: 'attachment; filename="' + outingFileName(info, 'outing', { anon: true }) + '"', cacheControl: 'public, max-age=3600' },
     customMetadata: { tokenHash: await sha256(token), listed: listed ? '1' : '0', summary: JSON.stringify(info) },
   });
   if (listed) await addItem(env, info, opts);
   return json({ id, token, listed, url: base(env) + '/' + fileKey(id) }, 201, h);
+}
+
+// Open data takes only outings that pass the bar (anonymize.js openDataProblems),
+// and each outing once: .dedupe/<checksum> names the listed outing with that file.
+const dedupeKey = (checksum) => '.dedupe/' + checksum;
+async function openDataNo(env, info, checksum, h, self) {
+  const bad = openDataProblems(info);
+  if (bad.length) return json({ error: 'This outing can\'t go to open data: ' + bad.join(', ') + '. Share by link still works.', problems: bad }, 422, h);
+  const dup = checksum && await env.BUCKET.get(dedupeKey(checksum));
+  if (dup) {
+    const other = await dup.text();
+    if (other !== self && await env.BUCKET.head(fileKey(other))) return json({ error: 'This outing is already in open data.', id: other }, 409, h);
+  }
+  return null;
 }
 
 // The outing's stored object, if the token is its delete token.
@@ -187,6 +204,7 @@ async function list(req, env, h, id, opts) {
     // R2 can't change an object's metadata in place: write it again
     const obj = await env.BUCKET.get(fileKey(id));
     let info; try { info = JSON.parse(head.customMetadata.summary); } catch (e) { info = { id }; }
+    const no = await openDataNo(env, info, info.checksum, h, id); if (no) return no;
     info.published = new Date().toISOString().slice(0, 10);
     await env.BUCKET.put(fileKey(id), await obj.arrayBuffer(), { httpMetadata: head.httpMetadata, customMetadata: { ...head.customMetadata, listed: '1', summary: JSON.stringify(info) } });
     await addItem(env, info, opts);
@@ -198,7 +216,12 @@ async function unpublish(req, env, h, id, opts) {
   const { head, status } = await owned(req, env, id);
   if (status === 404) return json({ id, deleted: true }, 200, h); // already gone
   if (!head) return json({ error: 'That delete token does not match.' }, status, h);
-  if (head.customMetadata.listed === '1') await removeItem(env, id, opts);
+  if (head.customMetadata.listed === '1') {
+    await removeItem(env, id, opts);
+    let info = {}; try { info = JSON.parse(head.customMetadata.summary); } catch (e) {}
+    const dup = info.checksum && await env.BUCKET.get(dedupeKey(info.checksum));
+    if (dup && (await dup.text()) === id) await env.BUCKET.delete(dedupeKey(info.checksum));
+  }
   await env.BUCKET.delete(fileKey(id));
   return json({ id, deleted: true }, 200, h);
 }

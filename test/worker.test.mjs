@@ -8,11 +8,11 @@ import { anonymize } from '../site/js/anonymize.js';
 const T0 = Date.parse('2026-12-16T10:00:00Z');
 const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
 const GPS_HEAD = 't_ms,recv_ms,lat,lon,accuracy_m,altitude_m,altitude_accuracy_m,speed_mps,heading_deg';
-const motion = MOTION_HEAD + '\n' + Array.from({ length: 600 }, (_, i) => `${(T0 + i * 16.7).toFixed(1)},16.7,0.1,0.2,0.3,-4.3,7.2,6.1,1,2,3`).join('\n') + '\n';
-const gps = GPS_HEAD + '\n' + Array.from({ length: 10 }, (_, i) => `${T0 + i * 1000},${T0 + i * 1000 + 5},${52 + i * 1e-4},${4.5 + i * 1e-4},4,-1.5,3,3.9,45`).join('\n') + '\n';
-const meta = { id: '2026-12-16T10:00:00.000Z', startedAt: '2026-12-16T10:00:00.000Z', endedAt: '2026-12-16T10:00:10.000Z', ua: 'Mozilla/5.0 (Linux; Android 10; SM-G973F)', strokes: 3, distance_m: 120 };
+const motion = MOTION_HEAD + '\n' + Array.from({ length: 600 }, (_, i) => `${(T0 + i * 500).toFixed(1)},16.7,0.1,0.2,0.3,-4.3,7.2,6.1,1,2,3`).join('\n') + '\n';
+const gps = GPS_HEAD + '\n' + Array.from({ length: 10 }, (_, i) => `${T0 + i * 30000},${T0 + i * 30000 + 5},${52 + i * 1e-4},${4.5 + i * 1e-4},4,-1.5,3,3.9,45`).join('\n') + '\n';
+const meta = { id: '2026-12-16T10:00:00.000Z', startedAt: '2026-12-16T10:00:00.000Z', endedAt: '2026-12-16T10:05:00.000Z', ua: 'Mozilla/5.0 (Linux; Android 10; SM-G973F)', strokes: 90, distance_m: 1200 };
 const full = () => outingParquet({ motion, gps, meta });
-const anon = () => outingParquet(anonymize({ motion, gps, meta }));
+const anon = (extra = {}) => outingParquet(anonymize({ motion, gps, meta: { ...meta, ...extra } }));
 
 function bucket() {
   const objs = new Map();
@@ -23,7 +23,7 @@ function bucket() {
     async head(k) { return obj(k) || null; },
     async get(k) {
       const o = objs.get(k); if (!o) return null;
-      return { ...obj(k), arrayBuffer: async () => o.data, json: async () => JSON.parse(new TextDecoder().decode(o.data)) };
+      return { ...obj(k), arrayBuffer: async () => o.data, text: async () => new TextDecoder().decode(o.data), json: async () => JSON.parse(new TextDecoder().decode(o.data)) };
     },
     async put(k, data, opts = {}) {
       const old = objs.get(k);
@@ -55,7 +55,7 @@ test('an anonymized outing is published, listed in the catalog, and can be unpub
   for (const k of ['catalog.json', 'README.md', 'AGENTS.md', 'outings/README.md', 'outings/AGENTS.md']) assert.ok(e.BUCKET.objs.has(k), k);
   assert.deepEqual(await listed(e), [out.id]);
   const it = await (await e.BUCKET.get(item(out.id))).json();
-  assert.equal(it.properties['strokerate:strokes'], 3);
+  assert.equal(it.properties['strokerate:strokes'], 90);
   assert.equal(it.properties['strokerate:phone'], 'Android');
   assert.equal(it.assets.data.href, './' + out.id + '.parquet');
   assert.ok(it.bbox.every((v) => Math.abs(v) < 0.01), 'the bbox is around Null Island');
@@ -111,8 +111,22 @@ test('Turnstile is checked when its secret is set', async () => {
 
 test('two publishes at the same moment both end up in collection.json', async () => {
   const e = env();
-  const outs = await Promise.all([1, 2, 3].map(() => handle(req('POST', '/outings?listed=1', anon()), e).then((r) => r.json())));
+  const outs = await Promise.all([1, 2, 3].map((i) => handle(req('POST', '/outings?listed=1', anon({ strokes: 90 + i })), e).then((r) => r.json())));
   assert.deepEqual((await listed(e)).sort(), outs.map((o) => o.id).sort());
+});
+
+test('open data refuses outings below the bar and the same outing twice; Share by link takes them', async () => {
+  const e = env();
+  const short = outingParquet(anonymize({ motion, gps, meta: { ...meta, distance_m: 120 } }));
+  const r = await handle(req('POST', '/outings?listed=1', short), e);
+  assert.equal(r.status, 422);
+  assert.match((await r.json()).error, /shorter than 500 m/);
+  assert.equal((await handle(req('POST', '/outings?listed=0', short), e)).status, 201);
+  assert.equal((await handle(req('POST', '/outings?listed=1', anon()), e)).status, 201);
+  const dup = await handle(req('POST', '/outings?listed=1', anon()), e);
+  assert.equal(dup.status, 409);
+  const un = await (await handle(req('POST', '/outings?listed=0', anon()), e)).json();
+  assert.equal((await handle(req('POST', '/outings/' + un.id + '/list', null, { Authorization: 'Bearer ' + un.token }), e)).status, 409);
 });
 
 test('CORS preflight answers for the site, and unknown paths are 404', async () => {

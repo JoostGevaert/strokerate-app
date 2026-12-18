@@ -1,6 +1,6 @@
 // The Publish menu on /dash. The publishing itself, the records this browser keeps
 // and the confirm step are shared with the app: ../js/publish.js.
-import { addToOpenData as addToOpen, askPublish, copyText, enabled, getPublished, publishOuting, shareLink, unpublishOuting } from '../js/publish.js';
+import { addToOpenData as addToOpen, askPublish, openDataCheck, openDataText, copyText, enabled, getPublished, publishOuting, shareLink, unpublishOuting } from '../js/publish.js';
 import { status, toast } from './open.js';
 import { $, S } from './state.js';
 import { outingStats } from './outing.js';
@@ -62,6 +62,10 @@ async function copy(text, done) {
 }
 
 async function confirmPublish(listed) {
+  if (listed && S.files) {
+    const bad = await openDataCheck(S.files).catch(() => []);
+    if (bad.length) { toast(openDataText(bad), 9000); return; }
+  }
   let check;
   try { check = await askPublish(listed); } catch (e) { toast(e.message, 8000); return; }
   if (check !== null) publish(listed, check);

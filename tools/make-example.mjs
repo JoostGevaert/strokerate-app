@@ -67,6 +67,7 @@ const exampleMeta = {
   endedAt: new Date(Math.round(lastT)).toISOString(),
   ua: phone ? phone[0] : '',
   source: 'example',
+  boat: '1x', // joost rowed it in a single
   strokes: meta.strokes,
   distance_m: meta.distance_m,
 };

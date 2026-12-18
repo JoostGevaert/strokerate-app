@@ -20,6 +20,19 @@ import { BOAT_CODES } from './boats.js';
 import { outingFileName } from './names.js';
 
 export const ANON_ID = 'anonymized';
+
+// The bar for open data (listed outings; Share by link has none). Kept low at
+// first (joost, 2026-12-18): enough to keep out taps on the jetty and car rides.
+export const OPEN_DATA = { minM: 500, minSec: 180, minStrokes: 20, maxMps: 7 };
+// info: { distance_m, sec, strokes }. Returns what is wrong, for people.
+export function openDataProblems({ distance_m: m, sec, strokes } = {}) {
+  const bad = [];
+  if (!(m >= OPEN_DATA.minM)) bad.push(Number.isFinite(m) ? 'shorter than 500 m' : 'no GPS distance');
+  if (!(sec >= OPEN_DATA.minSec)) bad.push('shorter than 3 minutes');
+  if (Number.isFinite(strokes) && strokes < OPEN_DATA.minStrokes) bad.push('fewer than 20 strokes');
+  if (m > 0 && sec > 0 && m / sec > OPEN_DATA.maxMps) bad.push('faster on average than any rowing boat');
+  return bad;
+}
 export const MAX_DEG = 2;               // a published track stays within 2° (~220 km) of Null Island
 export const MAX_MS = 2 * 86400_000;    // and within 2 days of 1 Jan 1970
 export const ANON_META_KEYS = ['id', 'startedAt', 'endedAt', 'ua', 'source', 'strokes', 'distance_m', 'boat'];
