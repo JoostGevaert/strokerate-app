@@ -10,6 +10,8 @@ import { anonymizedParquetFile } from '../js/anonymize.js';
 import { forgetPublished, getPublished, keepPublished } from './files.js';
 import { status, tick, toast } from './open.js';
 import { $, S, stored } from './state.js';
+import { outingStats } from './outing.js';
+import { totals } from '../js/format.js';
 
 // Where things live. The publish service can be pointed elsewhere for testing:
 // localStorage['strokerate-publish-api'] = 'http://localhost:8787' (and strokerate-publish-data for the bucket)
@@ -138,7 +140,10 @@ async function publish(listed, check) {
     const file = await anonymizedParquetFile(S.files);
     status('Publishing ' + (file.size / 1e6).toFixed(1) + ' MB…');
     const out = await call('POST', '/outings?listed=' + (listed ? 1 : 0), { body: file, check });
-    const rec = { id: out.id, token: out.token, listed: out.listed, url: out.url, at: new Date().toISOString() };
+    // what the list shows if the outing later leaves this browser
+    const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+    const rec = { id: out.id, token: out.token, listed: out.listed, url: out.url, at: new Date().toISOString(),
+      startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), line: totals({ distance_m: st.dist, sec: st.sec }) };
     await keepPublished(key, rec);
     if (S.key === key) { pub = rec; mark(); }
     if (listed) toast('Published to open data');
@@ -167,19 +172,24 @@ async function addToOpenData() {
   finally { busy = false; }
 }
 
-async function unpublish() {
-  if (!pub || busy) return;
+function unpublish() { if (pub) unpublishRecord(S.key, pub); }
+
+// Also used by the home list, for outings published from here that are no longer
+// in this browser. Returns true once it is gone.
+export async function unpublishRecord(key, p) {
+  if (busy) return false;
   busy = true;
-  const key = S.key, p = pub;
   try {
     status('Unpublishing…');
     await call('DELETE', '/outings/' + p.id, { token: p.token });
     await forgetPublished(key);
     if (S.key === key) { pub = null; mark(); }
     toast('Unpublished. The link no longer works');
-  } catch (e) { toast('Unpublishing failed: ' + e.message, 8000); }
+    return true;
+  } catch (e) { toast('Unpublishing failed: ' + e.message, 8000); return false; }
   finally { busy = false; }
 }
+export const copyLink = (id) => copy(shareLink(id), 'Link copied');
 
 btn.addEventListener('click', (e) => { e.stopPropagation(); setPublishMenu(menu.hidden); });
 document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) setPublishMenu(false); });

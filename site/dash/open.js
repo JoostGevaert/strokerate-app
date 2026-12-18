@@ -1,6 +1,6 @@
 // Opening an outing (a file, the example, or this browser's recordings), the home list,
 // the outings menu under the date, and routing between the home list and an outing.
-import { fileId, keepFile, listFiles, getFile, forgetFile } from './files.js';
+import { fileId, keepFile, listFiles, getFile, forgetFile, listPublished } from './files.js';
 import { outingStats, readFiles, runDetector, replaySpeed, referenceRate, score, strokePhases } from './outing.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { StrokeDetector, DEFAULTS } from '../js/stroke.js';
@@ -12,7 +12,7 @@ import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
 import { seek, setPlay } from './playback.js';
 import { buildPlots } from './plots.js';
-import { DATA, showPublish } from './publish.js';
+import { DATA, copyLink, showPublish, unpublishRecord } from './publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
 
@@ -191,18 +191,29 @@ async function openKept(id, opts = {}) {
 let armed = null; // a Delete tapped once: tap again to delete
 async function renderHome() {
   const { rec, kept } = await outingsHere();
+  let pubs = [];
+  try { pubs = await listPublished(); } catch (e) {}
+  const pubOf = new Map(pubs.map((p) => [p.key, p]));
+  // published from this browser, but no longer in it: the public copy is all that is left
+  const here = new Set([...rec.map((x) => x.id), ...kept.map((x) => 'file:' + x.id)]);
+  const gone = pubs.filter((p) => !here.has(p.key)).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
   const ul = $('outing-list'); ul.textContent = '';
-  $('list-head').hidden = !(rec.length || kept.length);
-  const row = (title, sub, view, del, file) => {
+  $('list-head').hidden = !(rec.length || kept.length || gone.length);
+  const pubText = (p) => (p ? (p.listed ? 'Published to open data' : 'Shared by link') : '');
+  const row = (title, sub, view, del, file, extra = []) => {
     const li = document.createElement('li');
     const sp = document.createElement('span');
     const b = document.createElement('b'); b.textContent = title;
     sp.append(b, sub || ''); // the date over its totals
     if (file) { const f = document.createElement('small'); f.className = 'file'; f.textContent = file; sp.append(f); }
     li.append(sp);
+    for (const [label, fn] of extra) {
+      const e = document.createElement('button'); e.type = 'button'; e.className = 'ghost'; e.textContent = label;
+      e.onclick = fn; li.append(e);
+    }
     if (del) {
       const d = document.createElement('button'); d.type = 'button'; d.className = 'ghost';
-      d.textContent = armed === del.id ? 'Tap again to delete' : 'Delete';
+      d.textContent = armed === del.id ? (del.pub ? 'Delete here? It stays published' : 'Tap again to delete') : 'Delete';
       d.onclick = async () => {
         if (armed !== del.id) { armed = del.id; renderHome(); return; }
         armed = null; await del.fn(); renderHome();
@@ -213,8 +224,15 @@ async function renderHome() {
     v.onclick = () => view();
     li.append(v); ul.append(li);
   };
-  for (const x of rec) row(when(new Date(x.startedAt)), outingLine(x), () => openDevice(x), { id: x.id, fn: () => deleteOuting(x.id) });
-  for (const x of kept) row(keptTitle(x), keptLine(x), () => openKept(x.id), { id: x.id, fn: () => forgetFile(x.id) }, x.name);
+  for (const x of rec) row(when(new Date(x.startedAt)), outingLine(x), () => openDevice(x), { id: x.id, fn: () => deleteOuting(x.id), pub: pubOf.has(x.id) }, pubText(pubOf.get(x.id)));
+  for (const x of kept) row(keptTitle(x), keptLine(x), () => openKept(x.id), { id: x.id, fn: () => forgetFile(x.id), pub: pubOf.has('file:' + x.id) }, [x.name, pubText(pubOf.get('file:' + x.id))].filter(Boolean).join(' · '));
+  for (const p of gone) {
+    const unpub = armed === 'pub:' + p.key
+      ? ['Tap again to unpublish', async () => { armed = null; if (await unpublishRecord(p.key, p)) renderHome(); }]
+      : ['Unpublish', () => { armed = 'pub:' + p.key; renderHome(); }];
+    row(p.startedAt ? when(new Date(p.startedAt)) : 'Published outing', p.line || '', () => openPublished(p.id), null,
+      pubText(p) + ' · no longer in this browser', [unpub, ['Copy link', () => copyLink(p.id)]]);
+  }
   if (exampleOk) row('Example outing', '11.88 km · 1:11:10 · 2:59.8 /500m', openExample, null, 'A real outing on the water, to try the dashboard');
 }
 
