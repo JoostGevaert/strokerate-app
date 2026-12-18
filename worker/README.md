@@ -54,7 +54,19 @@ Published data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4
    npx wrangler deploy                      # creates publish.strokerate.app too
    npx wrangler secret put TURNSTILE_SECRET # paste the Turnstile secret key
    ```
-   Redeploy with `npx wrangler deploy` after changing anything in `worker/` or `site/js/anonymize.js`.
+4. **Deploys from GitHub** (`.github/workflows/worker.yml`): every push to main that
+   touches `worker/`, `site/js/` or `site/vendor/` runs the tests and deploys. Pull
+   requests run the tests and a dry-run bundle, without any secret.
+   - Cloudflare → Manage Account → Account API Tokens → Create Token → Custom token,
+     as narrow as it can be: Account · Workers · Editor (updates existing Workers; can't
+     create or delete) and Zone · Workers Routes · Edit, zone resources strokerate.app only.
+     No R2 permission: the Worker uses its binding. A deploy that adds a new custom
+     domain may need one `npx wrangler deploy` by hand.
+   - GitHub → Settings → Environments → `cloudflare`: deployment branches `main` only, and
+     environment secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (Workers &
+     Pages overview). Only the deploy job on main can read them.
+   The Turnstile secret stays on Cloudflare; deploys keep it. By hand still works:
+   `npx wrangler deploy` from this folder.
 
 Limits: 32 MB per outing (a 3-hour outing is about 13 MB), 5 publishes per minute
 per IP address (`ratelimits` in `wrangler.toml`). Worker logs: Workers → strokerate-publish → Logs.
