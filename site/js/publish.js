@@ -10,7 +10,7 @@
 // open data, and Unpublish, also after the outing itself was deleted here.
 // Clear the site's data and that is gone (the outing stays up).
 import { anonymizedParquetFile, movingSeconds, openDataProblems } from './anonymize.js';
-import { BOATS, filesBoat, rememberBoat, withBoat } from './boats.js';
+import { boatChip, boatGrid, filesBoat, lineWithBoat, rememberBoat, withBoat } from './boats.js';
 import { forgetPublished, getPublished, keepPublished, listPublished } from '../dash/files.js';
 
 export { getPublished, listPublished };
@@ -138,11 +138,11 @@ export const openDataText = (bad) => 'This outing can\'t be published as open da
 // Publishes the outing's files (motion.csv, gps.csv, outing.json). key: where the
 // record is kept; info: { startedAt, line } for the list once the outing is gone.
 // Returns the record. onStep(text) tells what it is doing. boat: the one picked
-// in the dialog for an outing without one; it is kept for the outing too.
+// in the dialog; it is kept for the outing too, over the recorded one.
 export async function publishOuting({ key, files, listed, check, boat, info = {}, onStep = () => {} }) {
   onStep('Anonymizing…');
   await new Promise((r) => setTimeout(r, 30));
-  if (boat) { files = await withBoat(files, boat); rememberBoat(key, boat); }
+  if (boat) { files = await withBoat(files, boat); rememberBoat(key, boat); info = { ...info, line: lineWithBoat(info.line, boat) }; }
   const file = await anonymizedParquetFile(files);
   onStep('Publishing ' + (file.size / 1e6).toFixed(1) + ' MB…');
   const out = await call('POST', '/outings?listed=' + (listed ? 1 : 0), { body: file, check });
@@ -177,7 +177,7 @@ export async function unpublishOuting(key, p) {
 }
 
 // ---------- the confirm step ----------
-// opts.boat: the outing's boat; without one the dialog asks for it.
+// opts.boat: the outing's boat, shown with a Change button; without one the dialog asks for it.
 // Resolves with { check: Turnstile's token ('' without Turnstile), boat }, or null if cancelled.
 const CSS = `
 .pub-dialog { max-width: min(480px, calc(100vw - 32px)); padding: 20px 22px; background: #0b0c04; color: #f4f7e0; border: 1px solid #2c3010; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.7); font: 15px/1.45 "Barlow", system-ui, sans-serif; }
@@ -199,10 +199,13 @@ const CSS = `
 .pub-dialog .pub-wait { margin: 10px 0 0; text-align: right; }
 .pub-dialog .pub-boat { margin: 12px 0 4px; }
 .pub-dialog .pub-boat p { margin: 0 0 6px; font-weight: 600; }
-.pub-dialog .pub-boats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.pub-dialog .pub-boats button { padding: 6px 4px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.pub-dialog .pub-boats button small { font: 500 11px/1.1 "Barlow", system-ui, sans-serif; opacity: .75; }
-.pub-dialog .pub-boats button[aria-pressed="true"] { border-color: #eaff00; color: #eaff00; }`;
+.pub-dialog .pub-boat p.pub-boat-now { display: flex; align-items: center; gap: 8px; margin: 0; }
+.pub-dialog .boat-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 10px; font-size: 15px; color: #eaff00; border-color: #2c3010; }
+.pub-dialog .boat-chip svg { width: 14px; height: 14px; }
+.pub-dialog .boat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pub-dialog .boat-grid button { padding: 6px 4px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pub-dialog .boat-grid button small { font: 500 11px/1.1 "Barlow", system-ui, sans-serif; opacity: .75; }
+.pub-dialog .boat-grid button[aria-pressed="true"] { border-color: #eaff00; color: #eaff00; }`;
 let dlg = null, styled = false;
 const widgets = new Map(); // Turnstile widget id per element it is drawn in
 function styles() {
@@ -252,20 +255,20 @@ export function askPublish(listed, { boat = null } = {}) {
       : checking ? 'Checking that you are a person (Cloudflare). This takes a few seconds.'
       : !pick ? 'Pick the boat to publish.' : '';
   };
-  // an outing recorded before boats existed: which boat was it?
+  // The boat goes with the published outing, so it shows here once more, right
+  // next to its label: tap it to change it (it sticks for this outing). Not
+  // known (recorded before boats existed): the grid asks which boat it was.
   const box = d.querySelector('.pub-boat'); box.textContent = '';
-  if (!boat) {
+  const grid = () => {
+    box.textContent = '';
     const p = document.createElement('p'); p.textContent = 'Which boat was this outing in?';
-    const grid = document.createElement('div'); grid.className = 'pub-boats';
-    for (const [code, name] of BOATS) {
-      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
-      b.append(code === 'other' ? 'Other' : code);
-      if (name && code !== 'other') { const s = document.createElement('small'); s.textContent = name; b.append(s); }
-      b.onclick = () => { pick = code; for (const x of grid.children) x.setAttribute('aria-pressed', String(x === b)); ready(); };
-      grid.append(b);
-    }
-    box.append(p, grid);
-  }
+    box.append(p, boatGrid(pick, (code) => { pick = code; ready(); }));
+  };
+  if (boat) {
+    const p = document.createElement('p'); p.className = 'pub-boat-now';
+    const chip = boatChip(boat, { long: true }); chip.onclick = grid;
+    p.append('Boat', chip); box.append(p);
+  } else grid();
   ready();
   return new Promise((resolve) => {
     const done = (v) => { d.close(); go.onclick = null; d.querySelector('.pub-cancel').onclick = null; d.oncancel = null; resolve(v); };

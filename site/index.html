@@ -265,6 +265,15 @@ body {
 .pop button small { display: block; color: var(--sheet-dim); font-weight: 500; font-size: 12.5px; }
 .pop button:hover { background: var(--sheet-line); }
 .pop button.danger:hover { color: #ff6b6b; }
+/* an outing's boat: a button in its row, opening the boat grid as at Start */
+.boat-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px 1px 7px; border: 1px solid var(--sheet-line); border-radius: 6px; background: none; color: var(--sheet-fg); font: 600 13px/1.35 var(--ui); cursor: pointer; }
+.boat-chip svg { width: 12px; height: 12px; color: var(--sheet-dim); }
+.boat-chip:hover { border-color: var(--sheet-dim); }
+.pop:has(.boat-grid) { left: 8px; right: 8px; min-width: 0; max-width: none; }
+.pop .boat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px; }
+.pop .boat-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border: 1px solid var(--sheet-line); text-align: center; }
+.pop .boat-grid button small { font: 500 11px/1.1 var(--ui); opacity: .75; color: inherit; }
+.pop .boat-grid button[aria-pressed="true"] { background: var(--sheet-fg); color: var(--sheet); border-color: var(--sheet-fg); }
 
 /* ---------- settings sheet ---------- */
 .gear {
