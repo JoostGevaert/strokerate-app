@@ -10,7 +10,7 @@
 // open data, and Unpublish, also after the outing itself was deleted here.
 // Clear the site's data and that is gone (the outing stays up).
 import { anonymizedParquetFile, movingSeconds, openDataProblems } from './anonymize.js';
-import { BOATS, filesBoat, rememberBoat, withBoat } from './boats.js';
+import { BOATS, boatText, filesBoat, lineWithBoat, rememberBoat, withBoat } from './boats.js';
 import { forgetPublished, getPublished, keepPublished, listPublished } from '../dash/files.js';
 
 export { getPublished, listPublished };
@@ -138,11 +138,11 @@ export const openDataText = (bad) => 'This outing can\'t be published as open da
 // Publishes the outing's files (motion.csv, gps.csv, outing.json). key: where the
 // record is kept; info: { startedAt, line } for the list once the outing is gone.
 // Returns the record. onStep(text) tells what it is doing. boat: the one picked
-// in the dialog for an outing without one; it is kept for the outing too.
+// in the dialog; it is kept for the outing too, over the recorded one.
 export async function publishOuting({ key, files, listed, check, boat, info = {}, onStep = () => {} }) {
   onStep('Anonymizing…');
   await new Promise((r) => setTimeout(r, 30));
-  if (boat) { files = await withBoat(files, boat); rememberBoat(key, boat); }
+  if (boat) { files = await withBoat(files, boat); rememberBoat(key, boat); info = { ...info, line: lineWithBoat(info.line, boat) }; }
   const file = await anonymizedParquetFile(files);
   onStep('Publishing ' + (file.size / 1e6).toFixed(1) + ' MB…');
   const out = await call('POST', '/outings?listed=' + (listed ? 1 : 0), { body: file, check });
@@ -177,7 +177,7 @@ export async function unpublishOuting(key, p) {
 }
 
 // ---------- the confirm step ----------
-// opts.boat: the outing's boat; without one the dialog asks for it.
+// opts.boat: the outing's boat, shown with a Change button; without one the dialog asks for it.
 // Resolves with { check: Turnstile's token ('' without Turnstile), boat }, or null if cancelled.
 const CSS = `
 .pub-dialog { max-width: min(480px, calc(100vw - 32px)); padding: 20px 22px; background: #0b0c04; color: #f4f7e0; border: 1px solid #2c3010; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.7); font: 15px/1.45 "Barlow", system-ui, sans-serif; }
@@ -202,7 +202,10 @@ const CSS = `
 .pub-dialog .pub-boats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .pub-dialog .pub-boats button { padding: 6px 4px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .pub-dialog .pub-boats button small { font: 500 11px/1.1 "Barlow", system-ui, sans-serif; opacity: .75; }
-.pub-dialog .pub-boats button[aria-pressed="true"] { border-color: #eaff00; color: #eaff00; }`;
+.pub-dialog .pub-boats button[aria-pressed="true"] { border-color: #eaff00; color: #eaff00; }
+.pub-dialog .pub-boat-now { display: flex; align-items: center; gap: 10px; }
+.pub-dialog .pub-boat-now p { margin: 0; flex: 1; font-weight: 400; }
+.pub-dialog .pub-boat-now button { padding: 4px 12px; font-size: 14px; }`;
 let dlg = null, styled = false;
 const widgets = new Map(); // Turnstile widget id per element it is drawn in
 function styles() {
@@ -252,20 +255,31 @@ export function askPublish(listed, { boat = null } = {}) {
       : checking ? 'Checking that you are a person (Cloudflare). This takes a few seconds.'
       : !pick ? 'Pick the boat to publish.' : '';
   };
-  // an outing recorded before boats existed: which boat was it?
+  // The boat goes with the published outing. Known: one line with Change, to
+  // correct it (it sticks for this outing). Not known (recorded before boats
+  // existed): which boat was it?
   const box = d.querySelector('.pub-boat'); box.textContent = '';
-  if (!boat) {
+  const nameOf = (code) => { const n = BOATS.find((b) => b[0] === code); return code === 'other' ? 'Other boat' : n && n[1] ? code + ' ' + n[1] : boatText(code); };
+  const grid = () => {
+    box.textContent = '';
     const p = document.createElement('p'); p.textContent = 'Which boat was this outing in?';
-    const grid = document.createElement('div'); grid.className = 'pub-boats';
+    const g = document.createElement('div'); g.className = 'pub-boats';
     for (const [code, name] of BOATS) {
-      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(code === pick));
       b.append(code === 'other' ? 'Other' : code);
       if (name && code !== 'other') { const s = document.createElement('small'); s.textContent = name; b.append(s); }
-      b.onclick = () => { pick = code; for (const x of grid.children) x.setAttribute('aria-pressed', String(x === b)); ready(); };
-      grid.append(b);
+      b.onclick = () => { pick = code; for (const x of g.children) x.setAttribute('aria-pressed', String(x === b)); ready(); };
+      g.append(b);
     }
-    box.append(p, grid);
-  }
+    box.append(p, g);
+  };
+  if (boat) {
+    const row = document.createElement('div'); row.className = 'pub-boat-now';
+    const p = document.createElement('p'); p.textContent = 'Boat: ' + nameOf(boat);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Change';
+    b.onclick = grid;
+    row.append(p, b); box.append(row);
+  } else grid();
   ready();
   return new Promise((resolve) => {
     const done = (v) => { d.close(); go.onclick = null; d.querySelector('.pub-cancel').onclick = null; d.oncancel = null; resolve(v); };

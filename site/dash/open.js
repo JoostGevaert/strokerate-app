@@ -14,7 +14,7 @@ import { seek, setPlay } from './playback.js';
 import { buildPlots } from './plots.js';
 import { showPublish } from './publish.js';
 import { outingTools } from '../js/outing-tools.js';
-import { boatText, rememberedBoat, withBoat } from '../js/boats.js';
+import { boatOf, boatText, rememberedBoat, withBoat } from '../js/boats.js';
 import { fetchPublished, openDataTotals, publishedText, thanksText, totalsText } from '../js/publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
@@ -66,8 +66,9 @@ async function loadFiles(files, opts = {}) {
     if (n !== navSeq) return false; // Back (or another outing) while this was read
     if (opts.example || outing.meta?.source === 'example' || outing.meta?.id === 'example') outing.example = true;
     S.key = opts.key || (outing.example ? 'example' : null);
-    // recorded before boats existed, but a boat was picked for it since
-    const later = !outing.meta.boat && rememberedBoat(S.key);
+    // a boat picked for it since (recorded before boats existed, or changed when publishing)
+    let later = rememberedBoat(S.key);
+    if (later === outing.meta.boat) later = null;
     if (later) outing.meta.boat = later;
     S.files = later ? await withBoat(files, later) : files;
     const url = location.pathname + (opts.query || '') + location.hash;
@@ -254,12 +255,12 @@ async function renderHome() {
     ];
   };
   for (const x0 of rec) {
-    const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat(x0.id) };
+    const x = { ...x0, boat: boatOf(x0.id, x0.boat) };
     row(when(new Date(x.startedAt)), outingLine(x), () => openDevice(x), thanksText(pubOf.get(x.id)),
       icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: outingLine(x) }, remove: () => deleteOuting(x.id) }));
   }
   for (const x0 of kept) {
-    const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat('file:' + x0.id) };
+    const x = { ...x0, boat: boatOf('file:' + x0.id, x0.boat) };
     const original = async () => { const f = await getFile(x.id); if (!f) throw new Error('it is no longer in this browser'); return f; };
     row(keptTitle(x), keptLine(x), () => openKept(x.id), [x.name, thanksText(pubOf.get('file:' + x.id))].filter(Boolean).join(' · '),
       icons({ key: 'file:' + x.id, original, files: async () => (await import('../js/parquet.js')).parquetOutingFiles(await original()),

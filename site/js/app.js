@@ -8,7 +8,7 @@ import { howToAllow } from './help.js';
 import { Recorder, num, listOutings, deleteOuting, addAvgSplits } from './recorder.js';
 import { outingTools } from './outing-tools.js';
 import { afterOuting } from './after-outing.js';
-import { BOATS, BOAT_CODES, boatText, rememberedBoat, withBoat } from './boats.js';
+import { BOATS, BOAT_CODES, boatOf, boatText, withBoat } from './boats.js';
 
 const $ = (id) => document.getElementById(id);
 const P = (s) => s.replace(/([:.])/g, '<span class="p">$1</span>');
@@ -301,7 +301,7 @@ async function renderOutings() {
   const viewLink = (href) => { const a = document.createElement('a'); a.className = 'btn'; a.textContent = 'View'; a.href = href; return a; };
   const box = () => { const t = document.createElement('div'); t.className = 'tools'; return t; };
   for (const x0 of list) {
-    const x = x0.boat ? x0 : { ...x0, boat: rememberedBoat(x0.id) }; // a boat picked when publishing an older outing
+    const x = { ...x0, boat: boatOf(x0.id, x0.boat) }; // a boat picked (or changed) when publishing wins
     const st = new Date(x.startedAt);
     const rec = pubOf.get(x.id);
     const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000, split_s: x.avg_split_s }) || '0:00'].filter(Boolean).join(' · ') : '';

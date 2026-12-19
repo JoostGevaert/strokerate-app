@@ -84,8 +84,8 @@ async function publish(listed, check, boat) {
     const rec = await publishOuting({ key, files: S.files, listed, check, boat, info, onStep: status });
     if (S.key === key) {
       pub = rec; mark();
-      // a boat picked just now: this outing has it from here on
-      if (boat && !S.outing.meta.boat) { S.outing.meta.boat = boat; S.files = await withBoat(S.files, boat); showMeta(); }
+      // a boat picked (or changed) just now: this outing has it from here on
+      if (boat && boat !== S.outing.meta.boat) { S.outing.meta.boat = boat; S.files = await withBoat(S.files, boat); showMeta(); }
     }
     await copy(shareLink(rec.id), listed ? 'Published as open data. Thank you! The link is copied' : 'Shared. The link is copied');
   } catch (e) {

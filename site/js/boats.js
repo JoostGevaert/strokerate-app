@@ -12,8 +12,10 @@ export const boatText = (code) => (code === 'other' ? 'Other boat' : BOAT_CODES.
 // In web addresses (a published outing's id) a + reads as a space, so: 4xplus, 4plus, and 8 (an eight always has a cox).
 export const boatSlug = (code) => (code === '8+' ? '8' : BOAT_CODES.includes(code) ? code.replace('+', 'plus') : '');
 
-// A boat picked later for an outing recorded without one (before boats existed):
-// kept in this browser by the outing's key (its id, or file:<id> on /dash).
+// A boat picked later, in the publish dialog: for an outing recorded without one
+// (before boats existed), or to correct the one picked at Start. Kept in this
+// browser by the outing's key (its id, or file:<id> on /dash), and it wins over
+// the recorded one.
 const STORE = 'strokerate-boats';
 const picked = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } };
 export const rememberedBoat = (key) => (BOAT_CODES.includes(picked()[key]) ? picked()[key] : null);
@@ -21,22 +23,31 @@ export function rememberBoat(key, code) {
   if (!key || !BOAT_CODES.includes(code)) return;
   try { localStorage.setItem(STORE, JSON.stringify({ ...picked(), [key]: code })); } catch (e) {}
 }
+// The outing's boat: the one picked later, else the recorded one.
+export const boatOf = (key, recorded) => rememberedBoat(key) || (BOAT_CODES.includes(recorded) ? recorded : null);
+// A list line ("1x · 11.88 km · …") with its boat changed to code.
+export function lineWithBoat(line, code) {
+  if (!line || !BOAT_CODES.includes(code)) return line;
+  const rest = line.split(' · ');
+  if (BOAT_CODES.some((c) => boatText(c) === rest[0])) rest.shift();
+  return [boatText(code), ...rest].join(' · ');
+}
 // The outing's files (motion.csv, gps.csv, outing.json) with the boat in
-// outing.json, unless it already has one.
+// outing.json (replacing the recorded one).
 export async function withBoat(files, code) {
   if (!BOAT_CODES.includes(code)) return files;
   return Promise.all(files.map(async (f) => {
     if (!/\.json$/i.test(f.name || '')) return f;
     let m = {};
     try { m = JSON.parse(await f.text()); } catch (e) {}
-    if (BOAT_CODES.includes(m.boat)) return f;
+    if (m.boat === code) return f;
     return new File([JSON.stringify({ ...m, boat: code })], f.name, { type: 'application/json' });
   }));
 }
-// The outing's boat: from its outing.json, else the one picked later.
+// The outing's boat: the one picked later, else the one in its outing.json.
 export async function filesBoat(files, key) {
   const f = files.find((x) => /\.json$/i.test(x.name || ''));
   let m = {};
   try { m = JSON.parse(await f.text()); } catch (e) {}
-  return BOAT_CODES.includes(m.boat) ? m.boat : rememberedBoat(key);
+  return boatOf(key, m.boat);
 }
