@@ -9,11 +9,37 @@ export const BOATS = [
 export const BOAT_CODES = BOATS.map((b) => b[0]);
 // How a boat shows in a list: its code, or "Other boat".
 export const boatText = (code) => (code === 'other' ? 'Other boat' : BOAT_CODES.includes(code) ? code : '');
+// Its full name: "1x Skiff", "C2", "Other boat".
+export const boatName = (code) => { const b = BOATS.find((x) => x[0] === code); return !b ? '' : code === 'other' ? 'Other boat' : b[1] ? code + ' ' + b[1] : code; };
+
+// The boat as a small button with a ▾ ("Add boat" without one): tapping it opens
+// the boat grid. The same everywhere an outing's boat can be changed: the
+// outing lists (app and /dash), the /dash top bar and the publish dialog.
+export function boatChip(code, { long = false } = {}) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'boat-chip';
+  b.title = 'Change the boat'; b.setAttribute('aria-haspopup', 'true');
+  b.append((long ? boatName(code) : boatText(code)) || 'Add boat');
+  b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+  return b;
+}
+// The 4-column grid of boats, as at Start; onPick(code).
+export function boatGrid(current, onPick) {
+  const g = document.createElement('div'); g.className = 'boat-grid';
+  for (const [code, name] of BOATS) {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(code === current));
+    b.append(code === 'other' ? 'Other' : code);
+    if (name && code !== 'other') { const s = document.createElement('small'); s.textContent = name; b.append(s); }
+    b.onclick = (e) => { e.stopPropagation(); for (const x of g.children) x.setAttribute('aria-pressed', String(x === b)); onPick(code); };
+    g.append(b);
+  }
+  return g;
+}
+
 // In web addresses (a published outing's id) a + reads as a space, so: 4xplus, 4plus, and 8 (an eight always has a cox).
 export const boatSlug = (code) => (code === '8+' ? '8' : BOAT_CODES.includes(code) ? code.replace('+', 'plus') : '');
 
-// A boat picked later, in the publish dialog: for an outing recorded without one
-// (before boats existed), or to correct the one picked at Start. Kept in this
+// A boat picked later (boatChip): for an outing recorded without one (before
+// boats existed), or to correct the one picked at Start. Kept in this
 // browser by the outing's key (its id, or file:<id> on /dash), and it wins over
 // the recorded one.
 const STORE = 'strokerate-boats';

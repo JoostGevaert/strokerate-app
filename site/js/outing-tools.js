@@ -1,7 +1,8 @@
-// The Download, Publish and Delete icons on an outing row, shared by the app's
-// outing list and the /dash home list. Download and Publish open a small menu
+// The boat button and the Download, Publish and Delete icons on an outing row,
+// shared by the app's outing list and the /dash home list. Download and Publish open a small menu
 // under the icon; the bin asks once ("Delete?") before it deletes.
 // The page hands in its own toast(text, ms).
+import { boatChip, boatGrid, boatText, rememberBoat } from './boats.js';
 const ICON = {
   download: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
   publish: '<path d="M7 18.5H6a4 4 0 0 1-.5-7.97A6 6 0 0 1 17.3 9 4.5 4.5 0 0 1 18 18.5h-1"/><path d="M12 20v-8m-3.5 3.5L12 12l3.5 3.5"/>',
@@ -24,6 +25,7 @@ export function outingTools({ toast, cls = 'btn icon' }) {
     closePop();
     const m = document.createElement('div'); m.className = 'pop';
     for (const it of items) {
+      if (it instanceof Node) { m.append(it); continue; }
       if (typeof it === 'string') { const h = document.createElement('h3'); h.textContent = it; m.append(h); continue; }
       if (it.thanks) { const p = document.createElement('p'); p.className = 'thanks'; p.textContent = it.thanks; m.append(p); continue; }
       const [title, sub, fn, c] = it;
@@ -107,6 +109,26 @@ export function outingTools({ toast, cls = 'btn icon' }) {
     return b;
   }
 
+  // The outing's boat, to change it: a grid under the row, as at Start. key:
+  // where the change is kept; published: whether it is published from here
+  // (that copy keeps its boat); changed(code): draws the list again.
+  function boat({ key, code, published, changed }) {
+    const b = boatChip(code);
+    b.onclick = (e) => {
+      e.stopPropagation();
+      if (openPop && openPop.dataset.boat === key) return closePop();
+      pop(b, [code ? 'Which boat was it?' : 'Which boat was this outing in?', boatGrid(code, (c) => {
+        closePop();
+        if (c === code) return;
+        rememberBoat(key, c);
+        if (published) toast('Changed to ' + boatText(c) + '. The published copy keeps ' + (boatText(code) || 'no boat') + ': unpublish and publish again to change it', 9000);
+        changed(c);
+      }), ...(published ? [{ thanks: 'The published copy keeps its boat. To change that too, unpublish and publish again (the link changes).' }] : [])]);
+      openPop.dataset.boat = key;
+    };
+    return b;
+  }
+
   // The bin: armed() says whether it was tapped once; arm() and remove() act.
   function bin({ armed, published, arm, remove }) {
     const b = iconBtn('bin', 'Delete');
@@ -115,5 +137,5 @@ export function outingTools({ toast, cls = 'btn icon' }) {
     return b;
   }
 
-  return { loadPub, closePop, download, publish, bin };
+  return { loadPub, closePop, boat, download, publish, bin };
 }

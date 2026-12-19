@@ -291,7 +291,7 @@ async function renderOutings() {
     const li = document.createElement('li');
     const head = document.createElement('div');
     const b = document.createElement('b'); b.textContent = title;
-    const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = line;
+    const meta = document.createElement('div'); meta.className = 'meta'; meta.append(...[].concat(line));
     head.append(b, meta);
     if (status) { const st = document.createElement('div'); st.className = 'meta pub'; st.textContent = status; head.append(st); }
     const row = document.createElement('div'); row.className = 'actions';
@@ -304,8 +304,11 @@ async function renderOutings() {
     const x = { ...x0, boat: boatOf(x0.id, x0.boat) }; // a boat picked (or changed) when publishing wins
     const st = new Date(x.startedAt);
     const rec = pubOf.get(x.id);
-    const line = x.endedAt ? [boatText(x.boat), totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000, split_s: x.avg_split_s }) || '0:00'].filter(Boolean).join(' · ') : '';
-    const row = item(when(st), x.endedAt ? line : (startedAt ? 'recording' : 'interrupted'),
+    const rest = totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - st) / 1000, split_s: x.avg_split_s }) || '0:00';
+    const line = x.endedAt ? [boatText(x.boat), rest].filter(Boolean).join(' · ') : '';
+    // the boat is a button: tap it to change it
+    const shown = x.endedAt ? [tools.boat({ key: x.id, code: x.boat, published: Boolean(rec), changed: renderOutings }), ' ' + rest] : (startedAt ? 'recording' : 'interrupted');
+    const row = item(when(st), shown,
       on ? lib.thanksText(rec) : '');
     if (startedAt && !x.endedAt) continue;
     // View opens the outing in the dashboard (same site, so it reads the same phone storage)

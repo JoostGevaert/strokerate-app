@@ -10,7 +10,7 @@
 // open data, and Unpublish, also after the outing itself was deleted here.
 // Clear the site's data and that is gone (the outing stays up).
 import { anonymizedParquetFile, movingSeconds, openDataProblems } from './anonymize.js';
-import { BOATS, boatText, filesBoat, lineWithBoat, rememberBoat, withBoat } from './boats.js';
+import { boatChip, boatGrid, filesBoat, lineWithBoat, rememberBoat, withBoat } from './boats.js';
 import { forgetPublished, getPublished, keepPublished, listPublished } from '../dash/files.js';
 
 export { getPublished, listPublished };
@@ -199,13 +199,13 @@ const CSS = `
 .pub-dialog .pub-wait { margin: 10px 0 0; text-align: right; }
 .pub-dialog .pub-boat { margin: 12px 0 4px; }
 .pub-dialog .pub-boat p { margin: 0 0 6px; font-weight: 600; }
-.pub-dialog .pub-boats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.pub-dialog .pub-boats button { padding: 6px 4px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.pub-dialog .pub-boats button small { font: 500 11px/1.1 "Barlow", system-ui, sans-serif; opacity: .75; }
-.pub-dialog .pub-boats button[aria-pressed="true"] { border-color: #eaff00; color: #eaff00; }
-.pub-dialog .pub-boat-now { display: flex; align-items: center; gap: 10px; }
-.pub-dialog .pub-boat-now p { margin: 0; flex: 1; font-weight: 400; }
-.pub-dialog .pub-boat-now button { padding: 4px 12px; font-size: 14px; }`;
+.pub-dialog .pub-boat p.pub-boat-now { display: flex; align-items: center; gap: 8px; margin: 0; }
+.pub-dialog .boat-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 10px; font-size: 15px; color: #eaff00; border-color: #2c3010; }
+.pub-dialog .boat-chip svg { width: 14px; height: 14px; }
+.pub-dialog .boat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pub-dialog .boat-grid button { padding: 6px 4px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pub-dialog .boat-grid button small { font: 500 11px/1.1 "Barlow", system-ui, sans-serif; opacity: .75; }
+.pub-dialog .boat-grid button[aria-pressed="true"] { border-color: #eaff00; color: #eaff00; }`;
 let dlg = null, styled = false;
 const widgets = new Map(); // Turnstile widget id per element it is drawn in
 function styles() {
@@ -255,30 +255,19 @@ export function askPublish(listed, { boat = null } = {}) {
       : checking ? 'Checking that you are a person (Cloudflare). This takes a few seconds.'
       : !pick ? 'Pick the boat to publish.' : '';
   };
-  // The boat goes with the published outing. Known: one line with Change, to
-  // correct it (it sticks for this outing). Not known (recorded before boats
-  // existed): which boat was it?
+  // The boat goes with the published outing, so it shows here once more, right
+  // next to its label: tap it to change it (it sticks for this outing). Not
+  // known (recorded before boats existed): the grid asks which boat it was.
   const box = d.querySelector('.pub-boat'); box.textContent = '';
-  const nameOf = (code) => { const n = BOATS.find((b) => b[0] === code); return code === 'other' ? 'Other boat' : n && n[1] ? code + ' ' + n[1] : boatText(code); };
   const grid = () => {
     box.textContent = '';
     const p = document.createElement('p'); p.textContent = 'Which boat was this outing in?';
-    const g = document.createElement('div'); g.className = 'pub-boats';
-    for (const [code, name] of BOATS) {
-      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(code === pick));
-      b.append(code === 'other' ? 'Other' : code);
-      if (name && code !== 'other') { const s = document.createElement('small'); s.textContent = name; b.append(s); }
-      b.onclick = () => { pick = code; for (const x of g.children) x.setAttribute('aria-pressed', String(x === b)); ready(); };
-      g.append(b);
-    }
-    box.append(p, g);
+    box.append(p, boatGrid(pick, (code) => { pick = code; ready(); }));
   };
   if (boat) {
-    const row = document.createElement('div'); row.className = 'pub-boat-now';
-    const p = document.createElement('p'); p.textContent = 'Boat: ' + nameOf(boat);
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Change';
-    b.onclick = grid;
-    row.append(p, b); box.append(row);
+    const p = document.createElement('p'); p.className = 'pub-boat-now';
+    const chip = boatChip(boat, { long: true }); chip.onclick = grid;
+    p.append('Boat', chip); box.append(p);
   } else grid();
   ready();
   return new Promise((resolve) => {

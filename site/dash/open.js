@@ -1,6 +1,6 @@
 // Opening an outing (a file, the example, or this browser's recordings), the home list,
 // the outings menu under the date, and routing between the home list and an outing.
-import { fileId, keepFile, listFiles, getFile, forgetFile, listPublished, addFileSplits } from './files.js';
+import { fileId, keepFile, listFiles, getFile, forgetFile, getPublished, listPublished, addFileSplits } from './files.js';
 import { outingStats, readFiles, runDetector, replaySpeed, referenceRate, score, strokePhases } from './outing.js';
 import { StrokeDetector as OldDetector } from './stroke-v0.js';
 import { PeakDetector, DEFAULTS } from '../js/stroke-peak.js';
@@ -14,7 +14,7 @@ import { seek, setPlay } from './playback.js';
 import { buildPlots } from './plots.js';
 import { showPublish } from './publish.js';
 import { outingTools } from '../js/outing-tools.js';
-import { boatOf, boatText, rememberedBoat, withBoat } from '../js/boats.js';
+import { boatChip, boatGrid, boatOf, boatText, rememberBoat, rememberedBoat, withBoat } from '../js/boats.js';
 import { fetchPublished, openDataTotals, publishedText, thanksText, totalsText } from '../js/publish.js';
 import { $, K, S } from './state.js';
 import { atCatch } from './tables.js';
@@ -149,12 +149,45 @@ export function showMeta() {
     : when(start, { year: true }) || name;
   const sec = (S.t1 - S.t0) / 1000;
   el.append(b);
-  const boat = boatText(meta.boat);
-  if (boat) { const k = document.createElement('span'); k.className = 'boat'; k.textContent = boat; el.append(k); }
+  // the boat, next to the date: a button to change it, except where there is
+  // nothing to keep the change for (the example, an outing opened from its link)
+  const slot = $('boat-slot'); slot.textContent = ''; setBoatMenu(false);
+  if (S.outing.example || String(S.key).startsWith('pub:') || !S.key) {
+    const boat = boatText(meta.boat);
+    if (boat) { const k = document.createElement('span'); k.className = 'boat'; k.textContent = boat; slot.append(k); }
+  } else {
+    const chip = boatChip(meta.boat); chip.id = 'boat';
+    chip.onclick = (e) => { e.stopPropagation(); setOpenMenu(false); setBoatMenu($('boat-menu').hidden); };
+    slot.append(chip);
+  }
   // the technical details stay one hover away
   const hz = motion.n / sec, phone = (meta.ua || '').match(/Android [\d.]+|iPhone OS [\d_]+/);
   el.title = [motion.n.toLocaleString('en') + ' motion samples (' + hz.toFixed(0) + ' Hz)', gps.length.toLocaleString('en') + ' GPS fixes', phone ? phone[0].replace(/_/g, '.') : null].filter(Boolean).join(' · ');
 }
+
+// The boat menu under the boat button: the grid, as at Start.
+export function setBoatMenu(open) {
+  const m = $('boat-menu'), chip = $('boat');
+  m.hidden = !open; if (chip) chip.setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  m.textContent = '';
+  const h = document.createElement('h3'); h.textContent = 'Which boat was it?';
+  m.append(h, boatGrid(S.outing.meta.boat, (c) => { setBoatMenu(false); changeBoat(c); }));
+}
+// A boat changed here sticks for this outing in this browser (boats.js), also
+// in its downloads. A copy published before keeps its own boat.
+async function changeBoat(code) {
+  const key = S.key, was = S.outing.meta.boat;
+  if (!key || code === was) return;
+  rememberBoat(key, code);
+  S.outing.meta.boat = code;
+  S.files = await withBoat(S.files, code);
+  showMeta();
+  const pub = await getPublished(key).catch(() => null);
+  if (pub) toast('Changed to ' + boatText(code) + '. The published copy keeps ' + (boatText(was) || 'no boat') + ': unpublish and publish again to change it', 9000);
+}
+document.addEventListener('click', (e) => { if (!$('boat-menu').hidden && !$('boat-menu').contains(e.target)) setBoatMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('boat-menu').hidden) { setBoatMenu(false); $('boat')?.focus(); } });
 
 // opening files
 // The date in the top bar is a menu of outings: this browser's, newest first, then
@@ -180,16 +213,24 @@ async function fillOpenMenu() {
   if (list.length || kept.length) head('In this browser');
   // at most five outings show; more scroll inside the menu
   const sc = document.createElement('div'); sc.className = 'scroll5'; box.append(sc);
-  for (const x of list) item(when(new Date(x.startedAt)), outingLine(x), S.key === x.id, () => openDevice(x), sc);
-  for (const x of kept) item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id), sc, x.name);
+  for (const x0 of list) { const x = { ...x0, boat: boatOf(x0.id, x0.boat) }; item(when(new Date(x.startedAt)), outingLine(x), S.key === x.id, () => openDevice(x), sc); }
+  for (const x0 of kept) { const x = { ...x0, boat: boatOf('file:' + x0.id, x0.boat) }; item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id), sc, x.name); }
   if (exampleOk) item('Example outing', null, S.key === 'example', openExample, ex);
 }
 
 // Outings in this browser: recorded with strokerate.app on this device, and
 // .parquet files opened here before. The home screen lists them, then the example.
-const outingLine = (x) => [boatText(x.boat), (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000, split_s: x.avg_split_s }) : 'not finished') || '0:00'].filter(Boolean).join(' · ');
+const outingRest = (x) => (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000, split_s: x.avg_split_s }) : 'not finished') || '0:00';
+const outingLine = (x) => [boatText(x.boat), outingRest(x)].filter(Boolean).join(' · ');
 const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
-const keptLine = (x) => [boatText(x.boat), totals({ distance_m: x.distance_m, sec: x.sec, split_s: x.split_s })].filter(Boolean).join(' · ');
+// the same, with the boat as a button to change it (outing-tools.js)
+const chipLine = (key, x, rest, published) => {
+  const sp = document.createElement('span'); sp.className = 'line';
+  sp.append(tools.boat({ key, code: x.boat, published, changed: renderHome }), ' ', rest);
+  return sp;
+};
+const keptRest = (x) => totals({ distance_m: x.distance_m, sec: x.sec, split_s: x.split_s });
+const keptLine = (x) => [boatText(x.boat), keptRest(x)].filter(Boolean).join(' · ');
 async function outingsHere() {
   let rec = [], kept = [];
   try { rec = await listOutings(); } catch (e) {}
@@ -256,13 +297,13 @@ async function renderHome() {
   };
   for (const x0 of rec) {
     const x = { ...x0, boat: boatOf(x0.id, x0.boat) };
-    row(when(new Date(x.startedAt)), outingLine(x), () => openDevice(x), thanksText(pubOf.get(x.id)),
+    row(when(new Date(x.startedAt)), chipLine(x.id, x, outingRest(x), pubOf.has(x.id)), () => openDevice(x), thanksText(pubOf.get(x.id)),
       icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: outingLine(x) }, remove: () => deleteOuting(x.id) }));
   }
   for (const x0 of kept) {
     const x = { ...x0, boat: boatOf('file:' + x0.id, x0.boat) };
     const original = async () => { const f = await getFile(x.id); if (!f) throw new Error('it is no longer in this browser'); return f; };
-    row(keptTitle(x), keptLine(x), () => openKept(x.id), [x.name, thanksText(pubOf.get('file:' + x.id))].filter(Boolean).join(' · '),
+    row(keptTitle(x), chipLine('file:' + x.id, x, keptRest(x), pubOf.has('file:' + x.id)), () => openKept(x.id), [x.name, thanksText(pubOf.get('file:' + x.id))].filter(Boolean).join(' · '),
       icons({ key: 'file:' + x.id, original, files: async () => (await import('../js/parquet.js')).parquetOutingFiles(await original()),
         info: { startedAt: x.startedAt, line: keptLine(x) }, remove: () => forgetFile(x.id) }));
   }
