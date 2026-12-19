@@ -267,8 +267,10 @@ export async function handle(req, env, opts = {}) {
     }
     return json({ error: 'Not found' }, 404, h);
   } catch (e) {
-    console.error(e);
-    return json({ error: 'Something went wrong on the server. Try again later.' }, 500, h);
+    console.error(req.method, path, e);
+    // the cause goes along (short), so a failure seen in the app can be traced
+    const why = String(e && e.message || e).replace(/\s+/g, ' ').slice(0, 160);
+    return json({ error: 'Something went wrong on the server (' + why + '). Try again later.' }, 500, h);
   }
 }
 
