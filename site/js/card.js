@@ -5,6 +5,7 @@
 // next to the outing by the publish Worker, which serves the share page.
 import { duration, split } from './format.js';
 import { BOATS, boatText } from './boats.js';
+import { palettePng, quantize, rampPalette } from './png.js';
 
 export const CARD_W = 1200, CARD_H = 630;
 const YELLOW = '#eaff00', WHITE = '#f3ece5', DIM = '#8f9a3a', GREY = '#7d7d72';
@@ -233,10 +234,16 @@ export function drawCard(canvas, outing, layout = 'track', opts = {}) {
   LAYOUTS[layout](ctx, pts, cardNumbers(outing), layout === 'track' ? outing.boat : boatText(outing.boat), { boatStyle: 'label', ...opts });
 }
 
-// The card as a PNG Blob, once the fonts it uses have loaded.
+// The colors a card can hold: shades from black to each color it draws with.
+export const CARD_PALETTE = rampPalette([YELLOW, WHITE, DIM, GREY, ...VIRIDIS], 12);
+
+// The card as a PNG Blob, once the fonts it uses have loaded: a palette PNG of
+// ~20 KB rather than the canvas's own ~100 KB (png.js), so link previews load
+// in time on a phone with poor signal.
 export async function cardPng(outing, layout, opts) {
   try { await Promise.all([`600 96px ${NUM}`, `500 26px ${UI}`].map((f) => document.fonts.load(f))); } catch (e) {}
   const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(CARD_W, CARD_H) : Object.assign(document.createElement('canvas'), { width: CARD_W, height: CARD_H });
   drawCard(c, outing, layout, opts);
-  return c.convertToBlob ? c.convertToBlob({ type: 'image/png' }) : new Promise((r) => c.toBlob(r, 'image/png'));
+  const { data } = c.getContext('2d').getImageData(0, 0, CARD_W, CARD_H);
+  return new Blob([await palettePng(CARD_W, CARD_H, quantize(data, CARD_PALETTE), CARD_PALETTE)], { type: 'image/png' });
 }
