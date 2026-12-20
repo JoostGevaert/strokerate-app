@@ -40,7 +40,9 @@ export async function buildMap() {
   const pts = good.length ? good : fixes;
   const style = await mapStyle();
   if (S.outing !== outing) return; // another outing was opened, or the list, while the style loaded
-  const map = S.map = new MLMap({ container: 'map', style, center: pts.length ? [pts[0].lon, pts[0].lat] : [5, 52], zoom: pts.length ? 13 : 6, attributionControl: false });
+  const map = S.map = new MLMap({ container: 'map', style, center: pts.length ? [pts[0].lon, pts[0].lat] : [5, 52], zoom: pts.length ? 13 : 6, attributionControl: false,
+    maxPitch: 0, pitchWithRotate: false, dragRotate: false, touchPitch: false }); // flat and north up: no tilting or turning
+  map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   // OpenStreetMap's credit comes with the style itself (not repeated here). Compact: it shows
   // when the map opens and folds into the (i) once the map is touched, as OSM's guidelines allow.

@@ -72,22 +72,35 @@ function playheadHook(u) {
 }
 
 // Click to jump; press and drag to scrub. A drag on a plot that zooms (detail) still zooms.
+// On a touch screen a finger that moves up or down scrolls the page and leaves the
+// playhead alone; one that moves sideways scrubs, and the page holds still meanwhile.
+const SLOP = 6; // px a finger moves before we tell a scroll from a scrub
 function clickToSeek(u, scrub = false) {
   let down = null, dragging = false, raf = 0, last = null;
   const at = (e) => u.posToVal(e.clientX - u.over.getBoundingClientRect().left, 'x');
   const go = (e) => { if (u.pinching) return; const v = at(e); if (Number.isFinite(v)) seek(Math.max(0, v) * 1000, true); };
+  const drag = (e) => { dragging = true; last = e; if (!raf) raf = requestAnimationFrame(() => { raf = 0; go(last); }); }; // one seek per frame
   u.over.addEventListener('pointerdown', (e) => {
-    down = e.clientX; dragging = false;
-    if (scrub) { u.over.setPointerCapture(e.pointerId); go(e); }
+    down = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', scrub: false }; dragging = false;
+    if (scrub && !down.touch) { down.scrub = true; u.over.setPointerCapture(e.pointerId); go(e); }
   });
   u.over.addEventListener('pointermove', (e) => {
     if (!scrub || down === null) return;
-    dragging = true;
-    last = e;
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; go(last); }); // one seek per frame
+    if (!down.scrub) {
+      const dx = Math.abs(e.clientX - down.x), dy = Math.abs(e.clientY - down.y);
+      if (dy > SLOP && dy >= dx) { down = null; return; } // scrolling the page
+      if (dx <= SLOP) return;
+      down.scrub = true; u.over.setPointerCapture(e.pointerId);
+    }
+    drag(e);
   });
+  // iOS can still start a scroll under a sideways drag; a scrub keeps the page still
+  if (scrub) u.over.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (e.touches.length === 1 && down?.touch && (down.scrub || (Math.abs(t.clientX - down.x) > SLOP && Math.abs(t.clientX - down.x) > Math.abs(t.clientY - down.y)))) e.preventDefault();
+  }, { passive: false });
   u.over.addEventListener('pointerup', (e) => {
-    if (down !== null && !dragging && Math.abs(e.clientX - down) < 6) go(e);
+    if (down !== null && !dragging && Math.abs(e.clientX - down.x) < SLOP && Math.abs(e.clientY - down.y) < SLOP) go(e);
     down = null; dragging = false;
   });
   u.over.addEventListener('pointercancel', () => { down = null; dragging = false; });
@@ -333,6 +346,16 @@ function drawPhases(u) {
 // against a band of the 20 strokes around it (10th to 90th percentile, each
 // stretched to their median length). Drive shading and the numbers: the band's.
 let cycleKey = null;
+// The stroke card's four numbers (– where not known).
+function rhythmStats(vals) {
+  $('rhythm').textContent = '';
+  ['m/stroke', 'drive : recovery', 'drive', 'rate spm'].forEach((l, i) => {
+    const d = document.createElement('div'); d.className = 'stat';
+    const b = document.createElement('b'); b.textContent = vals[i] ?? '–';
+    const sp = document.createElement('span'); sp.textContent = l;
+    d.append(b, sp); $('rhythm').append(d);
+  });
+}
 export function renderCycle(fresh = false) { // fresh: the strokes changed, draw it again
   if (fresh) cycleKey = null;
   if (!S.cyc || !S.plots.cycle) return;
@@ -354,21 +377,18 @@ export function renderCycle(fresh = false) { // fresh: the strokes changed, draw
     const xs = Array.from({ length: N }, (_, j) => X * j / (N - 1));
     const band = first ? cycleBand(S.cyc, sel, xs) : null;
     S.cycle = band && { T: band.T, release: band.release, cur: cur && { T: dur, release: (cur.release - cur.catch) / 1000 } };
-    if (!band && !cur) { u.setData([[0], [null], [null], [null]]); $('rhythm').textContent = 'No rowing around here.'; S.cycleAt = null; return; }
+    const none = !band && !cur;
+    // no rowing: the same four numbers, hidden under a note, so the card keeps its height (the page would jump)
+    $('rhythm').classList.toggle('none', none);
+    if (none) { u.setData([[0], [null], [null], [null]]); rhythmStats([]); S.cycleAt = null; return; }
     u.setData([xs, band ? band.hi : xs.map(() => null), band ? band.lo : xs.map(() => null), cur ? strokeTrace(S.cyc, cur, xs) : xs.map(() => null)], false);
     u.setScale('x', { min: 0, max: X });
     const f = (v) => (Number.isFinite(v) ? v.toFixed(2) + ' s' : '–');
-    $('rhythm').textContent = '';
     // metres per stroke: GPS distance from catch to next catch, median over the same strokes
     const dAt = (t) => S.speed.dist[stepAt(t)];
     const per = sel.filter((p) => Number.isFinite(p.next)).map((p) => dAt(p.next) - dAt(p.catch)).filter((d) => Number.isFinite(d) && d > 0).sort((a, b) => a - b);
     const mps = per.length ? per[per.length >> 1] : NaN;
-    for (const [v, l] of [[Number.isFinite(mps) ? mps.toFixed(1) : '–', 'm/stroke'], [Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', 'drive : recovery'], [f(r.drive), 'drive'], [band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–', 'rate spm']]) {
-      const d = document.createElement('div'); d.className = 'stat';
-      const b = document.createElement('b'); b.textContent = v;
-      const sp = document.createElement('span'); sp.textContent = l;
-      d.append(b, sp); $('rhythm').append(d);
-    }
+    rhythmStats([Number.isFinite(mps) ? mps.toFixed(1) : '–', Number.isFinite(r.ratio) ? '1 : ' + r.ratio.toFixed(1) : '–', f(r.drive), band && Number.isFinite(band.T) ? (60 / band.T).toFixed(1) : '–']);
   }
   // where the playhead is in this stroke
   const at = cur ? (t - cur.catch) / 1000 : null;
