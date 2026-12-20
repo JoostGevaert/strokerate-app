@@ -625,12 +625,15 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
       if (outcome === 'accepted') inst.hidden = true;
       return;
     }
-    const ua = navigator.userAgent;
-    $('hint').textContent = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document)
-      ? 'To install: tap Share, then Add to Home Screen. It then opens full screen, without the browser around it.'
+    const ua = navigator.userAgent, hint = $('hint');
+    hint.textContent = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document)
+      ? 'To install: tap Share (the square with an arrow up; in newer Safari it is under ⋯ next to the address bar), then Add to Home Screen. It then opens full screen, without the browser around it.'
       : /Android/.test(ua)
         ? 'To install: open the browser menu (⋮), then Install app or Add to Home screen.'
         : 'To install: use Install in the browser menu or the address bar. Not every browser can install web apps.';
+    // The steps land below the button, at the bottom of the scrolling panel: on a phone
+    // they are out of sight (iPhone), so bring them into view.
+    requestAnimationFrame(() => sheet.scrollTo({ top: sheet.scrollHeight, behavior: 'smooth' }));
   });
 
 })();
