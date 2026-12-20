@@ -159,3 +159,12 @@ test('links written before the totals existed are read back from their titles', 
   assert.equal(linkItem({ href: './abc/abc.json', title: 'x', 'strokerate:distance_m': 5, 'strokerate:duration_s': 6 }).distance_m, 5);
   assert.deepEqual(collectionTotals([{ distance_m: 1000, sec: 60 }, { distance_m: 500.4 }, {}]), { outings: 3, distance_m: 1500, duration_s: 60 });
 });
+
+test('a server error says what went wrong, briefly', async () => {
+  const e = env();
+  const out = await (await handle(req('POST', '/outings?listed=1', anon()), e)).json();
+  e.BUCKET.get = async () => { throw new Error('R2 is down'); };
+  const res = await handle(req('DELETE', '/outings/' + out.id, null, { Authorization: 'Bearer ' + out.token }), e);
+  assert.equal(res.status, 500);
+  assert.match((await res.json()).error, /\(R2 is down\)/);
+});
