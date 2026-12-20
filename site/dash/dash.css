@@ -213,6 +213,8 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-cycle.tight .caption, .c-cycle.tight #cycle, .c-cycle.pick.show-numbers .caption, .c-cycle.pick.show-numbers #cycle { display: none; } /* numbers only */
 .c-cycle.one-row #rhythm .stat:nth-child(n+3) { display: none; } /* short card: the bottom row goes first (dash.js fitCycle) */
 .c-cycle #rhythm .stat b { font-size: 22px; white-space: nowrap; }
+#rhythm.none { position: relative; } #rhythm.none .stat { visibility: hidden; }
+#rhythm.none::after { content: "No rowing around here."; position: absolute; inset: 0; display: flex; align-items: center; color: var(--dim); }
 .c-cycle #rhythm .stat span { font-size: 10px; display: block; line-height: 1.2; }
 @container (max-width: 275.98px) { .c-cycle #rhythm .stat b { font-size: 19px; } .c-cycle #rhythm .stat span { font-size: 9px; } }
 .right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -223,10 +225,12 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-play .transport #play { flex: 1.4 1 auto; }
 .c-over { min-width: 0; }
 /* the timeline's legend and readout: rate by the left axis, split by the right; click to hide a line */
-.ov-read { display: flex; justify-content: space-between; padding: 2px 52px 0 44px; }
-.ov-read button { background: none; border: 0; padding: 2px 0; font-size: 12px; color: var(--dim); cursor: pointer; }
+/* every part a fixed width, so a new number never moves the line break (the page would jump) */
+.ov-read { display: flex; flex-wrap: wrap; column-gap: 12px; justify-content: space-between; padding: 2px 52px 0 44px; }
+.ov-read button { background: none; border: 0; padding: 2px 0; font-size: 12px; color: var(--dim); cursor: pointer; white-space: nowrap; }
 .ov-read button[aria-pressed="false"] { opacity: .4; }
-.ov-read b { font: 600 14px var(--num); color: var(--text); font-variant-numeric: tabular-nums; }
+.ov-read b { display: inline-block; font: 600 14px var(--num); color: var(--text); font-variant-numeric: tabular-nums; }
+#ov-rate { min-width: 2ch; } #ov-split { min-width: 6ch; }
 .ov-read button::before { content: ""; display: inline-block; width: 18px; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
 .ov-read .k-rate::before { border-color: #eaff00; } .ov-read .k-split::before { border-color: #3cc8ff; }
 /* plots shrink with their card: the canvas mustn't hold its box open */
