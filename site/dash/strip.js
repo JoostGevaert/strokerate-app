@@ -52,6 +52,18 @@ function drawLine(u, g, W, H, dpr) {
   return img;
 }
 
+// Which part of the strip x is on: an end of the box (zooms), the box (scrolls) or outside it.
+// The middle of the box always scrolls (at least 16 px of it, even when the box is narrower:
+// joost found a small box could only be resized); its ends zoom, reaching out past the box.
+function partAt(x, xa, xb) {
+  const inner = Math.min(EDGE, (xb - xa) / 4), mid = (xa + xb) / 2;
+  if (Math.abs(x - mid) <= Math.max((xb - xa) / 2 - inner, 8)) return 'box'; // at least 16 px to grab, for a finger
+  const da = Math.abs(x - xa), db = Math.abs(x - xb);
+  if (da <= EDGE + 8 && x < mid) return 'from';
+  if (db <= EDGE + 8 && x > mid) return 'to';
+  return x > xa && x < xb ? 'box' : 'out';
+}
+
 // setView(v): the timeline's zoom, [from, to] s or null (plots.js setOvView)
 export function stripGestures(setView) {
   const cv = strip(); let d = null;
@@ -60,7 +72,7 @@ export function stripGestures(setView) {
     const u = S.plots.overview; if (!u) return;
     const g = geom(u), x = at(e), [a, b] = S.ovView || [0, g.end], xa = g.x(a), xb = g.x(b);
     // which part was pressed: an end (the nearer one), inside the box, or outside it
-    const part = Math.abs(x - xa) <= EDGE && Math.abs(x - xa) <= Math.abs(x - xb) ? 'from' : Math.abs(x - xb) <= EDGE ? 'to' : x > xa && x < xb ? 'box' : 'out';
+    const part = partAt(x, xa, xb);
     d = { id: e.pointerId, x0: e.clientX, y0: e.clientY, g, a, b, part, moved: false, mouse: e.pointerType === 'mouse' };
     if (d.mouse) { d.moved = true; cv.setPointerCapture(e.pointerId); }
   });
@@ -89,6 +101,7 @@ export function stripGestures(setView) {
   function hover(e) {
     const u = S.plots.overview; if (!u || e.pointerType !== 'mouse') return;
     const g = geom(u), x = at(e), [a, b] = S.ovView || [0, g.end], xa = g.x(a), xb = g.x(b);
-    cv.style.cursor = Math.min(Math.abs(x - xa), Math.abs(x - xb)) <= EDGE ? 'ew-resize' : x > xa && x < xb ? 'grab' : 'pointer';
+    const part = partAt(x, xa, xb);
+    cv.style.cursor = part === 'from' || part === 'to' ? 'ew-resize' : part === 'box' ? 'grab' : 'pointer';
   }
 }
