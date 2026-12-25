@@ -3,12 +3,13 @@
 // .parquet, or a published outing by its link. They come from the same IndexedDB as
 // /dash, since both pages are on the same site. The address says what is open
 // (?outing=<id>, ?file=<id>, ?example, ?pub=<id>, as on /dash, plus ?t=<s> for the playhead).
-import { fileId, getFile, keepFile, listFiles } from '../dash/files.js';
-import { csvOutingReader, outingStats, parseMeta, replaySpeed } from '../dash/outing.js';
+import { fileId, getFile, keepOpened } from '../dash/files.js';
+import { csvOutingReader, parseMeta, replaySpeed } from '../dash/outing.js';
+import { EXAMPLE_LINE, EXAMPLE_URL, addressKey, exampleThere, keptLine, keptTitle, outingsHere, recLine } from '../dash/outing-list.js';
 import { boatOf, boatText } from '../js/boats.js';
-import { totals, when } from '../js/format.js';
+import { when } from '../js/format.js';
 import { publishedSource } from '../js/publish.js';
-import { listOutings, outingFiles } from '../js/recorder.js';
+import { outingFiles, outingParquet } from '../js/recorder.js';
 import { firstRun, runComparison } from './run.js';
 import { buildPlots, renderSummary } from './plots.js';
 import { seek, setPlay } from './playback.js';
@@ -21,19 +22,8 @@ export const toast = (t, ms = 5000) => {
   statusTimer = setTimeout(() => { $('status').classList.add('out'); statusTimer = setTimeout(() => status(''), 400); }, ms);
 };
 
-const EXAMPLE_URL = new URL('../public/example-outing.parquet', import.meta.url).href;
 let exampleOk = false;
-fetch(EXAMPLE_URL, { method: 'HEAD' }).then((r) => { exampleOk = r.ok; if (!S.outing) renderList($('home-list')); }, () => {});
-
-// What the lists show for each outing (as on /dash).
-const recLine = (x) => [boatText(boatOf(x.id, x.boat)), x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000, split_s: x.avg_split_s }) : 'not finished'].filter(Boolean).join(' · ');
-const keptLine = (x) => [boatText(boatOf('file:' + x.id, x.boat)), totals({ distance_m: x.distance_m, sec: x.sec, split_s: x.split_s })].filter(Boolean).join(' · ');
-async function outingsHere() {
-  let rec = [], kept = [];
-  try { rec = await listOutings(); } catch (e) {}
-  try { kept = await listFiles(); } catch (e) {}
-  return { rec, kept };
-}
+exampleThere.then((ok) => { exampleOk = ok; if (ok && !S.outing) renderList($('home-list')); });
 
 // The list of outings, as buttons, into box (the outings menu or the start screen).
 export async function renderList(box, onPick = () => {}) {
@@ -50,8 +40,8 @@ export async function renderList(box, onPick = () => {}) {
   const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
   if (rec.length || kept.length) head('In this browser');
   for (const x of rec) item(when(new Date(x.startedAt)), recLine(x), x.id, () => openRecorded(x));
-  for (const x of kept) item(x.startedAt ? when(new Date(x.startedAt)) : x.name, keptLine(x), 'file:' + x.id, () => openKept(x.id), x.name);
-  if (exampleOk) { head('Example'); item('Example outing', '1x · 11.88 km · 1:11:10 · 2:35.1 /500m', 'example', openExample); }
+  for (const x of kept) item(keptTitle(x), keptLine(x), 'file:' + x.id, () => openKept(x.id), x.name);
+  if (exampleOk) { head('Example'); item('Example outing', EXAMPLE_LINE, 'example', openExample); }
 }
 
 // Opening. Each source gives a reader (dash/outing.js csvOutingReader or js/parquet.js
@@ -82,19 +72,22 @@ async function openReader(reader, src, { key, query, fromAddress, t = 0, file = 
   seek(Math.min(t * 1000, S.t1 - S.t0));
   status('Comparing stroke detectors…');
   runComparison().then(() => { if (n === navSeq) status(''); }, (e) => { console.error(e); toast('Comparing detectors failed: ' + e.message, 8000); });
-  if (file) { // a picked or dropped file stays listed with the outings here and on /dash
-    const st = outingStats(run.strokes, S.speed, S.t0, S.t1);
-    keepFile(file, { startedAt: meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, split_s: Number.isFinite(st.split) ? Math.round(st.split * 10) / 10 : undefined, strokes: st.strokes, motion: motion.n, boat: meta.boat })
-      .catch((e) => console.warn('Could not keep the file in this browser', e));
-  }
+  if (file) keepOpened(file, S.outing, run, S.speed, S.t0, S.t1); // a picked or dropped file stays listed with the outings here and on /dash
 }
 const failed = (e) => { console.error(e); toast('Could not open that: ' + e.message, 8000); };
 
 async function openRecorded(x, opts = {}) {
   try {
     status('Reading…');
-    const reader = await csvOutingReader(await outingFiles(x));
-    await openReader(reader, reader.src, { ...opts, key: x.id, query: '?outing=' + encodeURIComponent(x.id) });
+    const where = { ...opts, key: x.id, query: '?outing=' + encodeURIComponent(x.id) };
+    // an ended outing is kept as one .parquet (recorder.js compactOuting): read in parts
+    const pq = await outingParquet(x);
+    if (pq) {
+      const { blobBuffer, parquetOutingReader } = await import('../js/parquet.js');
+      return await openReader(await parquetOutingReader(blobBuffer(pq)), { blob: pq }, where);
+    }
+    const reader = await csvOutingReader(await outingFiles(x)); // still in its recording pieces
+    await openReader(reader, reader.src, where);
   } catch (e) { failed(e); }
 }
 export async function openFile(list, opts = {}) {
@@ -153,7 +146,7 @@ export function showHome() {
 
 export async function route() {
   const q = new URLSearchParams(location.search), t = Math.max(0, +q.get('t') || 0);
-  const want = q.has('example') ? 'example' : q.has('pub') ? 'pub:' + q.get('pub') : q.has('outing') ? q.get('outing') : q.has('file') ? 'file:' + q.get('file') : null;
+  const want = addressKey(q);
   if (S.outing && want === S.key) return seek(t * 1000);
   const opts = { fromAddress: true, t };
   if (want === null) return showHome();

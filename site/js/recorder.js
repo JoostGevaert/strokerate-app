@@ -138,6 +138,7 @@ export async function addAvgSplits() {
 // Which outings are being converted right now (lists show it), here or in the
 // worker: onConverting(fn) calls fn() whenever that changes.
 export const converting = new Set();
+export const CONVERTING = 'Converting to .parquet…'; // what the lists say meanwhile
 const watchers = new Set();
 export const onConverting = (fn) => { watchers.add(fn); return () => watchers.delete(fn); };
 let busyHook = null; // the worker reports to the page through this
@@ -174,11 +175,11 @@ export function compactHere(outing) {
   if (!running.has(outing.id)) running.set(outing.id, convert(outing).finally(() => running.delete(outing.id)));
   return running.get(outing.id);
 }
+// How many chunks an outing has: 1 once converted, more while it is in pieces.
+const chunkCount = async (d, id) => req(d.transaction('chunks').objectStore('chunks').index('outing').count(IDBKeyRange.only(id)));
 // Whether an outing still has its recording pieces (so opening it waits for the conversion).
 export async function needsConverting(outing) {
-  if (!outing || !outing.endedAt) return false;
-  const d = await db();
-  return (await req(d.transaction('chunks').objectStore('chunks').index('outing').count(IDBKeyRange.only(outing.id)))) > 1;
+  return Boolean(outing && outing.endedAt) && (await chunkCount(await db(), outing.id)) > 1;
 }
 async function convert(outing) {
   const d = await db();
@@ -186,8 +187,8 @@ async function convert(outing) {
   const idx = () => d.transaction('chunks').objectStore('chunks').index('outing');
   const keys = await req(idx().getAllKeys(range));
   const chunks = await req(idx().getAll(range));
-  if (!chunks.length || keys.length !== chunks.length || chunks.every((c) => c.kind === 'parquet')) return false;
-  if (chunks.some((c) => c.kind === 'parquet')) return false; // half-done by an older copy: leave it alone
+  // nothing to do, changed while read, or already (or half) converted by another copy: leave it alone
+  if (!chunks.length || keys.length !== chunks.length || chunks.some((c) => c.kind === 'parquet')) return false;
   setBusy(outing.id, true);
   try { return await swapIn(d, outing, range, keys, chunks); }
   finally { setBusy(outing.id, false); }
@@ -204,7 +205,7 @@ async function swapIn(d, outing, range, keys, chunks) {
   const back = await parquetOutingReader(blobBuffer(file));
   const [m, g] = await Promise.all([back.motion(), back.gps()]);
   const [mWant, gWant] = await Promise.all([lines(files[0]), lines(files[1])]);
-  if (m.n !== mWant || (g.n ?? g.length) !== gWant) throw new Error(`the converted outing did not read back whole (${m.n}/${mWant} samples, ${g.n ?? g.length}/${gWant} fixes)`);
+  if (m.n !== mWant || g.length !== gWant) throw new Error(`the converted outing did not read back whole (${m.n}/${mWant} samples, ${g.length}/${gWant} fixes)`);
   const tx = d.transaction('chunks', 'readwrite'), store = tx.objectStore('chunks');
   let swapped = false;
   store.index('outing').getAllKeys(range).onsuccess = (e) => {
@@ -232,8 +233,7 @@ async function compactAll() {
   let any = false;
   for (const x of await listOutings()) {
     if (!x.endedAt) continue;
-    const n = await req(d.transaction('chunks').objectStore('chunks').index('outing').count(IDBKeyRange.only(x.id)));
-    if (n > 1 && await compactHere(x)) any = true;
+    if ((await chunkCount(d, x.id)) > 1 && await compactHere(x)) any = true;
   }
   return any;
 }
@@ -241,10 +241,8 @@ async function compactAll() {
 // in the parts asked for), else null.
 export async function outingParquet(outing) {
   const d = await db();
-  const range = IDBKeyRange.only(outing.id);
-  if (await req(d.transaction('chunks').objectStore('chunks').index('outing').count(range)) !== 1) return null;
-  const [c] = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(range));
-  return c && c.kind === 'parquet' ? c.blob : null;
+  const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(outing.id)));
+  return chunks.length === 1 && chunks[0].kind === 'parquet' ? chunks[0].blob : null;
 }
 
 export async function deleteOuting(id) {

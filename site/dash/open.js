@@ -1,9 +1,10 @@
 // Opening an outing (a file, the example, or this browser's recordings), the home list,
 // the outings menu under the date, and routing between the home list and an outing.
-import { fileId, keepFile, listFiles, getFile, forgetFile, getPublished, listPublished, addFileSplits } from './files.js';
-import { csvOutingReader, outingStats, parseMeta, replaySpeed } from './outing.js';
-import { when, totals } from '../js/format.js';
-import { listOutings, outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings, outingParquet, converting, onConverting, needsConverting } from '../js/recorder.js';
+import { fileId, keepOpened, getFile, forgetFile, getPublished, listPublished, addFileSplits } from './files.js';
+import { csvOutingReader, parseMeta, replaySpeed } from './outing.js';
+import { EXAMPLE_LINE, EXAMPLE_URL, addressKey, exampleThere, keptLine, keptRest, keptTitle, outingsHere, recLine, recRest } from './outing-list.js';
+import { when } from '../js/format.js';
+import { outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings, outingParquet, converting, onConverting, needsConverting, CONVERTING } from '../js/recorder.js';
 import { refreshStrokes, runStrokes } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
@@ -27,8 +28,8 @@ export const toast = (t, ms = 4000) => {
 export const tick = () => new Promise((r) => setTimeout(r, 30));
 
 // An outing file downloaded from here (or from the app's old Save button): one .parquet.
-// Unless it is the example, it is kept in this browser and listed with the
-// recorded outings, and gets an address (?file=…) that Back and reload return to.
+// It is kept in this browser and listed with the recorded outings, and gets an
+// address (?file=…) that Back and reload return to.
 export async function openFile(list, opts = {}) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
   if (!f) { toast('That is not an outing .parquet. Open one downloaded from this dashboard.'); return; }
@@ -39,36 +40,34 @@ export async function openFile(list, opts = {}) {
   try { mem = new File([await f.arrayBuffer()], f.name, { type: f.type, lastModified: f.lastModified }); }
   catch (e) { toast('Could not read that file: ' + e.message, 8000); return; }
   const { blobBuffer } = await import('../js/parquet.js');
-  return openParquet(blobBuffer(mem), mem.name, opts, mem);
+  const id = fileId(mem);
+  if (await openParquet(blobBuffer(mem), mem.name, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) })) {
+    keepOpened(mem, S.outing, S.run, S.speed, S.t0, S.t1);
+  }
 }
 
-// An outing .parquet, in this browser (blobBuffer, with the File) or on a server
-// (urlBuffer). Only the parts on screen are read, the GPS first: see loadReader.
-async function openParquet(buf, name, opts = {}, file = null) {
+// An outing .parquet, in this browser (blobBuffer) or on a server (urlBuffer).
+// Only the parts on screen are read, the GPS first: see loadReader. Resolves to
+// true once the outing is fully shown.
+async function openParquet(buf, name, opts = {}) {
   try {
     const n = navSeq;
-    status('Reading…'); await tick();
     const { parquetOutingReader, parquetOutingFiles } = await import('../js/parquet.js');
     const reader = await parquetOutingReader(buf);
-    if (n !== navSeq) return; // Back while this was read
+    if (n !== navSeq) return false; // Back while this was read
     reader.name = name.replace(/\.parquet$/i, '');
-    reader.src = file ? { blob: file } : buf.url ? { url: buf.url } : { blob: new Blob([await buf.whole()]) };
+    reader.src = buf.url ? { url: buf.url } : { blob: buf.blob };
     // what Save and Publish work from: the outing's files (outing.js readFiles), made
     // from the whole .parquet only once one of them is asked for
-    const whole = file ? async () => file : async () => new File([await buf.whole()], name);
     let all = null;
-    const csv = (i, suffix) => ({ name: reader.name + suffix, text: async () => (await (all ||= parquetOutingFiles(await whole())))[i].text() });
+    const csv = (i, suffix) => ({ name: reader.name + suffix, text: async () => (await (all ||= buf.whole().then((b) => parquetOutingFiles(new File([b], name)))))[i].text() });
     const json = JSON.stringify(reader.meta);
     const files = [csv(0, '-motion.csv'), csv(1, '-gps.csv'), { name: reader.name + '-outing.json', text: async () => json }];
-    if (opts.example || opts.pub || opts.rec || !file) { await loadReader(reader, files, opts); return; }
-    const id = fileId(file);
-    if (!(await loadReader(reader, files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
-    const st = outingStats(S.run.strokes, S.speed, S.t0, S.t1);
-    keepFile(file, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, split_s: Number.isFinite(st.split) ? Math.round(st.split * 10) / 10 : undefined, strokes: st.strokes, motion: S.outing.motion.n, boat: S.outing.meta.boat })
-      .catch((e) => console.warn('Could not keep the file in this browser', e));
+    return await loadReader(reader, files, opts);
   } catch (e) {
     console.error(e);
     toast('Could not open that: ' + e.message, 8000);
+    return false;
   }
 }
 
@@ -254,39 +253,26 @@ async function fillOpenMenu() {
   if (list.length || kept.length) head('In this browser');
   // at most five outings show; more scroll inside the menu
   const sc = document.createElement('div'); sc.className = 'scroll5'; box.append(sc);
-  for (const x0 of list) { const x = { ...x0, boat: boatOf(x0.id, x0.boat) }; item(when(new Date(x.startedAt)), outingLine(x), S.key === x.id, () => openDevice(x), sc); }
+  for (const x0 of list) { const x = { ...x0, boat: boatOf(x0.id, x0.boat) }; item(when(new Date(x.startedAt)), recLine(x), S.key === x.id, () => openDevice(x), sc); }
   for (const x0 of kept) { const x = { ...x0, boat: boatOf('file:' + x0.id, x0.boat) }; item(keptTitle(x), keptLine(x), S.key === 'file:' + x.id, () => openKept(x.id), sc, x.name); }
   if (exampleOk) item('Example outing', null, S.key === 'example', openExample, ex);
 }
 
-// Outings in this browser: recorded with strokerate.app on this device, and
-// .parquet files opened here before. The home screen lists them, then the example.
-const outingRest = (x) => (x.endedAt ? totals({ distance_m: x.distance_m, sec: (Date.parse(x.endedAt) - Date.parse(x.startedAt)) / 1000, split_s: x.avg_split_s }) : 'not finished') || '0:00';
-const outingLine = (x) => [boatText(x.boat), outingRest(x)].filter(Boolean).join(' · ');
-const keptTitle = (x) => (x.startedAt ? when(new Date(x.startedAt)) : x.name);
-// the same, with the boat as a button to change it (outing-tools.js)
+// The home screen lists this browser's outings (outing-list.js), then the example.
+// Each line has the boat as a button to change it (outing-tools.js).
 const chipLine = (key, x, rest, published) => {
   const sp = document.createElement('span'); sp.className = 'line';
   sp.append(tools.boat({ key, code: x.boat, published, changed: renderHome }), ' ', rest);
   return sp;
 };
-const keptRest = (x) => totals({ distance_m: x.distance_m, sec: x.sec, split_s: x.split_s });
-const keptLine = (x) => [boatText(x.boat), keptRest(x)].filter(Boolean).join(' · ');
-async function outingsHere() {
-  let rec = [], kept = [];
-  try { rec = await listOutings(); } catch (e) {}
-  try { kept = await listFiles(); } catch (e) {}
-  return { rec, kept };
-}
-// Shown while an ended outing's recording pieces become one .parquet (compactOuting).
-const CONVERTING = 'Converting to .parquet…';
+// while an ended outing's recording pieces become one .parquet (compactOuting), lists say so
 onConverting(() => { if (!$('empty').hidden) renderHome(); });
 async function openDevice(x, opts = {}) {
   setPlay(false);
   const n = navSeq;
   status('Reading…');
   try {
-    const where = { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id, rec: true };
+    const where = { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id };
     // an ended outing becomes one .parquet (see compactOuting): slow once, then
     // opened like a picked file, the GPS first
     if (await needsConverting(x).catch(() => false)) { status(CONVERTING); await tick(); }
@@ -296,7 +282,7 @@ async function openDevice(x, opts = {}) {
     if (n !== navSeq) return;
     if (pq) {
       const { blobBuffer } = await import('../js/parquet.js');
-      return openParquet(blobBuffer(pq), pq.name || 'outing.parquet', where, pq);
+      return openParquet(blobBuffer(pq), pq.name || 'outing.parquet', where);
     }
     const files = await outingFiles(x); // still being recorded, or could not be converted
     const reader = await csvOutingReader(files);
@@ -361,8 +347,8 @@ async function renderHome() {
   };
   for (const x0 of rec) {
     const x = { ...x0, boat: boatOf(x0.id, x0.boat) };
-    row(when(new Date(x.startedAt)), chipLine(x.id, x, outingRest(x), pubOf.has(x.id)), () => openDevice(x), [converting.has(x.id) ? CONVERTING : '', thanksText(pubOf.get(x.id))].filter(Boolean).join(' · '),
-      icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: outingLine(x) }, remove: () => deleteOuting(x.id) }));
+    row(when(new Date(x.startedAt)), chipLine(x.id, x, recRest(x), pubOf.has(x.id)), () => openDevice(x), [converting.has(x.id) ? CONVERTING : '', thanksText(pubOf.get(x.id))].filter(Boolean).join(' · '),
+      icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: recLine(x) }, remove: () => deleteOuting(x.id) }));
   }
   for (const x0 of kept) {
     const x = { ...x0, boat: boatOf('file:' + x0.id, x0.boat) };
@@ -375,13 +361,12 @@ async function renderHome() {
     row(p.startedAt ? when(new Date(p.startedAt)) : 'Published outing', p.line || '', () => openPublished(p.id),
       publishedText(p) + ' · no longer in this browser', on ? [tools.publish(lib, { key: p.key, rec: p, redraw: renderHome })] : []);
   }
-  if (exampleOk) row('Example outing', '1x · 11.88 km · 1:11:10 · 2:35.1 /500m', openExample, 'A real outing on the water, to try the dashboard');
+  if (exampleOk) row('Example outing', EXAMPLE_LINE, openExample, 'A real outing on the water, to try the dashboard');
 }
 
-// The example outing, published with the site: always on offer, also offline
-// once fetched (the browser's cache). Its row hides if the file isn't there.
-const EXAMPLE_URL = '../public/example-outing.parquet';
+// The example outing (outing-list.js). Its row hides if the file isn't there.
 let exampleOk = false;
+exampleThere.then((ok) => { exampleOk = ok; if (ok && !S.outing) renderHome(); });
 async function openExample(opts = {}) {
   setPlay(false);
   try {
@@ -406,7 +391,7 @@ async function openPublished(id, opts = {}) {
     let buf;
     if (typeof src === 'string') {
       try { buf = await urlBuffer(src); } catch (e) { throw new Error(e.status === 404 ? 'it is no longer published' : 'strokerate.app said ' + (e.status || e.message)); }
-    } else buf = Object.assign(blobBuffer(src), { whole: () => src.arrayBuffer() });
+    } else buf = blobBuffer(src);
     await openParquet(buf, 'strokerate-' + id + '.parquet', { ...opts, query: '?pub=' + encodeURIComponent(id), key: 'pub:' + id, pub: true });
   } catch (e) {
     console.error(e);
@@ -414,13 +399,12 @@ async function openPublished(id, opts = {}) {
     if (opts.fromAddress) showHome();
   }
 }
-fetch(EXAMPLE_URL, { method: 'HEAD' }).then((r) => { exampleOk = r.ok; if (!S.outing) renderHome(); }, () => {});
 
 // The address says what is open: ?outing=<id> (the app's View button), ?file=<id>,
 // ?example, ?pub=<id> (a published outing), or nothing for the list. Read on load and on the browser's Back and Forward.
 export async function route() {
   const q = new URLSearchParams(location.search);
-  const want = q.has('example') ? 'example' : q.has('pub') ? 'pub:' + q.get('pub') : q.has('outing') ? q.get('outing') : q.has('file') ? 'file:' + q.get('file') : null;
+  const want = addressKey(q);
   if (S.outing && want === S.key) return; // only the tab (#…) changed
   const opts = { fromAddress: true };
   if (want === null) return showHome();

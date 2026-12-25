@@ -110,26 +110,14 @@ async function call(method, path, { body, token, check } = {}) {
   return out;
 }
 
-// A published outing's .parquet, as a Blob. Throws 'gone' when it is no longer published.
 // Where a published outing is read from: its address on the public bucket, which
 // the dashboard reads in parts (parquet.js urlBuffer), or, publishing only pretend
-// (the 'demo' API), the file itself.
+// (the 'demo' API), the file itself as a Blob.
 export async function publishedSource(id) {
   if (!demo) return fileUrl(id);
   const blob = await demoFiles('readonly', (st) => st.get(id));
   if (!blob) throw new Error('it is no longer published');
   return blob;
-}
-export async function fetchPublished(id) {
-  if (demo) {
-    const blob = await demoFiles('readonly', (st) => st.get(id));
-    if (!blob) throw new Error('it is no longer published');
-    return blob;
-  }
-  const res = await fetch(fileUrl(id));
-  if (res.status === 404) throw new Error('it is no longer published');
-  if (!res.ok) throw new Error('strokerate.app said ' + res.status);
-  return res.blob();
 }
 
 // Why an outing can't go to open data (empty: it can). From its outing.json.

@@ -1,24 +1,19 @@
 // Running the stroke detector over the outing and refreshing what depends on them.
 // /dash runs one detector: the one the app uses on the water, with its own settings.
 // Other detectors and their settings are compared and tuned on /stroke-detector.
-import { replaySpeed, timeIndex } from './outing.js';
+import { replaySpeed } from './outing.js';
 import { splitSeconds } from '../js/speed.js';
 import { renderDisplay } from './display.js';
 import { drawStrokeDots } from './map.js';
-import { detectRun, loadAndRun } from './pool.js';
+import { loadAndRun } from './pool.js';
 import { rateGrid, renderCycle } from './plots.js';
 import { S } from './state.js';
 import { renderRower } from './tables.js';
 
-// The app's detector (site/js/stroke-detector.js) with its defaults, and its stroke phases.
-// src: read the motion data in the background first (detectors.js loadMotion), as an
-// outing opens; else the open outing's. Resolves to { motion, run, phases }.
-const strokesJob = () => ({ kind: 'catch', linear: true, phases: true });
-export async function runStrokes(src) {
-  const r = src ? await loadAndRun(src, strokesJob()) : { motion: S.outing.motion, ...(await detectRun(S.outing.motion, strokesJob(), true)) };
-  r.phases.at = timeIndex(r.motion.t); // a function, so it can't come from another thread
-  return r;
-}
+// The app's detector (site/js/stroke-detector.js) with its defaults, and its stroke
+// phases, over an opening outing: its motion data is read in the background too
+// (src: detectors.js loadMotion). Resolves to { motion, run, phases }.
+export const runStrokes = (src) => loadAndRun(src, { kind: 'catch', linear: true, phases: true });
 
 // The split follows the detector's strokes (as in the app), so it is redone when they change.
 function strokeSplits() {

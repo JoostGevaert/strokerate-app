@@ -449,8 +449,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 
 /* Opening an outing: the map shows first (GPS), the plots once the motion data and
    strokes are in (open.js loadReader). Until then their cards say so. */
-#dash.loading :is(#overview, #cycle, #compare, #detail, #rawplot) { min-height: 60px; display: grid; place-items: center; }
-#dash.loading :is(#overview, #cycle, #compare, #detail, #rawplot)::after { content: 'Detecting strokes…'; color: var(--dim, #9aa080); font-size: 13px; }
+#dash.loading :is(#overview, #cycle) { min-height: 60px; display: grid; place-items: center; }
+#dash.loading :is(#overview, #cycle)::after { content: 'Detecting strokes…'; color: var(--dim, #9aa080); font-size: 13px; }
 /* the strokerate.app menu: the site, then its pages as paths under it. Its edges line up with the
    button above it (left: past the 40 px logo and the 6 px gap; its width set to the button's in ui.js / sd.js). */
 #menu { left: 46px; }

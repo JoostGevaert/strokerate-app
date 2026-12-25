@@ -203,7 +203,7 @@ function outingInfo(md) {
 // the motion data is in. `file` is an AsyncBuffer ({ byteLength, slice(start, end) }
 // resolving to an ArrayBuffer): blobBuffer() for a file in this browser, urlBuffer()
 // for one on a server, where only the parts asked for are downloaded.
-// Returns { info, meta (outing info), span: { t0, t1 } in ms or null, gps(), motion() }.
+// Returns { meta (outing info), span: { t0, t1 } in ms or null, gps(), motion() }.
 // gps() resolves to the fixes [{ t, lat, lon, accuracy, speed }] and reads only those
 // columns (about 4% of the file); motion() to { n, t, lx, ly, lz, gx, gy, gz } as parseMotion gives.
 const TS = { timestampFromMicroseconds: (us) => Number(us) / 1000, timestampFromMilliseconds: (ms) => Number(ms) };
@@ -227,21 +227,20 @@ export async function parquetOutingReader(file) {
     return cols;
   };
   return {
-    info,
     meta: info.outing || {},
     span: timeSpan(md),
     async gps() {
       const c = await read(['gps_time', 'gps_fix_time', 'lat', 'lon', 'accuracy_m', 'speed_mps']);
-      const fin = (a, i) => (a && Number.isFinite(a[i]) ? a[i] : null);
+      const at = (a, i) => (a ? fin(a[i]) : null);
       const fixes = [];
       const n = c.lat ? c.lat.length : 0;
       for (let i = 0; i < n; i++) {
         const lat = c.lat[i], lon = c.lon?.[i];
         if (lat == null || lon == null) continue;
-        const t = fin(c.gps_time, i) ?? fin(c.gps_fix_time, i);
+        const t = at(c.gps_time, i) ?? at(c.gps_fix_time, i);
         if (t === null || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) continue;
         if (fixes.length && t < fixes[fixes.length - 1].t) continue;
-        fixes.push({ t, lat, lon, accuracy: fin(c.accuracy_m, i), speed: fin(c.speed_mps, i) });
+        fixes.push({ t, lat, lon, accuracy: at(c.accuracy_m, i), speed: at(c.speed_mps, i) });
       }
       return fixes;
     },
@@ -281,8 +280,9 @@ function timeSpan(md) {
   return t1 > t0 ? { t0, t1 } : null;
 }
 
-// A file in this browser as an AsyncBuffer: each read takes only its own bytes.
-export const blobBuffer = (blob) => ({ byteLength: blob.size, slice: (a, b) => blob.slice(a, b).arrayBuffer() });
+// A file in this browser (or in memory) as an AsyncBuffer: each read takes only its
+// own bytes. whole() is the whole file (all of these buffers have it); blob, the file.
+export const blobBuffer = (blob) => ({ byteLength: blob.size, slice: (a, b) => blob.slice(a, b).arrayBuffer(), whole: () => blob.arrayBuffer(), blob });
 
 // A file on a server as an AsyncBuffer, read with HTTP range requests. The first
 // request asks for the end of the file, where the footer is, and learns the size
@@ -294,7 +294,7 @@ export async function urlBuffer(url, { tail = 64 * 1024, fetch: get = fetch } = 
   if (!res.ok) throw Object.assign(new Error('the server said ' + res.status), { status: res.status });
   const body = await res.arrayBuffer();
   const total = res.status === 206 ? Number((res.headers.get('Content-Range') || '').split('/')[1]) : NaN;
-  if (res.status !== 206 || !Number.isFinite(total)) { const whole = body; return { byteLength: whole.byteLength, slice: async (a, b) => whole.slice(a, b), whole: async () => whole, url: null }; }
+  if (res.status !== 206 || !Number.isFinite(total)) return blobBuffer(new Blob([body]));
   const tailStart = total - body.byteLength;
   const parts = new Map(); // the same range asked twice is fetched once
   const slice = (a, b = total) => {
@@ -324,7 +324,7 @@ export async function parquetOutingFiles(file) {
   try { rows = await parquetReadObjects({
     file: buf,
     columns: ['time', 'interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'rot_alpha', 'rot_beta', 'rot_gamma', 'gps_time', 'gps_fix_time', 'lat', 'lon', ...GPS].filter((c) => have.has(c)),
-    parsers: { timestampFromMicroseconds: (us) => Number(us) / 1000, timestampFromMilliseconds: (ms) => Number(ms) },
+    parsers: TS,
   }); }
   catch (e) { throw new Error('This strokerate outing could not be read. Part of the file may be damaged'); }
   const v = (x, n) => (x === null || x === undefined || !Number.isFinite(x) ? '' : n === undefined ? String(Math.round(x * 1e4) / 1e4) : x.toFixed(n));
