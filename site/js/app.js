@@ -3,7 +3,7 @@
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { StrokeDetector } from './stroke-detector.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
-import { clock, split, when, totals } from './format.js';
+import { clock, split, when, totals, distance, count } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listOutings, deleteOuting, addAvgSplits } from './recorder.js';
 import { outingTools } from './outing-tools.js';
@@ -102,7 +102,7 @@ function fitVal(el) {
 const FIT_IDS = ['v-time', 'v-dist', 'v-speed', 'v-split', 'v-strokes'];
 // the web font arriving (or failing) changes every width
 document.fonts?.addEventListener('loadingdone', () => { fitShapes = new WeakMap(); for (const id of FIT_IDS) fitVal($(id)); });
-function setStrokes(n) { const el = $('v-strokes'); el.textContent = n; fitVal(el); }
+function setStrokes(n) { const el = $('v-strokes'); el.textContent = count(n); fitVal(el); }
 
 // The two splits change a tenth with nearly every GPS fix, which is too busy to
 // read on the water, so they refresh once a second (wall clock, so a fast replay
@@ -130,7 +130,10 @@ function show({ elapsed, rate, speed, dist, avg = null }) {
   $('v-time').innerHTML = P(clock(elapsed));
   $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
   updateSplits({ elapsed, speed, avg });
-  $('v-dist').textContent = Math.floor(dist);
+  const d = distance(dist);
+  $('v-dist').textContent = d.text;
+  const unit = document.querySelector('.m-dist .u');
+  if (unit.textContent !== d.unit) unit.textContent = d.unit;
   fitVal($('v-time')); fitVal($('v-dist'));
 }
 
