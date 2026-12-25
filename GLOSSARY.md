@@ -4,8 +4,6 @@ An offline rowing computer on a phone: it counts **Strokes** from the accelerome
 
 ## Language
 
-Rowers use these words in English whatever language they speak, so none of them is translated (see `docs/agents/ui-text.md`). Add a term here only if it should stay English too.
-
 **Outing**:
 One trip on the water in a boat. In the app: one recording from Start to Stop, with all raw sensor samples.
 _Avoid_: session, workout, activity
