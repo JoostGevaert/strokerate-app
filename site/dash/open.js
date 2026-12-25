@@ -3,7 +3,7 @@
 import { fileId, keepFile, listFiles, getFile, forgetFile, getPublished, listPublished, addFileSplits } from './files.js';
 import { csvOutingReader, outingStats, parseMeta, replaySpeed } from './outing.js';
 import { when, totals } from '../js/format.js';
-import { listOutings, outingFiles, deleteOuting, addAvgSplits } from '../js/recorder.js';
+import { listOutings, outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings } from '../js/recorder.js';
 import { refreshStrokes, runStrokes } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
@@ -279,6 +279,8 @@ async function openDevice(x, opts = {}) {
   const n = navSeq;
   status('Reading…');
   try {
+    // an outing not merged yet (see compactOuting) is merged first: slow once, then fast
+    try { await compactOuting(x); } catch (e) { console.error(e); }
     const files = await outingFiles(x);
     const reader = await csvOutingReader(files);
     if (n !== navSeq) return;
@@ -304,6 +306,8 @@ async function renderHome() {
   if (rec.some((x) => x.endedAt && !('avg_split_s' in x)) || kept.some((x) => !('split_s' in x))) {
     Promise.all([addAvgSplits().catch(() => false), addFileSplits().catch(() => false)]).then(([a, b]) => { if ((a || b) && !$('empty').hidden) renderHome(); });
   }
+  // ended outings: merge their 2-second recording chunks so they open fast
+  compactOutings().catch(() => {});
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();
   let pubs = [];

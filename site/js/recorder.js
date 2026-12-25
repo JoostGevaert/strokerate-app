@@ -57,6 +57,13 @@ async function chunk(outing, kind, text) {
     return { outing, kind, gz };
   } catch (e) { return { outing, kind, text }; }
 }
+async function chunkBlob(outing, kind, blob) {
+  if (!GZ) return { outing, kind, text: await blob.text() };
+  try {
+    const gz = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    return { outing, kind, gz };
+  } catch (e) { return { outing, kind, text: await blob.text() }; }
+}
 const unzipChunk = (c) => (c.gz ? new Response(new Blob([c.gz]).stream().pipeThrough(new DecompressionStream('gzip'))).blob() : c.text);
 
 export const num = (x, n) => (x === null || x === undefined || Number.isNaN(x)) ? '' : (n === undefined ? String(x) : x.toFixed(n));
@@ -125,6 +132,58 @@ export async function addAvgSplits() {
     await done(tx);
   }
   return true;
+}
+
+// While recording, an outing is saved as a small chunk every 2 s: an hour is
+// ~3,600 gzipped pieces, and opening it had to unzip every one (seconds on a
+// phone). Once it has ended, its chunks are merged into one per kind (motion,
+// gps), so opening it unzips two. Same format, so every reader keeps working.
+// The swap is one transaction that first checks the chunks are still the ones
+// it merged, so two pages compacting at once can't double the data.
+export async function compactOuting(outing) {
+  if (!outing || !outing.endedAt) return false;
+  const d = await db();
+  const range = IDBKeyRange.only(outing.id);
+  const idx = () => d.transaction('chunks').objectStore('chunks').index('outing');
+  const keys = await req(idx().getAllKeys(range));
+  const chunks = await req(idx().getAll(range));
+  const kinds = [...new Set(chunks.map((c) => c.kind))];
+  if (chunks.length <= kinds.length || keys.length !== chunks.length) return false;
+  const plain = await Promise.all(chunks.map(unzipChunk));
+  const merged = [];
+  for (const k of kinds) {
+    const parts = [];
+    chunks.forEach((c, i) => { if (c.kind === k) parts.push(parts.length ? '\n' : '', plain[i]); });
+    merged.push(await chunkBlob(outing.id, k, new Blob(parts)));
+  }
+  const tx = d.transaction('chunks', 'readwrite'), store = tx.objectStore('chunks');
+  let swapped = false;
+  store.index('outing').getAllKeys(range).onsuccess = (e) => {
+    const now = e.target.result;
+    if (now.length !== keys.length || now.some((k, i) => k !== keys[i])) return; // changed meanwhile: leave it
+    for (const k of keys) store.delete(k);
+    for (const c of merged) store.add(c);
+    swapped = true;
+  };
+  await done(tx);
+  return swapped;
+}
+// Merges every ended outing that still has its recording chunks (in the
+// background, from the outing lists). Returns whether any changed.
+let compacting = null;
+export function compactOutings() {
+  if (!compacting) compacting = compactAll().finally(() => { compacting = null; });
+  return compacting;
+}
+async function compactAll() {
+  const d = await db();
+  let any = false;
+  for (const x of await listOutings()) {
+    if (!x.endedAt) continue;
+    const n = await req(d.transaction('chunks').objectStore('chunks').index('outing').count(IDBKeyRange.only(x.id)));
+    if (n > 2 && await compactOuting(x)) any = true;
+  }
+  return any;
 }
 
 export async function deleteOuting(id) {
