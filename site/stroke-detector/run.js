@@ -4,7 +4,8 @@
 // background threads (dash/pool.js), side by side.
 import { matchStrokes, score } from '../dash/outing.js';
 import { detectRun, loadAndRun } from '../dash/pool.js';
-import { refreshComparison, refreshTuned } from './plots.js';
+import { refreshComparison, refreshMine, refreshTuned } from './plots.js';
+import { runMine } from './mine.js';
 import { $, CATCH_DEFAULTS, PEAK_DEFAULTS, S } from './state.js';
 
 // the detector being tuned counts strokes as the app would: only while the boat moves (js/moving.js)
@@ -40,7 +41,7 @@ export async function runComparison() {
   const [old, peak, bc] = await Promise.all([
     detectRun(m, { kind: 'old' }),
     detectRun(m, { kind: 'peak', params: PEAK_DEFAULTS, ref: true }),
-    detectRun(m, { kind: 'catch', params: CATCH_DEFAULTS }),
+    detectRun(m, { kind: 'catch', params: CATCH_DEFAULTS, fixes: S.outing.gps }), // as the app counts: only while the boat moves
   ]);
   if (outing !== S.outing) return;
   S.old = old.run;
@@ -49,4 +50,5 @@ export async function runComparison() {
   S.base = { ...score(peak.run, S.ref, dist()), atCatch: atCatch(peak.run) };
   S.baseCatch = { ...score(bc.run, S.ref, dist()), atCatch: atCatch(bc.run) };
   refreshComparison();
+  runMine(refreshMine); // your detector, if one is picked, on this outing too
 }

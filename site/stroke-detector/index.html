@@ -81,6 +81,13 @@
         <thead><tr><th></th><th>Strokes</th><th>m/stroke</th><th title="Share of 5 s points where the displayed rate is within 1.5 spm of the offline reference">±1.5 spm</th><th title="Share of counted strokes that fall within 0.35 s of the catch, as found afterwards with hindsight">At catch</th></tr></thead>
         <tbody id="sum"></tbody>
       </table>
+      <div class="row mine">
+        <button id="mine-pick" type="button" title="A stroke detector in a .js file, run on this outing next to the app's">Try your own detector…</button>
+        <button id="mine-clear" type="button" hidden>Remove</button>
+        <span id="mine-status" role="status"></span>
+      </div>
+      <input id="mine-file" type="file" accept=".js,.mjs,text/javascript" hidden>
+      <p class="note">Your detector: a .js file (or drop one on the page) that exports a class <code>StrokeDetector</code>, as <a href="https://github.com/JoostGevaert/strokerate-app/blob/main/site/js/stroke-detector.js" target="_blank" rel="noopener">the app's</a>. It runs walled off: it gets this outing's motion samples and nothing else, not your stored outings, the GPS or the internet. Its strokes count only while the boat moves, as in the app.</p>
       <p class="note">±1.5 spm: share of the outing where the rate is within 1.5 spm of the reference (see the plot). m/stroke uses the GPS distance; joost's SpeedCoach outings run 9.0–10.6 m/stroke. At catch: share of the counted strokes that land on the catch (within 0.35 s of it, as found afterwards). A detector that counts at a consistent moment scores near 100%. The reference comes from the same phone's acceleration, so it is a yardstick, not the truth.</p>
     </div>
 
@@ -110,7 +117,7 @@
         <span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span>
       </div>
       <div id="compare"></div>
-      <p class="note">All three are stroke rates in spm. <b>Detector with these settings</b> counts single strokes with the detector and sliders on the left. <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p>
+      <p class="note">All are stroke rates in spm. <b>Detector with these settings</b> counts single strokes with the detector and sliders on the left. <b>Old detector</b> is the app before PR 12. <b>Your detector</b> is the one from your .js file, once you pick one. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p>
     </div>
 
     <div class="card c-detail">
@@ -125,6 +132,7 @@
       <div class="legend-x">
         <span><i class="sw" style="background:var(--fg)"></i>Stroke with these settings (dot), smoothed signal and thresholds (dashed)<span id="lagnote"></span></span>
         <span><i class="sw" style="background:var(--old)"></i>Old detector's stroke (tick at the bottom)</span>
+        <span><i class="sw" style="background:#c77dff"></i>Your detector's stroke (tick at the top)</span>
         <span><i class="sw" style="background:#5d6440"></i>Raw fore-aft</span>
         <span><i class="sw" style="background:rgba(60,200,255,.45)"></i>Drive, catch to release (estimated)</span>
       </div>

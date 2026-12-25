@@ -63,6 +63,7 @@ export const S = {
   old: null,                  // the old detector's run (before PR 12)
   base: null, baseCatch: null, // both detectors with their defaults, scored
   ref: null, catches: null,   // offline reference rate; catches found with hindsight
+  mine: null,                 // a detector from a .js file (mine.js): { name, code, run, error }
   // playback and the view
   play: false, pace: 4, at: 0, // playhead, ms from start
   win: stored('strokerate-sd-win', 30), // s shown in the acceleration plots

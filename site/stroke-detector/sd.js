@@ -9,13 +9,16 @@ import { score } from '../dash/outing.js';
 import { openFile, renderList, route, showHome } from './outings.js';
 import { jumpStroke, placeClock, seek, setPlay, setWin } from './playback.js';
 import { retune } from './run.js';
+import { runMine, setupMine } from './mine.js';
+import { refreshMine } from './plots.js';
 import { $, K, S } from './state.js';
 import { buildParams, loadParams, saveParams } from './tuning.js';
 import { width } from '../dash/plot-kit.js';
 import { sdWhat } from '../dash/ui.js';
 
 // the slider panel
-$('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); });
+$('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); runMine(refreshMine); });
+const pickMine = setupMine(refreshMine);
 $('reset').addEventListener('click', () => {
   S.saved[S.kind] = { ...K().DEFAULTS }; S.linear = true;
   buildParams(); saveParams(); retune();
@@ -91,7 +94,9 @@ document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => {
   e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
   const files = [...(e.dataTransfer?.files || [])];
-  if (files.length) openFile(files);
+  const js = files.find((f) => /\.m?js$/i.test(f.name));
+  if (js) pickMine(js); // a detector to try (mine.js)
+  else if (files.length) openFile(files);
 });
 window.addEventListener('popstate', route);
 

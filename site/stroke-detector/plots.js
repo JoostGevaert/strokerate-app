@@ -12,6 +12,7 @@ const cell = (t) => { const c = document.createElement('td'); c.textContent = t;
 
 // Rate the app would show with a run, every second.
 const rateGrid = (run) => Array.from({ length: Math.floor((S.t1 - S.t0) / 1000) + 1 }, (_, i) => rateAt(run, S.t0 + i * 1000));
+const mineGrid = () => (S.mine?.run ? rateGrid(S.mine.run) : Array.from({ length: Math.floor((S.t1 - S.t0) / 1000) + 1 }, () => null));
 // The reference rate per second of the outing (null where it has none).
 function refGrid(sec) {
   if (!S.ref) return sec.map(() => null);
@@ -41,6 +42,7 @@ export function buildPlots() {
       { label: 'Old detector (before PR 12)', stroke: C.old, width: 1, alpha: 0.35 },
       { label: 'Reference (offline, 20 s windows)', stroke: C.ref, width: 1.5, dash: [4, 3] },
       { label: 'Detector with these settings', stroke: C.fg, width: 1.25 },
+      { label: 'Your detector', stroke: C.mine, width: 1.25, show: !!S.mine },
     ],
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 })],
     hooks: {
@@ -55,7 +57,7 @@ export function buildPlots() {
         playhead(u);
       }],
     },
-  }, [sec, S.old ? rateGrid(S.old) : sec.map(() => null), refs, tunedGrid], cm);
+  }, [sec, S.old ? rateGrid(S.old) : sec.map(() => null), refs, tunedGrid, mineGrid()], cm);
   hideCursorOnTouch(S.plots.compare); clickToSeek(S.plots.compare, seek, true);
 
   // detail: fore-aft signal, thresholds, strokes
@@ -116,18 +118,27 @@ export function refreshTuned() {
   const d = S.plots.detail, c = S.plots.compare;
   d.setData([S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg), d.data[5]], false);
   d.setScale('x', d.scales.x.min !== undefined ? { min: d.scales.x.min, max: d.scales.x.max } : winAround(S.at));
-  c.setData([c.data[0], c.data[1], c.data[2], rateGrid(S.tuned)], false); c.redraw();
+  c.setData([c.data[0], c.data[1], c.data[2], rateGrid(S.tuned), c.data[4]], false); c.redraw();
   renderSummary();
 }
 // The comparison is in: the old detector and the reference in the plots, the scores.
 export function refreshComparison() {
   const c = S.plots.compare, d = S.plots.detail;
-  if (c) { c.setData([c.data[0], rateGrid(S.old), refGrid(c.data[0]), c.data[3]], false); c.redraw(); }
+  if (c) { c.setData([c.data[0], rateGrid(S.old), refGrid(c.data[0]), c.data[3], c.data[4]], false); c.redraw(); }
   if (d) { d.setData([...d.data.slice(0, 5), nulls(S.old.x)], false); d.redraw(); }
   renderSummary();
 }
 
-// Tuned strokes as dots on the smoothed signal, old strokes as ticks at the bottom.
+// Your detector (mine.js) ran, or was removed: its line, its strokes, its score.
+export function refreshMine() {
+  const c = S.plots.compare;
+  if (c) { c.setData([...c.data.slice(0, 4), mineGrid()], false); c.setSeries(4, { show: !!S.mine }); }
+  if (S.plots.detail) S.plots.detail.redraw();
+  renderSummary();
+}
+
+// Tuned strokes as dots on the smoothed signal, old strokes as ticks at the bottom,
+// your detector's as ticks at the top.
 // Drive (catch to release) as a band under the lines, with catch and release marked.
 function drawPhases(u) {
   if (!S.cyc) return;
@@ -170,6 +181,11 @@ function drawStrokes(u) {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     c.fillRect(x - 1.5 * dpr, bottom - 14 * dpr, 3 * dpr, 14 * dpr);
   });
+  c.fillStyle = C.mine;
+  if (S.mine?.run) draw(S.mine.run, (t) => {
+    const x = u.valToPos((t - S.t0) / 1000, 'x', true);
+    c.fillRect(x - 1.5 * dpr, u.bbox.top, 3 * dpr, 14 * dpr);
+  });
   // rate labels only when strokes are far enough apart on screen (~2.5 s each)
   const labelRoom = (u.bbox.width / dpr) / (max - min) * 2.2 > 34;
   draw(S.tuned, (t, i) => {
@@ -193,6 +209,7 @@ export function renderSummary() {
   if (!S.ref) { $('sum').textContent = ''; const tr = document.createElement('tr'); const td = cell('Comparing stroke detectors…'); td.colSpan = 5; tr.append(td); $('sum').append(tr); return; }
   const rows = [
     ['These settings', C.fg, { ...score(S.tuned, S.ref, dist()), atCatch: atCatch(S.tuned) }],
+    ...(S.mine?.run ? [['Your detector: ' + S.mine.name, C.mine, { ...score(S.mine.run, S.ref, dist()), atCatch: atCatch(S.mine.run) }]] : []),
     ['At the catch, defaults (the app)', '#b5c900', S.baseCatch],
     ['At the peak (PR 12)', '#7d8a00', S.base],
     ['Old detector', C.old, { ...score(S.old, S.ref, dist()), atCatch: atCatch(S.old) }],
