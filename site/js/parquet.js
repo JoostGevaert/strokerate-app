@@ -212,12 +212,16 @@ export async function parquetOutingReader(file) {
   try { md = await parquetMetadataAsync(file, { initialFetchSize: file.tail || 64 * 1024 }); } // urlBuffer has that much already
   catch (e) { throw new Error('This file is not a readable .parquet. It may be damaged, or cut off in the download'); }
   const { info, have } = outingInfo(md);
-  const read = async (names) => {
-    const cols = Object.fromEntries(names.filter((c) => have.has(c)).map((c) => [c, new Array(Number(md.num_rows))]));
+  // types: { column: Float32Array or Float64Array } to read those columns straight into
+  // typed arrays (empty values as NaN); the others become plain arrays (empty: null).
+  const read = async (names, types = {}) => {
+    const rows = Number(md.num_rows);
+    const cols = Object.fromEntries(names.filter((c) => have.has(c)).map((c) => [c, types[c] ? new types[c](rows) : new Array(rows)]));
     try {
       await parquetRead({ file, metadata: md, columns: Object.keys(cols), parsers: TS, onChunk: ({ columnName, columnData, rowStart }) => {
         const out = cols[columnName];
-        for (let i = 0; i < columnData.length; i++) out[rowStart + i] = columnData[i];
+        if (types[columnName]) for (let i = 0; i < columnData.length; i++) { const v = columnData[i]; out[rowStart + i] = v == null ? NaN : v; }
+        else for (let i = 0; i < columnData.length; i++) out[rowStart + i] = columnData[i];
       } });
     } catch (e) { throw new Error('This strokerate outing could not be read. Part of the file may be damaged'); }
     return cols;
@@ -242,17 +246,25 @@ export async function parquetOutingReader(file) {
       return fixes;
     },
     async motion() {
-      const c = await read(['time', 'interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz']);
-      const n = c.time.length, keep = [];
-      // rows of motion samples (not a GPS fix on a row of its own), with time going forward
-      let last = -Infinity;
-      for (let i = 0; i < n; i++) {
-        if (c.gx[i] == null && c.ax?.[i] == null && c.interval_ms?.[i] == null) continue;
-        const t = c.time[i];
-        if (Number.isFinite(t) && t >= last) { keep.push(i); last = t; }
+      const F = Float32Array;
+      const c = await read(['time', 'interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz'], { time: Float64Array, interval_ms: F, ax: F, ay: F, az: F, gx: F, gy: F, gz: F });
+      const rows = c.time.length, none = new F(rows).fill(NaN);
+      const out = { t: c.time, lx: c.ax || none, ly: c.ay || none, lz: c.az || none, gx: c.gx, gy: c.gy, gz: c.gz };
+      const iv = c.interval_ms || none;
+      // keep the rows of motion samples (not a GPS fix on a row of its own), with time
+      // going forward, moving them up in place
+      let n = 0, last = -Infinity;
+      for (let i = 0; i < rows; i++) {
+        if (Number.isNaN(out.gx[i]) && Number.isNaN(out.lx[i]) && Number.isNaN(iv[i])) continue;
+        const t = out.t[i];
+        if (!Number.isFinite(t) || t < last) continue;
+        last = t;
+        if (n !== i) for (const k in out) out[k][n] = out[k][i];
+        n++;
       }
-      const pick = (a, T = Float32Array) => (a ? T.from(keep, (i) => (a[i] == null ? NaN : a[i])) : new T(keep.length).fill(NaN));
-      return { n: keep.length, t: pick(c.time, Float64Array), lx: pick(c.ax), ly: pick(c.ay), lz: pick(c.az), gx: pick(c.gx), gy: pick(c.gy), gz: pick(c.gz) };
+      // each its own copy (also of `none`), of just the rows kept: it goes to another thread whole
+      for (const k in out) out[k] = out[k].slice(0, n);
+      return { n, ...out };
     },
   };
 }

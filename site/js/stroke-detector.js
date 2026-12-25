@@ -69,7 +69,8 @@ export class StrokeDetector {
     this.g = null;             // gravity estimate [x, y, z]
     this.f1 = null;            // horizontal acceleration, first low-pass stage
     this.f2 = null;            // second low-pass stage
-    this.buf = [];             // recent smoothed horizontal acceleration [t, x, y, z]
+    this.buf = [];             // recent smoothed horizontal acceleration [t, x, y, z], from bufStart on
+    this.bufStart = 0;
     this.axis = null;          // unit fore-aft axis
     this.axisAt = 0;
     this.base = 0;
@@ -108,28 +109,41 @@ export class StrokeDetector {
     }
     const dt = this.last === null ? 0 : Math.min(0.2, Math.max(0, (s.t - this.last) / 1000));
     this.last = s.t;
+    // Written out per axis, without new arrays: it runs for every sample, and on a
+    // phone /dash replays a whole outing (hundreds of thousands of samples) at once.
+    const P = this.p;
     const hasLinear = s.lx !== undefined && s.lx !== null && Number.isFinite(s.lx);
-    const gNow = hasLinear ? [s.ax - s.lx, s.ay - s.ly, s.az - s.lz] : [s.ax, s.ay, s.az];
-    if (this.g === null) { this.g = gNow; return null; }
-    this.g = this.g.map((v, i) => ema(v, gNow[i], dt, this.p.TAU_GRAVITY));
+    const n0 = hasLinear ? s.ax - s.lx : s.ax, n1 = hasLinear ? s.ay - s.ly : s.ay, n2 = hasLinear ? s.az - s.lz : s.az;
+    if (this.g === null) { this.g = [n0, n1, n2]; return null; }
+    const g = this.g;
+    g[0] = ema(g[0], n0, dt, P.TAU_GRAVITY); g[1] = ema(g[1], n1, dt, P.TAU_GRAVITY); g[2] = ema(g[2], n2, dt, P.TAU_GRAVITY);
     // the phone tilting (picked up, knocked, remounted) moves the gravity
     // direction quickly; strokes around that are the hand, not the boat
-    this.gSlow = this.gSlow ? this.gSlow.map((v, i) => ema(v, this.g[i], dt, 5)) : this.g.slice();
-    const cos = (this.g[0] * this.gSlow[0] + this.g[1] * this.gSlow[1] + this.g[2] * this.gSlow[2]) / ((Math.hypot(...this.g) * Math.hypot(...this.gSlow)) || 1);
-    if (cos < Math.cos(this.p.MAX_TILT * Math.PI / 180)) this.handledUntil = s.t + 3000;
+    const gs = this.gSlow;
+    if (gs) { gs[0] = ema(gs[0], g[0], dt, 5); gs[1] = ema(gs[1], g[1], dt, 5); gs[2] = ema(gs[2], g[2], dt, 5); }
+    else this.gSlow = g.slice();
+    const sl = this.gSlow;
+    const gn = Math.hypot(g[0], g[1], g[2]);
+    const cos = (g[0] * sl[0] + g[1] * sl[1] + g[2] * sl[2]) / ((gn * Math.hypot(sl[0], sl[1], sl[2])) || 1);
+    if (cos < Math.cos(P.MAX_TILT * Math.PI / 180)) this.handledUntil = s.t + 3000;
 
     // acceleration without gravity, then without its vertical part
-    let a = hasLinear ? [s.lx, s.ly, s.lz] : [s.ax - this.g[0], s.ay - this.g[1], s.az - this.g[2]];
-    const gn = Math.hypot(...this.g) || 1;
-    const down = this.g.map((v) => v / gn);
-    const vert = a[0] * down[0] + a[1] * down[1] + a[2] * down[2];
-    a = a.map((v, i) => v - vert * down[i]);
+    let a0 = hasLinear ? s.lx : s.ax - g[0], a1 = hasLinear ? s.ly : s.ay - g[1], a2 = hasLinear ? s.lz : s.az - g[2];
+    const gd = gn || 1;
+    const d0 = g[0] / gd, d1 = g[1] / gd, d2 = g[2] / gd;
+    const vert = a0 * d0 + a1 * d1 + a2 * d2;
+    a0 = a0 - vert * d0; a1 = a1 - vert * d1; a2 = a2 - vert * d2;
 
-    this.f1 = this.f1 ? this.f1.map((v, i) => ema(v, a[i], dt, this.p.TAU_SMOOTH)) : a;
-    this.f2 = this.f2 ? this.f2.map((v, i) => ema(v, this.f1[i], dt, this.p.TAU_SMOOTH)) : this.f1;
+    const f1 = this.f1, f2 = this.f2;
+    if (f1) { f1[0] = ema(f1[0], a0, dt, P.TAU_SMOOTH); f1[1] = ema(f1[1], a1, dt, P.TAU_SMOOTH); f1[2] = ema(f1[2], a2, dt, P.TAU_SMOOTH); }
+    else this.f1 = [a0, a1, a2];
+    if (f2) { f2[0] = ema(f2[0], this.f1[0], dt, P.TAU_SMOOTH); f2[1] = ema(f2[1], this.f1[1], dt, P.TAU_SMOOTH); f2[2] = ema(f2[2], this.f1[2], dt, P.TAU_SMOOTH); }
+    else this.f2 = this.f1.slice();
     const f = this.f2;
+    // the last AXIS_WINDOW of it, from bufStart on (cheaper than shifting the array each time)
     this.buf.push([s.t, f[0], f[1], f[2]]);
-    while (this.buf.length && this.buf[0][0] < s.t - this.p.AXIS_WINDOW) this.buf.shift();
+    while (this.bufStart < this.buf.length && this.buf[this.bufStart][0] < s.t - P.AXIS_WINDOW) this.bufStart++;
+    if (this.bufStart > 4096) { this.buf = this.buf.slice(this.bufStart); this.bufStart = 0; }
     if (!this.axis || s.t - this.axisAt > 1000) this.findAxis(s.t);
     if (!this.axis) return null;
 
@@ -206,19 +220,24 @@ export class StrokeDetector {
 
   // Principal axis of the horizontal acceleration (power iteration on 3x3 covariance).
   findAxis(now) {
-    if (this.buf.length < 60) return;
+    const buf = this.buf, b0 = this.bufStart, n = buf.length - b0;
+    if (n < 60) return;
     this.axisAt = now;
-    const n = this.buf.length;
-    const m = [0, 0, 0];
-    for (const r of this.buf) for (let i = 0; i < 3; i++) m[i] += r[i + 1] / n;
-    const c = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-    for (const r of this.buf) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) c[i][j] += (r[i + 1] - m[i]) * (r[j + 1] - m[j]) / n;
+    let m0 = 0, m1 = 0, m2 = 0;
+    for (let k = b0; k < buf.length; k++) { const r = buf[k]; m0 += r[1] / n; m1 += r[2] / n; m2 += r[3] / n; }
+    let c00 = 0, c01 = 0, c02 = 0, c10 = 0, c11 = 0, c12 = 0, c20 = 0, c21 = 0, c22 = 0;
+    for (let k = b0; k < buf.length; k++) {
+      const r = buf[k], x = r[1] - m0, y = r[2] - m1, z = r[3] - m2;
+      c00 += x * x / n; c01 += x * y / n; c02 += x * z / n;
+      c10 += y * x / n; c11 += y * y / n; c12 += y * z / n;
+      c20 += z * x / n; c21 += z * y / n; c22 += z * z / n;
+    }
     let v = this.axis ? this.axis.slice() : [1, 0.5, 0.25];
     for (let it = 0; it < 30; it++) {
-      const w = [0, 1, 2].map((i) => c[i][0] * v[0] + c[i][1] * v[1] + c[i][2] * v[2]);
-      const len = Math.hypot(...w);
+      const w0 = c00 * v[0] + c01 * v[1] + c02 * v[2], w1 = c10 * v[0] + c11 * v[1] + c12 * v[2], w2 = c20 * v[0] + c21 * v[1] + c22 * v[2];
+      const len = Math.hypot(w0, w1, w2);
       if (!len) return;
-      v = w.map((x) => x / len);
+      v = [w0 / len, w1 / len, w2 / len];
     }
     // keep the axis pointing the same way as before so forward stays forward
     if (this.axis && v[0] * this.axis[0] + v[1] * this.axis[1] + v[2] * this.axis[2] < 0) v = v.map((x) => -x);

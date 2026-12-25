@@ -32,8 +32,14 @@ export const tick = () => new Promise((r) => setTimeout(r, 30));
 export async function openFile(list, opts = {}) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
   if (!f) { toast('That is not an outing .parquet. Open one downloaded from this dashboard.'); return; }
+  // Read whole, once, into memory: a file picked from a phone's storage can be slow
+  // to read in parts (each part may read the file again from its start).
+  status('Reading…'); await tick();
+  let mem;
+  try { mem = new File([await f.arrayBuffer()], f.name, { type: f.type, lastModified: f.lastModified }); }
+  catch (e) { toast('Could not read that file: ' + e.message, 8000); return; }
   const { blobBuffer } = await import('../js/parquet.js');
-  return openParquet(blobBuffer(f), f.name, opts, f);
+  return openParquet(blobBuffer(mem), mem.name, opts, mem);
 }
 
 // An outing .parquet, in this browser (blobBuffer, with the File) or on a server
@@ -92,7 +98,7 @@ async function loadReader(reader, files, opts = {}) {
     const url = location.pathname + (opts.query || '') + location.hash;
     if (opts.fromAddress) history.replaceState(null, '', url); else history.pushState(null, '', url);
     showGps(outing, reader.span);
-    status('Reading the strokes…');
+    status('Detecting strokes…');
     // read and run in the background (detect.js), so the map draws and moves meanwhile
     const { motion, run, phases } = await runStrokes(reader.src);
     if (n !== navSeq || S.outing !== outing) return false;
