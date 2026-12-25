@@ -9,7 +9,7 @@ import { EXAMPLE_LINE, EXAMPLE_URL, addressKey, exampleThere, keptLine, keptTitl
 import { boatOf, boatText } from '../js/boats.js';
 import { when } from '../js/format.js';
 import { publishedSource } from '../js/publish.js';
-import { outingFiles } from '../js/recorder.js';
+import { outingFiles, outingParquet } from '../js/recorder.js';
 import { firstRun, runComparison } from './run.js';
 import { buildPlots, renderSummary } from './plots.js';
 import { seek, setPlay } from './playback.js';
@@ -79,8 +79,15 @@ const failed = (e) => { console.error(e); toast('Could not open that: ' + e.mess
 async function openRecorded(x, opts = {}) {
   try {
     status('Reading…');
-    const reader = await csvOutingReader(await outingFiles(x));
-    await openReader(reader, reader.src, { ...opts, key: x.id, query: '?outing=' + encodeURIComponent(x.id) });
+    const where = { ...opts, key: x.id, query: '?outing=' + encodeURIComponent(x.id) };
+    // an ended outing is kept as one .parquet (recorder.js compactOuting): read in parts
+    const pq = await outingParquet(x);
+    if (pq) {
+      const { blobBuffer, parquetOutingReader } = await import('../js/parquet.js');
+      return await openReader(await parquetOutingReader(blobBuffer(pq)), { blob: pq }, where);
+    }
+    const reader = await csvOutingReader(await outingFiles(x)); // still in its recording pieces
+    await openReader(reader, reader.src, where);
   } catch (e) { failed(e); }
 }
 export async function openFile(list, opts = {}) {

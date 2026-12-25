@@ -4,7 +4,7 @@ export const C = { fg: '#eaff00', old: '#ff8a1f', ref: '#f4f7e0', raw: '#5d6440'
 
 // Settings this browser remembers. Never throws: where storage is blocked the
 // dashboard still works, it only forgets. Strings are stored as they are.
-export const KEYS = { table: 'strokerate-dash-table', orient: 'strokerate-dash-orient', sizes: 'strokerate-dash-sizes', panels: 'strokerate-dash-panels', cycle: 'strokerate-dash-cycle' };
+export const KEYS = { table: 'strokerate-dash-table', orient: 'strokerate-dash-orient', sizes: 'strokerate-dash-sizes', panels: 'strokerate-dash-panels', cycle: 'strokerate-dash-cycle', follow: 'strokerate-dash-follow' };
 export function stored(key, fallback) {
   let raw = null;
   try { raw = localStorage.getItem(key); } catch (e) {}
@@ -28,6 +28,7 @@ export const S = {
   speed: null,                             // the app's speed, split and distance, replayed (replaySpeed)
   // playback
   play: false, pace: 4, at: 0,   // playhead, ms from start
+  follow: stored(KEYS.follow, false), // the timeline, map and tables move along to keep the playhead in sight (the Follow button)
   // the view
   table: 'strokes',              // raw | strokes | pieces
   ovView: null,                  // timeline zoom [from, to] s, or null for the whole outing

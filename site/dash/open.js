@@ -4,7 +4,7 @@ import { fileId, keepOpened, getFile, forgetFile, getPublished, listPublished, a
 import { csvOutingReader, parseMeta, replaySpeed } from './outing.js';
 import { EXAMPLE_LINE, EXAMPLE_URL, addressKey, exampleThere, keptLine, keptRest, keptTitle, outingsHere, recLine, recRest } from './outing-list.js';
 import { when } from '../js/format.js';
-import { outingFiles, deleteOuting, addAvgSplits } from '../js/recorder.js';
+import { outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings, outingParquet, converting, onConverting, needsConverting, CONVERTING } from '../js/recorder.js';
 import { refreshStrokes, runStrokes } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
@@ -203,12 +203,16 @@ export function showMeta() {
 
 // The boat menu under the boat button: the grid, as at Start.
 export function setBoatMenu(open) {
-  const m = $('boat-menu'), chip = $('boat');
-  m.hidden = !open; if (chip) chip.setAttribute('aria-expanded', String(open));
+  const m = $('boat-menu'), chip = $('boat'), W = document.documentElement.clientWidth;
+  m.style.left = '0px'; m.hidden = !open; if (chip) chip.setAttribute('aria-expanded', String(open));
   if (!open) return;
   m.textContent = '';
   const h = document.createElement('h3'); h.textContent = 'Which boat was it?';
   m.append(h, boatGrid(S.outing.meta.boat, (c) => { setBoatMenu(false); changeBoat(c); }));
+  // like every menu here: its left edge under its button, moved left only as far as it takes to stay on screen
+  // (worked out before it is placed: a menu past the edge would widen the page on a phone)
+  const box = m.offsetParent.getBoundingClientRect(), room = W - 8 - box.left - m.offsetWidth;
+  m.style.left = Math.min(chip ? chip.offsetLeft : 0, room) + 'px';
 }
 // A boat changed here sticks for this outing in this browser (boats.js), also
 // in its downloads. A copy published before keeps its own boat.
@@ -261,15 +265,29 @@ const chipLine = (key, x, rest, published) => {
   sp.append(tools.boat({ key, code: x.boat, published, changed: renderHome }), ' ', rest);
   return sp;
 };
+// while an ended outing's recording pieces become one .parquet (compactOuting), lists say so
+onConverting(() => { if (!$('empty').hidden) renderHome(); });
 async function openDevice(x, opts = {}) {
   setPlay(false);
   const n = navSeq;
   status('Reading…');
   try {
-    const files = await outingFiles(x);
+    const where = { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id };
+    // an ended outing becomes one .parquet (see compactOuting): slow once, then
+    // opened like a picked file, the GPS first
+    if (await needsConverting(x).catch(() => false)) { status(CONVERTING); await tick(); }
+    try { await compactOuting(x); } catch (e) { console.error(e); }
+    status('Reading…');
+    const pq = await outingParquet(x);
+    if (n !== navSeq) return;
+    if (pq) {
+      const { blobBuffer } = await import('../js/parquet.js');
+      return openParquet(blobBuffer(pq), pq.name || 'outing.parquet', where);
+    }
+    const files = await outingFiles(x); // still being recorded, or could not be converted
     const reader = await csvOutingReader(files);
     if (n !== navSeq) return;
-    loadReader(reader, files, { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id });
+    loadReader(reader, files, where);
   } catch (e) {
     console.error(e);
     toast('Could not open that: ' + e.message, 8000);
@@ -291,6 +309,8 @@ async function renderHome() {
   if (rec.some((x) => x.endedAt && !('avg_split_s' in x)) || kept.some((x) => !('split_s' in x))) {
     Promise.all([addAvgSplits().catch(() => false), addFileSplits().catch(() => false)]).then(([a, b]) => { if ((a || b) && !$('empty').hidden) renderHome(); });
   }
+  // ended outings: turn their 2-second recording pieces into one .parquet, so they open fast
+  compactOutings().catch(() => {});
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();
   let pubs = [];
@@ -327,7 +347,7 @@ async function renderHome() {
   };
   for (const x0 of rec) {
     const x = { ...x0, boat: boatOf(x0.id, x0.boat) };
-    row(when(new Date(x.startedAt)), chipLine(x.id, x, recRest(x), pubOf.has(x.id)), () => openDevice(x), thanksText(pubOf.get(x.id)),
+    row(when(new Date(x.startedAt)), chipLine(x.id, x, recRest(x), pubOf.has(x.id)), () => openDevice(x), [converting.has(x.id) ? CONVERTING : '', thanksText(pubOf.get(x.id))].filter(Boolean).join(' · '),
       icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: recLine(x) }, remove: () => deleteOuting(x.id) }));
   }
   for (const x0 of kept) {

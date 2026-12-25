@@ -59,12 +59,12 @@ export function renderRower() {
     tb.append(tr);
   }
   renderStrokeTable();
-  nowRow = null; rawKey = ''; renderTables();
+  nowRow = null; rawKey = ''; shown = false; renderTables();
 }
 
 // Tables, next to the map: raw sensor data around the playhead, one row per
 // stroke, and every 500 m. Only the table on show is kept up to date.
-let nowRow = null, rawKey = '';
+let nowRow = null, rawKey = '', shown = false; // shown: the playhead's row was brought into view since the table was (re)built
 export function setTable(t, quiet) {
   if (!['raw', 'strokes', 'pieces'].includes(t)) return;
   S.table = t;
@@ -72,7 +72,7 @@ export function setTable(t, quiet) {
   for (const w of document.querySelectorAll('#tables-card .table-wrap')) w.hidden = w.dataset.t !== t;
   $('table-hint').hidden = t === 'raw';
   if (!quiet) store(KEYS.table, t);
-  nowRow = null; rawKey = ''; renderTables();
+  nowRow = null; rawKey = ''; shown = false; renderTables();
 }
 const tablesShown = () => S.run && !$('tables-card').hidden && !$('tab-outing').hidden;
 const cell = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
@@ -148,7 +148,8 @@ export function renderTables() {
   const tr = tb.rows[k] || null;
   if (tr === nowRow) return;
   nowRow?.classList.remove('now'); nowRow = tr;
-  if (tr) { tr.classList.add('now'); scrollRowIntoView(tr, false); }
+  // kept in view with Follow on; with it off only once, when the table is shown
+  if (tr) { tr.classList.add('now'); if (S.follow || !shown) scrollRowIntoView(tr, false); shown = true; }
 }
 
 // the middle of the outing tab: the map or every 500 m
@@ -156,5 +157,5 @@ for (const b of document.querySelectorAll('#view button')) b.addEventListener('c
   for (const x of document.querySelectorAll('#view button')) x.setAttribute('aria-pressed', String(x === b));
   $('map-wrap').hidden = b.dataset.v !== 'map';
   $('tables-card').hidden = b.dataset.v !== 'tables';
-  nowRow = null; renderTables();
+  nowRow = null; shown = false; renderTables();
 });

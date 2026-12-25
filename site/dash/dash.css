@@ -81,7 +81,7 @@ header svg { width: 16px; height: 16px; flex: none; }
 #publish.on::after { content: ""; position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--bg); }
 .summary { margin-left: auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
 #open { display: flex; align-items: center; gap: 6px; background: none; border-color: transparent; padding: 6px 8px; font: 600 17px var(--ui); white-space: nowrap; }
-#open:hover { border-color: var(--line); background: var(--panel); }
+#open:hover, #open[aria-expanded="true"] { border-color: var(--line); background: var(--panel); } /* every menu button looks pressed while its menu is open */
 #meta b { font-weight: 600; }
 #meta:empty::before { content: "Open outing…"; color: var(--fg); }
 #stats { display: flex; gap: 4px 20px; flex-wrap: wrap; padding-left: 16px; border-left: 1px solid var(--line); }
@@ -106,10 +106,12 @@ header.stacked.short #stats .short { display: inline; }
 header.stacked .dd { margin-top: 2px; }
 header.stacked .summary { display: grid; grid-template-columns: max-content 1fr; justify-content: start; align-items: center; gap: 0 8px; }
 header.stacked #open { margin-left: -8px; }
+header.stacked #open-menu { left: -8px; } /* left edge under the button, which pulls itself 8 px left (as the strokerate.app menu) */
 header.stacked .save { justify-self: start; }
 header.stacked #stats { grid-column: 1 / -1; grid-row: 2; border-left: 0; padding-left: 0; gap: 2px 16px; }
 button.icon { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--dim); background: none; border-color: transparent; }
-button.icon:hover { color: var(--fg); border-color: var(--line); }
+button.icon:hover, button.icon[aria-expanded="true"] { color: var(--fg); border-color: var(--line); }
+button.icon[aria-expanded="true"] { background: var(--panel); }
 button.icon svg { width: 19px; height: 19px; }
 #status { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: var(--z-toast); max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--fg); font-size: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); transition: opacity .4s; }
 #status.out { opacity: 0; }
@@ -151,7 +153,7 @@ button.tool.armed { width: auto; padding: 5px 12px; color: #ff6b6b; border-color
 /* an outing's boat: a button on its row and in the top bar, opening the boat grid */
 .boat-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px 1px 7px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--fg); font-weight: 600; font-size: inherit; line-height: 1.35; cursor: pointer; }
 .boat-chip svg { width: 12px; height: 12px; color: var(--dim); }
-.boat-chip:hover { background: var(--panel); }
+.boat-chip:hover, .boat-chip[aria-expanded="true"] { background: var(--panel); }
 .outings-list .pop:has(.boat-grid) { left: 0; right: auto; width: min(340px, 100%); min-width: 0; }
 .boat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px; }
 .outings-list .pop .boat-grid button, .menu .boat-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border: 1px solid var(--line); text-align: center; }
@@ -219,9 +221,14 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-play .player { display: flex; flex-direction: column; gap: 10px; }
 .c-play .transport button, .c-play .transport select { padding-inline: 10px; flex: 1 1 auto; }
 .c-play .transport button { white-space: nowrap; }
-.c-play .keys { display: flex; flex-direction: column; gap: 3px; margin-top: -4px; color: var(--dim); font-size: 12px; } /* the playback keys, under the slider (not on touch screens) */
+.c-play .keys { display: block; line-height: 1.9; margin-top: -4px; color: var(--dim); font-size: 12px; } /* the playback keys, under the slider (not on touch screens) */
+.c-play .keys i { font-style: normal; white-space: nowrap; } /* a key never ends a line apart from what it does */
+.c-play .keys > span + span::before { content: " · "; } /* the hints run on as one line, wrapping only between hints */
 .c-play .transport #play { flex: 1.4 1 auto; }
 .c-over { min-width: 0; }
+/* the overview strip under the timeline (strip.js): the whole outing, the box = what the timeline shows */
+#ov-strip { display: block; width: 100%; height: 30px; margin-top: 2px; touch-action: pan-y; flex: none; }
+#dash.loading #ov-strip { visibility: hidden; }
 /* the timeline's legend and readout: rate by the left axis, split by the right; click to hide a line */
 /* every part a fixed width, so a new number never moves the line break (the page would jump) */
 .ov-read { display: flex; flex-wrap: wrap; column-gap: 12px; justify-content: space-between; padding: 2px 52px 0 44px; }
@@ -288,6 +295,22 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #000; }
 .transport { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .transport #play { width: 74px; }
+/* Follow: on keeps the playhead in sight (playback.js setFollow) */
+#follow { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#follow svg { width: 14px; height: 14px; flex: none; }
+.player { container-type: inline-size; }
+/* speed and Follow stay together: when the row is too narrow for all five, they wrap as a pair onto a second row */
+.transport .t2 { display: flex; gap: 6px; flex: 1 1 auto; }
+.transport .t2 > * { flex: 1 1 auto; }
+#pace { min-width: max-content; } /* never cut "60×": a native menu's arrow can be wide (Windows) */
+@container (max-width: 459.98px) { /* narrow (phones, the side panel): Follow as its icon only */
+  .c-play .transport { gap: 6px 4px; } .c-play .transport .t2 { gap: 4px; }
+  .c-play .transport > button, .c-play .transport .t2 > * { padding-inline: 8px; }
+  .c-play .transport #follow { flex: 0 0 38px; padding-inline: 0; }
+  #follow .lbl { display: none; } #follow svg { width: 16px; height: 16px; }
+}
+.c-play .transport.wrapped #follow { flex: 1 1 auto; padding-inline: 8px; } .c-play .transport.wrapped #follow .lbl { display: inline; }
+#follow[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); background: rgba(234, 255, 0, .1); }
 
 table.sum { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.sum th, table.sum td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--line); }
@@ -381,6 +404,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 .u-legend .u-marker { width: 18px; height: 0; margin-right: 6px; vertical-align: middle; background: none !important; border-width: 2px 0 0 0 !important; } /* a short line like the series, not uPlot's box */
 .u-select { background: rgba(234, 255, 0, .12); }
 #ov-reset { padding: 3px 10px; font-size: 12px; margin-left: 10px; }
+#ov-reset.off { visibility: hidden; } /* keeps its room: the card mustn't change height on zoom (the page would jump) */
 .touch { display: none; }
 @media (hover: none) { .mouse, .c-play .keys { display: none; } .touch { display: inline; } }
 #params { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); column-gap: 18px; }
