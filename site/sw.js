@@ -97,6 +97,10 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // Part of a file (/dash reads an outing .parquet in parts): straight from the
+  // network. The cache can't keep parts, and refreshing it would fetch each part twice.
+  if (req.headers.has('range')) return;
+
   if (new URL(req.url).origin === location.origin) {
     // Our own files: cache first, refreshed in the background.
     const fresh = fetchAndCache(req).catch(() => undefined);
