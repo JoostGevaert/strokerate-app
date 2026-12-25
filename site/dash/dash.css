@@ -299,13 +299,17 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 #follow { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 #follow svg { width: 14px; height: 14px; flex: none; }
 .player { container-type: inline-size; }
-@container (max-width: 459.98px) { /* narrow (phones, the side panel): one row, Follow as its icon only */
-  .c-play .transport { flex-wrap: nowrap; }
-  .c-play .transport > * { min-width: 0; padding-inline: 6px; }
+/* speed and Follow stay together: when the row is too narrow for all five, they wrap as a pair onto a second row */
+.transport .t2 { display: flex; gap: 6px; flex: 1 1 auto; }
+.transport .t2 > * { flex: 1 1 auto; }
+#pace { min-width: max-content; } /* never cut "60×": a native menu's arrow can be wide (Windows) */
+@container (max-width: 459.98px) { /* narrow (phones, the side panel): Follow as its icon only */
+  .c-play .transport { gap: 6px 4px; } .c-play .transport .t2 { gap: 4px; }
+  .c-play .transport > button, .c-play .transport .t2 > * { padding-inline: 8px; }
   .c-play .transport #follow { flex: 0 0 38px; padding-inline: 0; }
-  .c-play .transport #pace { flex: 0 0 auto; min-width: max-content; } /* never cut "60×": a native menu's arrow can be wide (Windows) */
   #follow .lbl { display: none; } #follow svg { width: 16px; height: 16px; }
 }
+.c-play .transport.wrapped #follow { flex: 1 1 auto; padding-inline: 8px; } .c-play .transport.wrapped #follow .lbl { display: inline; }
 #follow[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); background: rgba(234, 255, 0, .1); }
 
 table.sum { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

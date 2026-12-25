@@ -55,6 +55,9 @@ $('fwd').addEventListener('click', () => seek(S.at + 10000));
 $('pace').addEventListener('change', () => { S.pace = +$('pace').value; });
 $('follow').addEventListener('click', () => setFollow(!S.follow));
 setFollow(S.follow, true);
+// speed and Follow on a row of their own (too narrow for all five): room for Follow's label again
+{ const tr = document.querySelector('.transport'), t2 = tr.querySelector('.t2');
+  new ResizeObserver(() => { tr.classList.remove('wrapped'); tr.classList.toggle('wrapped', t2.offsetTop > $('play').offsetTop + 4); }).observe(tr); } // measured without the label, so it can't hold itself on the second row
 $('scrub').addEventListener('input', () => seek(+$('scrub').value * 1000));
 new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
 for (const id of ['overview', 'cycle', 'map']) ro.observe($(id));
