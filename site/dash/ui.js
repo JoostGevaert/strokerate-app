@@ -8,7 +8,7 @@ export function setMenu(open) {
   if (open) { $('sd-link').href = strokeDetectorLink(); $('sd-what').textContent = sdWhat(Boolean(S.outing)); }
 }
 // what the menu says /stroke-detector is for: "this outing" only while one is open
-export const sdWhat = (open) => 'Stroke detector: tune detection on ' + (open ? 'this outing' : 'any outing');
+export const sdWhat = (open) => 'Tune stroke detection on ' + (open ? 'this outing' : 'any outing');
 // /stroke-detector with the outing that is open here, at the playhead (s)
 export function strokeDetectorLink() {
   const q = new URLSearchParams(location.search);
