@@ -3,7 +3,8 @@ name: Deploy site to GitHub Pages
 # The site is main's site/ folder. Every open pull request from this repository
 # is also published beside it, at strokerate.app/pr/<number>/, so a change (a new
 # stroke detector, say) can be tried on real outings before it is merged: same
-# address, so the outings kept in your browser and published links work there too.
+# address, so published links work there too, and a preview gets its own copy of
+# the outings kept in your browser (tools/preview-guard.js): it can't change the real ones.
 # Pull requests from forks are left out: their code would run on strokerate.app.
 # pull_request_target runs this file as it is on main, and the pull requests'
 # files are only copied, never run, here.
@@ -57,9 +58,11 @@ jobs:
             rm -f "_site/pr/$n/CNAME"
             # no offline cache for a preview: requests go to the network as they are
             echo '// Preview of a pull request: no offline cache.' > "_site/pr/$n/sw.js"
-            # say on every page that this is a preview, and keep search engines out
+            # its own copy of the outings kept in this browser (main's tools/preview-guard.js, loaded first),
+            # a tag on every page saying it is a preview, and no search engines
+            sed "s/__PR__/$n/g" tools/preview-guard.js > "_site/pr/$n/preview-guard.js"
             find "_site/pr/$n" -name '*.html' -exec sed -i \
-              -e "s|<head>|<head><meta name=\"robots\" content=\"noindex\">|" \
+              -e "s|<head>|<head><script src=\"/pr/$n/preview-guard.js\"></script><meta name=\"robots\" content=\"noindex\">|" \
               -e "s|</body>|<a href=\"https://github.com/$REPO/pull/$n\" style=\"position:fixed;left:8px;bottom:8px;z-index:99999;padding:4px 10px;border-radius:999px;background:#ff3b6b;color:#fff;font:600 13px/1.4 system-ui,sans-serif;text-decoration:none\">Preview of PR $n</a></body>|" {} +
             echo "preview: /pr/$n/"
           done < prs.txt
