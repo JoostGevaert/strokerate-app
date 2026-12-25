@@ -81,7 +81,7 @@ header svg { width: 16px; height: 16px; flex: none; }
 #publish.on::after { content: ""; position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--bg); }
 .summary { margin-left: auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-width: 0; }
 #open { display: flex; align-items: center; gap: 6px; background: none; border-color: transparent; padding: 6px 8px; font: 600 17px var(--ui); white-space: nowrap; }
-#open:hover { border-color: var(--line); background: var(--panel); }
+#open:hover, #open[aria-expanded="true"] { border-color: var(--line); background: var(--panel); } /* every menu button looks pressed while its menu is open */
 #meta b { font-weight: 600; }
 #meta:empty::before { content: "Open outing…"; color: var(--fg); }
 #stats { display: flex; gap: 4px 20px; flex-wrap: wrap; padding-left: 16px; border-left: 1px solid var(--line); }
@@ -110,7 +110,8 @@ header.stacked #open-menu { left: -8px; } /* left edge under the button, which p
 header.stacked .save { justify-self: start; }
 header.stacked #stats { grid-column: 1 / -1; grid-row: 2; border-left: 0; padding-left: 0; gap: 2px 16px; }
 button.icon { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--dim); background: none; border-color: transparent; }
-button.icon:hover { color: var(--fg); border-color: var(--line); }
+button.icon:hover, button.icon[aria-expanded="true"] { color: var(--fg); border-color: var(--line); }
+button.icon[aria-expanded="true"] { background: var(--panel); }
 button.icon svg { width: 19px; height: 19px; }
 #status { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: var(--z-toast); max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px; background: #0b0c04; border: 1px solid var(--line); color: var(--fg); font-size: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .7); transition: opacity .4s; }
 #status.out { opacity: 0; }
@@ -152,7 +153,7 @@ button.tool.armed { width: auto; padding: 5px 12px; color: #ff6b6b; border-color
 /* an outing's boat: a button on its row and in the top bar, opening the boat grid */
 .boat-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px 1px 7px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--fg); font-weight: 600; font-size: inherit; line-height: 1.35; cursor: pointer; }
 .boat-chip svg { width: 12px; height: 12px; color: var(--dim); }
-.boat-chip:hover { background: var(--panel); }
+.boat-chip:hover, .boat-chip[aria-expanded="true"] { background: var(--panel); }
 .outings-list .pop:has(.boat-grid) { left: 0; right: auto; width: min(340px, 100%); min-width: 0; }
 .boat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px; }
 .outings-list .pop .boat-grid button, .menu .boat-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border: 1px solid var(--line); text-align: center; }
