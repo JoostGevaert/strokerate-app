@@ -55,3 +55,4 @@ pre.editor:focus { border-color: var(--fg); }
 #paste-box textarea { width: 100%; box-sizing: border-box; background: #050600; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
 #paste-status, #tune-status { color: var(--dim); font-size: 12px; }
 pre#copied { max-height: 220px; overflow: auto; white-space: pre; }
+#to-dash .hl { color: var(--fg); }

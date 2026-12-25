@@ -40,7 +40,7 @@
         <button type="button" class="mi" id="open-file">Open an outing .parquet…<small>Or drop one anywhere on this page</small></button>
       </div>
     </div>
-    <a class="btn" id="to-dash" href="../dash/" hidden title="This outing on the dashboard, at the playhead">Open in dashboard</a>
+    <a class="btn" id="to-dash" href="../dash/" hidden title="This outing on the dashboard, at the playhead">View outing in <span class="hl">/dash</span></a>
   </div>
   <input id="file" type="file" accept=".parquet" hidden>
   <div id="status" role="status"></div>
@@ -76,7 +76,7 @@
     </div>
 
     <div class="card c-sum">
-      <h2>Detectors</h2>
+      <h2>Stroke detectors</h2>
       <table class="sum">
         <thead><tr><th></th><th>Strokes</th><th>m/stroke</th><th title="Share of 5 s points where the displayed rate is within 1.5 spm of the offline reference">±1.5 spm</th><th title="Share of counted strokes that fall within 0.35 s of the catch, as found afterwards with hindsight">At catch</th></tr></thead>
         <tbody id="sum"></tbody>
@@ -112,7 +112,7 @@
         <span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span>
       </div>
       <div id="compare"></div>
-      <details class="more"><summary>What the lines are</summary><p class="note">All are stroke rates in spm. <b>Your version</b> is the app's detector with the sliders on the left and the code below. <b>The app</b> is the detector the app rows with. <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p></details>
+      <details class="more"><summary>What the lines are</summary><p class="note">All are stroke rates in spm. <b>Yours</b> is the app's detector with the sliders on the left and the code below. <b>Current</b> is the detector strokerate.app rows with now. <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p></details>
     </div>
 
     <div class="card c-detail">
@@ -125,8 +125,8 @@
         <span class="hint mouse">Drag to zoom · click to move the playhead · <kbd>[</kbd> <kbd>]</kbd> previous/next stroke · click a name below the plot to show or hide that line</span><span class="hint touch">Tap to move the playhead</span>
       </div>
       <div class="legend-x">
-        <span><i class="sw" style="background:var(--fg)"></i>Your version's stroke (dot), smoothed signal and thresholds (dashed)<span id="lagnote"></span></span>
-        <span><i class="sw" style="background:#c77dff"></i>The app's stroke (tick at the bottom)</span>
+        <span><i class="sw" style="background:var(--fg)"></i>Your stroke (dot), smoothed signal and thresholds (dashed)<span id="lagnote"></span></span>
+        <span><i class="sw" style="background:#c77dff"></i>Current stroke (tick at the bottom)</span>
         <span class="older-only"><i class="sw" style="background:var(--old)"></i>Old detector's stroke (tick above it)</span>
         <span><i class="sw" style="background:#5d6440"></i>Raw fore-aft</span>
         <span><i class="sw" style="background:rgba(60,200,255,.45)"></i>Drive, catch to release (estimated)</span>

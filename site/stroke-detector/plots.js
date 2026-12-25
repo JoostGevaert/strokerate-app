@@ -41,8 +41,8 @@ export function buildPlots() {
       {},
       { label: 'Old detector (before PR 12)', stroke: C.old, width: 1, alpha: 0.35, show: S.older },
       { label: 'Reference (offline, 20 s windows)', stroke: C.ref, width: 1.5, dash: [4, 3] },
-      { label: 'Your version', stroke: C.fg, width: 1.25 },
-      { label: 'The app', stroke: C.app, width: 1.25 },
+      { label: 'Yours', stroke: C.fg, width: 1.25 },
+      { label: 'Current', stroke: C.app, width: 1.25 },
     ],
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 })],
     hooks: {
@@ -203,13 +203,13 @@ function drawStrokes(u) {
 // Your version's name in the table: what differs from the app's.
 function yours() {
   const what = [S.code === null ? '' : S.codeName ? S.codeName : 'edited code', changed().length ? `${changed().length} changed` : ''].filter(Boolean);
-  return 'Your version' + (what.length ? ` (${what.join(', ')})` : '');
+  return 'Yours' + (what.length ? ` (${what.join(', ')})` : '');
 }
 
 export function renderSummary() {
   if (!S.ref) { $('sum').textContent = ''; const tr = document.createElement('tr'); const td = cell('Comparing stroke detectors…'); td.colSpan = 5; tr.append(td); $('sum').append(tr); return; }
   const rows = [
-    ['The app', C.app, S.appScore],
+    ['Current', C.app, S.appScore],
     [yours(), C.fg, S.codeError ? null : { ...score(S.tuned, S.ref, dist()), atCatch: atCatch(S.tuned) }],
     ...(S.older ? [
       ['At the peak (PR 12)', '#7d8a00', S.base],
