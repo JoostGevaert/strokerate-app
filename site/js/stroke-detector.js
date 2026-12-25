@@ -51,9 +51,9 @@ export const PARAMETERS = {
     "MAX_TILT": { "value": 8, "min": 2, "max": 30, "step": 1, "unit": "°", "label": "Tilt", "help": "The phone may tilt this much before strokes around it are ignored." },
     "TILT_HOLD": { "value": 1, "min": 0, "max": 3, "step": 0.1, "unit": "s", "label": "Tilt lasting", "help": "How long the tilt must last; the boat pitching at a piece's start is shorter." }
   },
-  "Show the rate": {
-    "RATE_STROKES": { "value": 3, "min": 1, "max": 8, "step": 1, "unit": "strokes", "label": "Rate over", "help": "The rate shown is the average over this many strokes." },
-    "MAX_GAP": { "value": 6, "min": 2, "max": 15, "step": 0.5, "unit": "s", "label": "Maximum gap", "help": "With no stroke for this long, the rate shows --." }
+  "Show the stroke rate": {
+    "RATE_STROKES": { "value": 3, "min": 1, "max": 8, "step": 1, "unit": "strokes", "label": "Stroke rate over", "help": "The stroke rate shown is the average over this many strokes." },
+    "MAX_GAP": { "value": 6, "min": 2, "max": 15, "step": 0.5, "unit": "s", "label": "Maximum gap", "help": "With no stroke for this long, the stroke rate shows --." }
   }
 };
 for (const group of Object.values(PARAMETERS)) { for (const p of Object.values(group)) Object.freeze(p); Object.freeze(group); }
