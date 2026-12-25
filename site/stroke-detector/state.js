@@ -29,7 +29,7 @@ export const S = {
   codeError: '',              // why the edited code didn't run
   // the comparison
   app: null,                  // Current: the app's detector as it is
-  ref: null, catches: null,   // offline reference rate; catches found with hindsight
+  ref: null, catches: null,   // reference rate, worked out afterwards; catches found with hindsight
   // playback and the view
   play: false, pace: 4, at: 0, // playhead, ms from start
   win: stored('strokerate-sd-win', 30), // s shown in the acceleration plots

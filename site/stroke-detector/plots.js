@@ -39,7 +39,7 @@ export function buildPlots() {
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] } },
     series: [
       {},
-      { label: 'Reference (offline, 20 s windows)', stroke: C.ref, width: 1.5, dash: [4, 3] },
+      { label: 'Reference (rhythm per 20 s, worked out afterwards)', stroke: C.ref, width: 1.5, dash: [4, 3] },
       { label: 'Yours', stroke: C.fg, width: 1.25 },
       { label: 'Current', stroke: C.app, width: 1.25 },
     ],
