@@ -80,7 +80,7 @@ async function openReader(reader, src, { key, query, fromAddress, t = 0, file = 
   buildPlots();
   renderSummary();
   seek(Math.min(t * 1000, S.t1 - S.t0));
-  status('Comparing detectors…');
+  status('Comparing stroke detectors…');
   runComparison().then(() => { if (n === navSeq) status(''); }, (e) => { console.error(e); toast('Comparing detectors failed: ' + e.message, 8000); });
   if (file) { // a picked or dropped file stays listed with the outings here and on /dash
     const st = outingStats(run.strokes, S.speed, S.t0, S.t1);

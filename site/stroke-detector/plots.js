@@ -190,7 +190,7 @@ function drawStrokes(u) {
 }
 
 export function renderSummary() {
-  if (!S.ref) { $('sum').textContent = ''; const tr = document.createElement('tr'); const td = cell('Comparing detectors…'); td.colSpan = 5; tr.append(td); $('sum').append(tr); return; }
+  if (!S.ref) { $('sum').textContent = ''; const tr = document.createElement('tr'); const td = cell('Comparing stroke detectors…'); td.colSpan = 5; tr.append(td); $('sum').append(tr); return; }
   const rows = [
     ['These settings', C.fg, { ...score(S.tuned, S.ref, dist()), atCatch: atCatch(S.tuned) }],
     ['At the catch, defaults (the app)', '#b5c900', S.baseCatch],
