@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!-- /skeleton -->
 <title>strokerate.app</title>
-<meta name="description" content="A free, open-source rowing computer for your phone: stroke rate, split and more, offline.">
+<meta name="description" content="Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="strokerate.app">
 <meta property="og:title" content="strokerate.app">
-<meta property="og:description" content="A free, open-source rowing computer for your phone: stroke rate, split and more, offline.">
+<meta property="og:description" content="Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.">
 <meta property="og:url" content="https://strokerate.app/">
 <meta property="og:image" content="https://strokerate.app/share.png">
 <meta property="og:image:width" content="1200">
@@ -234,6 +234,36 @@ body {
   background: var(--sheet); color: var(--sheet-fg); border: 1px solid var(--sheet-accent);
   border-radius: 12px; font: 500 14px/1.4 var(--ui);
 }
+/* Install banner at the top, on phones and tablets until installed or closed. Never while recording. */
+.install-bar {
+  position: absolute; left: 0; right: 0; top: 0;
+  display: flex; align-items: center; gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 10px max(6px, env(safe-area-inset-left, 0px));
+  background: var(--sheet); color: var(--sheet-fg); border-bottom: 1px solid var(--sheet-line);
+  font: 500 15px/1.35 var(--ui); box-shadow: 0 8px 30px rgba(0, 0, 0, .5);
+}
+.install-bar[hidden], .app.recording .install-bar { display: none; }
+.install-bar img { width: 44px; height: 44px; border-radius: 10px; flex: none; }
+.install-bar p { margin: 0; flex: 1; min-width: 0; }
+.install-bar p b { display: block; font-weight: 700; }
+.ib-x { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--sheet-dim); cursor: pointer; }
+.ib-x svg { width: 22px; height: 22px; }
+.ib-go { flex: none; padding: 10px 20px; border: 0; border-radius: 999px; background: var(--fg); color: var(--bg); font: 700 16px/1 var(--ui); cursor: pointer; }
+.ib-go[hidden] { display: none; }
+.install-how { width: min(calc(100% - 32px), 440px); box-sizing: border-box; padding: 18px 18px 22px; border: 1px solid var(--sheet-line); border-radius: 22px; background: var(--sheet); color: var(--sheet-fg); font: 500 16px/1.4 var(--ui); box-shadow: 0 20px 60px rgba(0, 0, 0, .7); }
+.install-how::backdrop { background: rgba(0, 0, 0, .6); }
+.ih-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.ih-top h2 { margin: 0; font: 600 19px/1.2 var(--ui); }
+.ih-top .ib-x { margin-right: -6px; }
+.ih-app { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--sheet-line); border-radius: 16px; margin-bottom: 16px; }
+.ih-app img { width: 56px; height: 56px; border-radius: 13px; }
+.ih-app b { display: block; font-size: 17px; }
+.ih-app span { color: var(--sheet-dim); font-size: 14px; }
+.steps { margin: 0; padding-left: 24px; display: grid; gap: 14px; }
+.steps li { padding-left: 4px; line-height: 2; }
+.steps li::marker { font-weight: 700; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; margin: 0 2px; border: 1px solid var(--sheet-line); border-radius: 9px; background: rgba(255, 255, 255, .04); font-weight: 700; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+.chip svg { width: 20px; height: 20px; color: var(--fg); }
 .outings-block { display: grid; gap: 10px; }
 .sheet .outings-block h2 { margin: 0; }
 .outings:empty { display: none; }
@@ -457,6 +487,17 @@ body {
   </button>
 
   <button class="go" id="go" type="button"><span class="go-fill" id="go-fill"></span><span id="go-t">Start</span><small id="go-s">Allows motion and location</small></button>
+  <div class="install-bar" id="install-bar" role="region" aria-label="Install the app" hidden>
+    <button class="ib-x" id="install-x" type="button" aria-label="Not now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <img src="icons/icon-192.png" alt="" width="44" height="44">
+    <p id="install-text"><b>strokerate.app</b> Offline rowing computer</p>
+    <button class="ib-go" id="install-go" type="button">Install</button>
+  </div>
+  <dialog class="install-how" id="install-how" aria-labelledby="install-h">
+    <div class="ih-top"><h2 id="install-h">Install app</h2><button class="ib-x" id="install-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="ih-app"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>strokerate.app</b><span>Offline rowing computer</span></div></div>
+    <div id="install-steps"></div>
+  </dialog>
   <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
 
   <aside class="sheet" id="sheet" aria-label="Display settings" hidden>
@@ -534,7 +575,7 @@ body {
       <button class="btn" type="button" id="install">Install app</button>
       <span class="actions"><a class="btn" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a><a class="btn icon gh" href="https://github.com/JoostGevaert/strokerate-app" target="_blank" rel="noopener" title="The code on GitHub" aria-label="The code on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a></span>
     </div>
-    <p class="hint" id="hint" role="status"></p>
+    <div class="hint" id="hint" role="status"></div>
   </aside>
 </div>
 
@@ -611,29 +652,89 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
 
   // Install: the browser's own install prompt where it has one (Chrome, Edge,
   // Samsung Internet); elsewhere, the steps. Gone once it runs as the installed app,
-  // which is full screen by itself.
+  // which is full screen by itself. Two ways in: the banner at the top (phones and
+  // tablets, until it is closed) and Install app in the panel.
   let installEvt = null;
-  const inst = $('install');
-  if (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone) inst.hidden = true;
+  const inst = $('install'), bar = $('install-bar');
+  const installed = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+  const BAR_KEY = 'strokerate-install-bar', BAR_DAYS = 30; // closed: back after a month
+  const barClosed = () => { try { return Date.now() - Number(localStorage.getItem(BAR_KEY) || 0) < BAR_DAYS * 864e5; } catch (e) { return false; } };
+  const replay = window.parent !== window; // inside /dash
+  const showBar = () => { bar.hidden = installed() || barClosed() || replay || !matchMedia('(pointer: coarse)').matches; };
+  const gone = () => { inst.hidden = true; bar.hidden = true; installEvt = null; };
+  if (installed()) inst.hidden = true;
+  showBar();
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
-  addEventListener('appinstalled', () => { inst.hidden = true; installEvt = null; });
-  inst.addEventListener('click', async () => {
-    if (installEvt) {
-      installEvt.prompt();
-      const { outcome } = await installEvt.userChoice;
-      installEvt = null;
-      if (outcome === 'accepted') inst.hidden = true;
-      return;
+  addEventListener('appinstalled', gone);
+  // The steps, for browsers without an install prompt. iPhone and iPad have none
+  // at all (WebKit leaves installing to its own Share menu), so there they are
+  // drawn with the icons people look for. [text, icon] pairs.
+  const ICON = {
+    share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/>',
+    more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+    add: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
+    menu: '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+    chev: '<path d="m6 9 6 6 6-6"/>',
+    safari: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  };
+  // Each step: text, and [icon, label] for a button drawn as it looks in the browser.
+  function steps() {
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+    if (ios && /FBAN|FBAV|Instagram|LinkedInApp|Line\/|Snapchat|TikTok|GSA\//.test(ua)) // an app's own browser can't install
+      return [['This app\'s browser can\'t install apps. Tap ', ['more'], ' and pick'], [['safari', 'Open in Safari']], ['Then tap Install again.']];
+    if (ios && /CriOS|FxiOS|EdgiOS/.test(ua)) return [
+      ['Tap ', ['share'], ' in the address bar'],
+      ['Tap ', ['chev', 'View More'], ' to see all actions'],
+      ['Select ', ['add', 'Add to Home Screen']],
+    ];
+    if (ios) return [
+      ['Tap ', ['share'], ' in the address bar, or ', ['more'], ' and then ', ['share', 'Share']],
+      ['Tap ', ['chev', 'View More'], ' to see all actions'],
+      ['Select ', ['add', 'Add to Home Screen'], ' and tap Add'],
+    ];
+    if (/Android/.test(ua)) return [['Open the browser menu ', ['menu']], ['Select ', ['add', 'Install app'], ' or ', ['add', 'Add to Home screen']]];
+    return [['Use Install in the browser menu or the address bar. Not every browser can install web apps.']];
+  }
+  // The steps as a list, with the buttons drawn in.
+  function stepsList() {
+    const ol = document.createElement('ol'); ol.className = 'steps';
+    for (const parts of steps()) {
+      const li = document.createElement('li');
+      for (const p of parts) {
+        if (typeof p === 'string') { li.append(p); continue; }
+        const [icon, label] = p;
+        const k = document.createElement('span'); k.className = 'chip';
+        k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[icon] + '</svg>';
+        if (label) k.append(label); else k.setAttribute('aria-label', { share: 'Share', more: 'More', menu: 'Menu' }[icon] || icon);
+        li.append(k);
+      }
+      ol.append(li);
     }
-    const ua = navigator.userAgent, hint = $('hint');
-    hint.textContent = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document)
-      ? 'To install: tap Share (the square with an arrow up; in newer Safari it is under ⋯ next to the address bar), then Add to Home Screen. It then opens full screen, without the browser around it.'
-      : /Android/.test(ua)
-        ? 'To install: open the browser menu (⋮), then Install app or Add to Home screen.'
-        : 'To install: use Install in the browser menu or the address bar. Not every browser can install web apps.';
-    // The steps land below the button, at the bottom of the scrolling panel: on a phone
-    // they are out of sight (iPhone), so bring them into view.
-    requestAnimationFrame(() => sheet.scrollTo({ top: sheet.scrollHeight, behavior: 'smooth' }));
+    return ol;
+  }
+  // Without the browser's prompt: a card with the steps (iPhone, iPad, Firefox…)
+  const how = $('install-how');
+  function showSteps() {
+    const box = $('install-steps'); box.textContent = ''; box.append(stepsList());
+    how.showModal();
+  }
+  $('install-close').addEventListener('click', () => how.close());
+  how.addEventListener('click', (e) => { if (e.target === how) how.close(); }); // tap outside the card
+  // true: the browser's prompt ran; false: no prompt here, show the steps
+  async function install() {
+    if (!installEvt) return false;
+    const e = installEvt; installEvt = null;
+    e.prompt();
+    const { outcome } = await e.userChoice;
+    if (outcome === 'accepted') gone();
+    return true;
+  }
+  inst.addEventListener('click', async () => { if (!(await install())) showSteps(); });
+  $('install-go').addEventListener('click', async () => { if (!(await install())) showSteps(); });
+  $('install-x').addEventListener('click', () => {
+    bar.hidden = true;
+    try { localStorage.setItem(BAR_KEY, String(Date.now())); } catch (e) {}
   });
 
 })();

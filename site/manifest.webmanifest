@@ -1,7 +1,7 @@
 {
   "name": "strokerate.app",
   "short_name": "Stroke rate",
-  "description": "Free, offline rowing computer: stroke rate, split and speed on your phone.",
+  "description": "Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
