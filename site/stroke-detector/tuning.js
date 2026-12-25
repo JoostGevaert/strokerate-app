@@ -58,5 +58,5 @@ export function buildParams() {
   }
   if (!lin.isConnected) box.after(lin);
   if (!S.groups.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Your code exports no PARAMETERS, so there is nothing to tune here.'; box.append(p); }
-  $('linear').checked = S.linear;
+  $('linear').checked = !S.linear; // ticked: pretend the phone can't remove gravity
 }

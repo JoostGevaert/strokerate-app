@@ -15,7 +15,7 @@ import { parquetOutingFiles } from '../site/js/parquet.js';
 const KNOWN = {
   '1.0': ['24357a5b19f17299', '039b8ccfa790420e' /* about 4x faster, same results */],
   '1.1': ['e724f411c144b6cc'], // axis kept through rests, short tilts at a piece's start count
-  '1.2': ['664a11766b08a41a', 'a8fc3e79feb885b4' /* shorter comments */, 'b741964e908d828f' /* settings as PARAMETERS */, 'ba0e32e38c488938' /* help text */], // strokes count only while the boat moves (moving.js)
+  '1.2': ['664a11766b08a41a', 'a8fc3e79feb885b4' /* shorter comments */, 'b741964e908d828f' /* settings as PARAMETERS */, 'ba0e32e38c488938' /* help text */, 'e28513abd6c23ccb' /* help text */], // strokes count only while the boat moves (moving.js)
 };
 test('the stroke detector has a version for its current code', () => {
   // rate.js and moving.js are part of the stroke detector: they decide which catches count and the spm in the files.

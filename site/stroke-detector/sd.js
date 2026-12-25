@@ -15,7 +15,7 @@ import { width } from '../dash/plot-kit.js';
 import { sdWhat } from '../dash/ui.js';
 
 // the slider panel
-$('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); });
+$('linear').addEventListener('change', () => { S.linear = !$('linear').checked; saveParams(); retune(); });
 setupEditor();
 $('raw-toggle').addEventListener('click', () => {
   const show = $('rawplot').hidden;
