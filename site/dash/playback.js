@@ -2,7 +2,7 @@
 import { lastAtOrBefore } from './outing.js';
 import { renderDisplay } from './display.js';
 import { followOverview, renderCycle } from './plots.js';
-import { $, S } from './state.js';
+import { $, KEYS, S, store } from './state.js';
 
 export function seek(ms) {
   S.at = Math.max(0, Math.min(S.t1 - S.t0, ms));
@@ -25,6 +25,16 @@ export function placeClock() {
   const ck = $('clock'), w = ck.parentElement.clientWidth, cw = ck.offsetWidth;
   const x = 8 + Math.min(1, S.at / Math.max(1, S.t1 - S.t0)) * (w - 16); // the dot's centre (16 px thumb)
   ck.style.left = Math.max(0, Math.min(w - cw, x - cw / 2)) + 'px';
+}
+
+// Follow: the timeline, map and tables move along to keep the playhead in sight.
+// Off (the default) they stay where you put them. Turning it on catches up at once.
+export function setFollow(on, quiet) {
+  S.follow = on;
+  $('follow').setAttribute('aria-pressed', String(on));
+  if (quiet) return;
+  store(KEYS.follow, on);
+  if (on) follow();
 }
 
 let lastFrame = 0;

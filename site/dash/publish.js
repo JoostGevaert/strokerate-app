@@ -39,20 +39,20 @@ function fillMenu() {
     const b = document.createElement('button'); b.type = 'button';
     if (cls) b.className = cls;
     b.append(title);
-    if (sub) { const s = document.createElement('small'); s.textContent = sub; b.append(s); }
+    for (const t of [].concat(sub || [])) { const s = document.createElement('small'); s.textContent = t; b.append(s); } // a list: one line each
     b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
     menu.append(b);
   };
   if (!pub) {
     armed = false;
-    item('Publish as open data', WHY + '. Anonymized, public and listed in the open data catalog', () => { setPublishMenu(false); confirmPublish(true); });
+    item('Publish as open data', [WHY, 'Anonymized, public and listed in the open data catalog'], () => { setPublishMenu(false); confirmPublish(true); });
     item('Share by link', 'Anonymized and public, but only for people with the link', () => { setPublishMenu(false); confirmPublish(false); });
     return;
   }
   const h = document.createElement('h3'); h.textContent = pub.listed ? 'Published as open data' : 'Shared by link'; menu.append(h);
   if (pub.listed) { const p = document.createElement('p'); p.className = 'thanks'; p.textContent = 'Thank you: this outing helps tune stroke detection.'; menu.append(p); }
   item('Copy link', 'Opens this outing on strokerate.app/dash', () => { setPublishMenu(false); copy(shareLink(pub.id), 'Link copied'); });
-  if (!pub.listed) item('Also publish as open data', WHY + '. Lists it in the open data catalog too', () => { setPublishMenu(false); addToOpenData(); });
+  if (!pub.listed) item('Also publish as open data', [WHY, 'Lists it in the open data catalog too'], () => { setPublishMenu(false); addToOpenData(); });
   item(armed ? 'Tap again to unpublish' : 'Unpublish', 'Deletes it from strokerate.app. Copies people already downloaded stay theirs', (b) => {
     if (!armed) { armed = true; fillMenu(); return; }
     armed = false; setPublishMenu(false); unpublish();

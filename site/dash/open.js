@@ -204,12 +204,16 @@ export function showMeta() {
 
 // The boat menu under the boat button: the grid, as at Start.
 export function setBoatMenu(open) {
-  const m = $('boat-menu'), chip = $('boat');
-  m.hidden = !open; if (chip) chip.setAttribute('aria-expanded', String(open));
+  const m = $('boat-menu'), chip = $('boat'), W = document.documentElement.clientWidth;
+  m.style.left = '0px'; m.hidden = !open; if (chip) chip.setAttribute('aria-expanded', String(open));
   if (!open) return;
   m.textContent = '';
   const h = document.createElement('h3'); h.textContent = 'Which boat was it?';
   m.append(h, boatGrid(S.outing.meta.boat, (c) => { setBoatMenu(false); changeBoat(c); }));
+  // like every menu here: its left edge under its button, moved left only as far as it takes to stay on screen
+  // (worked out before it is placed: a menu past the edge would widen the page on a phone)
+  const box = m.offsetParent.getBoundingClientRect(), room = W - 8 - box.left - m.offsetWidth;
+  m.style.left = Math.min(chip ? chip.offsetLeft : 0, room) + 'px';
 }
 // A boat changed here sticks for this outing in this browser (boats.js), also
 // in its downloads. A copy published before keeps its own boat.
