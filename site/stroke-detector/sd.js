@@ -12,6 +12,7 @@ import { retune } from './run.js';
 import { $, K, S } from './state.js';
 import { buildParams, loadParams, saveParams } from './tuning.js';
 import { width } from '../dash/plot-kit.js';
+import { sdWhat } from '../dash/ui.js';
 
 // the slider panel
 $('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); });
@@ -62,7 +63,7 @@ const menus = { menu: $('menu-btn'), 'open-menu': $('open') };
 function setMenu(id, open) {
   $(id).hidden = !open; menus[id].setAttribute('aria-expanded', String(open));
   if (open && id === 'open-menu') renderList($('open-list'), () => setMenu('open-menu', false));
-  if (open && id === 'menu') $('dash-link').href = dashLink();
+  if (open && id === 'menu') { $('dash-link').href = dashLink(); $('sd-what').textContent = sdWhat(Boolean(S.outing)); }
 }
 for (const [id, btn] of Object.entries(menus)) btn.addEventListener('click', (e) => { e.stopPropagation(); for (const o of Object.keys(menus)) if (o !== id) setMenu(o, false); setMenu(id, $(id).hidden); });
 document.addEventListener('click', (e) => { for (const id of Object.keys(menus)) if (!$(id).hidden && (!$(id).contains(e.target) || e.target.closest('a'))) setMenu(id, false); });
