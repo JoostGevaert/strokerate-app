@@ -21,7 +21,7 @@ import { outingFileName } from './names.js';
 
 export const ANON_ID = 'anonymized';
 
-// The bar for open data (listed outings; Share by link has none). Kept low at
+// The bar for open data (listed outings; unlisted share links have none). Kept low at
 // first (joost, 2026-12-18): enough to keep out taps on the jetty and car rides.
 export const OPEN_DATA = { minM: 500, minSec: 180, minStrokes: 20, maxMps: 8 }; // an eight's world best is ~6.3 m/s; current and wind add a bit
 // info: { distance_m, sec, moving_s, strokes, boat }. Returns what is wrong, for people.

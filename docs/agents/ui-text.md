@@ -11,7 +11,7 @@ Mark them with `translate="no"` so browser auto-translate (Chrome, Google Transl
 ## Words
 
 - Use the terms in `GLOSSARY.md`, in UI, code, paths and file names.
-- **Publish as open data** (never "to" or "in" open data), "Published as open data" once done, and "Also publish as open data" for an outing shared by link (**Share by link**).
+- **Publish as open data** (never "to" or "in" open data), "Published as open data" once done, and "Also publish as open data" for an outing with an unlisted link. **Get unlisted share link** for the unlisted option, "Shared with an unlisted link" once done. Never "private": anyone with the link can open it.
 - American spelling: color, anonymize.
 - Tagline: "Offline rowing computer". Long form: "Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads."
 
