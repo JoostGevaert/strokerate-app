@@ -249,10 +249,20 @@ body {
 .ib-x svg { width: 22px; height: 22px; }
 .ib-go { flex: none; padding: 10px 20px; border: 0; border-radius: 999px; background: var(--fg); color: var(--bg); font: 700 16px/1 var(--ui); cursor: pointer; }
 .ib-go[hidden] { display: none; }
-.steps { margin: 2px 0 0; padding-left: 20px; display: grid; gap: 4px; }
-.install-bar .steps { margin: 0; }
-.steps .si { width: 1.25em; height: 1.25em; vertical-align: -.28em; color: var(--fg); }
-.ib-x:focus-visible, .ib-go:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.install-how { width: min(calc(100% - 32px), 440px); box-sizing: border-box; padding: 18px 18px 22px; border: 1px solid var(--sheet-line); border-radius: 22px; background: var(--sheet); color: var(--sheet-fg); font: 500 16px/1.4 var(--ui); box-shadow: 0 20px 60px rgba(0, 0, 0, .7); }
+.install-how::backdrop { background: rgba(0, 0, 0, .6); }
+.ih-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.ih-top h2 { margin: 0; font: 600 19px/1.2 var(--ui); }
+.ih-top .ib-x { margin-right: -6px; }
+.ih-app { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--sheet-line); border-radius: 16px; margin-bottom: 16px; }
+.ih-app img { width: 56px; height: 56px; border-radius: 13px; }
+.ih-app b { display: block; font-size: 17px; }
+.ih-app span { color: var(--sheet-dim); font-size: 14px; }
+.steps { margin: 0; padding-left: 24px; display: grid; gap: 14px; }
+.steps li { padding-left: 4px; line-height: 2; }
+.steps li::marker { font-weight: 700; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; margin: 0 2px; border: 1px solid var(--sheet-line); border-radius: 9px; background: rgba(255, 255, 255, .04); font-weight: 700; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+.chip svg { width: 20px; height: 20px; color: var(--fg); }
 .outings-block { display: grid; gap: 10px; }
 .sheet .outings-block h2 { margin: 0; }
 .outings:empty { display: none; }
@@ -482,6 +492,11 @@ body {
     <p id="install-text">Install strokerate.app on your phone: full screen, and it works offline.</p>
     <button class="ib-go" id="install-go" type="button">Install</button>
   </div>
+  <dialog class="install-how" id="install-how" aria-labelledby="install-h">
+    <div class="ih-top"><h2 id="install-h">Install app</h2><button class="ib-x" id="install-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="ih-app"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>strokerate.app</b><span>Rowing computer · full screen, offline</span></div></div>
+    <div id="install-steps"></div>
+  </dialog>
   <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
 
   <aside class="sheet" id="sheet" aria-label="Display settings" hidden>
@@ -658,35 +673,53 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
     more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
     add: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
     menu: '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+    chev: '<path d="m6 9 6 6 6-6"/>',
+    safari: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   };
+  // Each step: text, and [icon, label] for a button drawn as it looks in the browser.
   function steps() {
     const ua = navigator.userAgent;
     const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
     if (ios && /FBAN|FBAV|Instagram|LinkedInApp|Line\/|Snapchat|TikTok|GSA\//.test(ua)) // an app's own browser can't install
-      return [['Open this page in Safari first: tap ', 'more', ' or the compass, then Open in Safari.']];
-    if (ios && /CriOS|FxiOS|EdgiOS/.test(ua))
-      return [['Tap ', 'share', ' Share in the address bar.'], ['Tap ', 'add', ' Add to Home Screen, then Add.']];
-    if (ios) return [
-      ['Tap ', 'more', ' next to the address bar (or ', 'share', ' if you see it).'],
-      ['Tap ', 'share', ' Share, then ', 'add', ' Add to Home Screen.'],
-      ['Leave Open as Web App on and tap Add.'],
+      return [['This app\'s browser can\'t install apps. Tap ', ['more'], ' and pick'], [['safari', 'Open in Safari']], ['Then tap Install again.']];
+    if (ios && /CriOS|FxiOS|EdgiOS/.test(ua)) return [
+      ['Tap ', ['share'], ' in the address bar'],
+      ['Tap ', ['chev', 'View More'], ' to see all actions'],
+      ['Select ', ['add', 'Add to Home Screen']],
     ];
-    if (/Android/.test(ua)) return [['Open the browser menu ', 'menu', ', then Install app or Add to Home screen.']];
+    if (ios) return [
+      ['Tap ', ['share'], ' in the address bar, or ', ['more'], ' and then ', ['share', 'Share']],
+      ['Tap ', ['chev', 'View More'], ' to see all actions'],
+      ['Select ', ['add', 'Add to Home Screen'], ' and tap Add'],
+    ];
+    if (/Android/.test(ua)) return [['Open the browser menu ', ['menu']], ['Select ', ['add', 'Install app'], ' or ', ['add', 'Add to Home screen']]];
     return [['Use Install in the browser menu or the address bar. Not every browser can install web apps.']];
   }
-  // As a list with the icons drawn in.
+  // The steps as a list, with the buttons drawn in.
   function stepsList() {
     const ol = document.createElement('ol'); ol.className = 'steps';
     for (const parts of steps()) {
       const li = document.createElement('li');
       for (const p of parts) {
-        if (ICON[p]) li.insertAdjacentHTML('beforeend', '<svg class="si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[p] + '</svg>');
-        else li.append(p);
+        if (typeof p === 'string') { li.append(p); continue; }
+        const [icon, label] = p;
+        const k = document.createElement('span'); k.className = 'chip';
+        k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[icon] + '</svg>';
+        if (label) k.append(label); else k.setAttribute('aria-label', { share: 'Share', more: 'More', menu: 'Menu' }[icon] || icon);
+        li.append(k);
       }
       ol.append(li);
     }
     return ol;
   }
+  // Without the browser's prompt: a card with the steps (iPhone, iPad, Firefox…)
+  const how = $('install-how');
+  function showSteps() {
+    const box = $('install-steps'); box.textContent = ''; box.append(stepsList());
+    how.showModal();
+  }
+  $('install-close').addEventListener('click', () => how.close());
+  how.addEventListener('click', (e) => { if (e.target === how) how.close(); }); // tap outside the card
   // true: the browser's prompt ran; false: no prompt here, show the steps
   async function install() {
     if (!installEvt) return false;
@@ -696,21 +729,8 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
     if (outcome === 'accepted') gone();
     return true;
   }
-  inst.addEventListener('click', async () => {
-    if (await install()) return;
-    const hint = $('hint'); hint.textContent = '';
-    hint.append('To install:', stepsList());
-    // The steps land below the button, at the bottom of the scrolling panel: on a phone
-    // they are out of sight (iPhone), so bring them into view.
-    requestAnimationFrame(() => sheet.scrollTo({ top: sheet.scrollHeight, behavior: 'smooth' }));
-  });
-  $('install-go').addEventListener('click', async () => {
-    if (await install()) return;
-    // in the banner itself; the cross closes it
-    const t = $('install-text'); t.textContent = '';
-    t.append(stepsList());
-    $('install-go').hidden = true;
-  });
+  inst.addEventListener('click', async () => { if (!(await install())) showSteps(); });
+  $('install-go').addEventListener('click', async () => { if (!(await install())) showSteps(); });
   $('install-x').addEventListener('click', () => {
     bar.hidden = true;
     try { localStorage.setItem(BAR_KEY, String(Date.now())); } catch (e) {}
