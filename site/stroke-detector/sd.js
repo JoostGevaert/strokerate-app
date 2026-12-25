@@ -62,6 +62,7 @@ for (const id of ['compare', 'detail', 'rawplot']) ro.observe($(id));
 const menus = { menu: $('menu-btn'), 'open-menu': $('open') };
 function setMenu(id, open) {
   $(id).hidden = !open; menus[id].setAttribute('aria-expanded', String(open));
+  if (id === 'menu') $(id).style.minWidth = menus.menu.offsetWidth + 'px'; // as wide as the button above it
   if (open && id === 'open-menu') renderList($('open-list'), () => setMenu('open-menu', false));
   if (open && id === 'menu') { $('dash-link').href = dashLink(); $('sd-what').textContent = sdWhat(Boolean(S.outing)); }
 }

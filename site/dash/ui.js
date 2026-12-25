@@ -5,6 +5,7 @@ import { $, S } from './state.js';
 export const menu = $('menu'), menuBtn = $('menu-btn');
 export function setMenu(open) {
   menu.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open));
+  menu.style.minWidth = menuBtn.offsetWidth + 'px';
   if (open) { $('sd-link').href = strokeDetectorLink(); $('sd-what').textContent = sdWhat(Boolean(S.outing)); }
 }
 // what the menu says /stroke-detector is for: "this outing" only while one is open
