@@ -24,7 +24,7 @@ select * from 'outing.parquet' where geometry is not null;  -- the GPS track
 select decode(value)::json from parquet_kv_metadata('outing.parquet') where decode(key) = 'strokerate';
 ```
 
-## Open data
+## Sharing and publishing outings
 
 Publishing puts an anonymized copy of an outing in a public bucket, `https://data.strokerate.app`, under CC BY 4.0 (credit "strokerate.app contributors"). *Publish as open data* adds it to the bucket's [Portolan](https://github.com/portolan-sdi/portolan-spec) catalog (STAC 1.1), `https://data.strokerate.app/catalog.json`. *Get unlisted share link* leaves it out of the catalog, for anyone with its link. The browser that published it can copy the link, publish it as open data too, or unpublish it. The same anonymized file is in /dash's Download menu.
 
