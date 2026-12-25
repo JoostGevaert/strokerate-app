@@ -9,6 +9,11 @@
 // - the web fonts are kept from the first time they are fetched.
 // Nothing here needs bumping when a new version is deployed.
 const CACHE = 'strokerate-app';
+// A .parquet shared to the installed app (Share > strokerate.app on Android; the
+// manifest's share_target) arrives here as a POST. It waits in this cache until
+// /dash picks it up (dash/open.js openShared).
+const SHARED = 'strokerate-shared';
+const SHARE_ACTION = 'dash/?share-target';
 const NETWORK_TIMEOUT = 2500;
 const SHELL = [
   './',
@@ -49,7 +54,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARED).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -69,11 +74,32 @@ async function fetchAndCache(req, fresh = false) {
   return res;
 }
 
+// Keeps the shared file, then sends the app to /dash, which opens it. 303: the
+// browser follows with a GET, so a reload doesn't share the file again.
+async function receiveShare(req) {
+  try {
+    const form = await req.formData();
+    const f = form.getAll('outing').find((x) => typeof x === 'object' && x.size > 0);
+    if (f) {
+      await (await caches.open(SHARED)).put(new URL('dash/shared', location).href, new Response(f, { headers: {
+        'content-type': f.type || 'application/octet-stream',
+        'x-name': encodeURIComponent(f.name || 'shared.parquet'),
+        'x-last-modified': String(f.lastModified || Date.now()),
+      } }));
+    }
+  } catch (err) {}
+  return Response.redirect(new URL('dash/?shared', location).href, 303);
+}
+
 const APP_PAGES = [new URL('./', location).pathname, new URL('index.html', location).pathname];
 const isAppPage = (req) => req.mode === 'navigate' && APP_PAGES.includes(new URL(req.url).pathname);
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'POST' && req.url === new URL(SHARE_ACTION, location).href) {
+    e.respondWith(receiveShare(req));
+    return;
+  }
   if (req.method !== 'GET') return;
 
   // Scripts and stylesheets go with the page: a new page with last deploy's

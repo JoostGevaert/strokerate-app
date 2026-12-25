@@ -400,10 +400,32 @@ async function openPublished(id, opts = {}) {
   }
 }
 
+// A file shared to the installed app (Share > strokerate.app): the service worker
+// (sw.js receiveShare) kept it and sent us to ?shared. Android may give it a name
+// without .parquet, so the file's first bytes (PAR1) decide.
+async function openShared() {
+  history.replaceState(null, '', location.pathname + location.hash);
+  let res = null;
+  try {
+    const c = await caches.open('strokerate-shared');
+    const key = new URL('shared', location.href).href; // dash/shared, as sw.js keeps it
+    res = await c.match(key);
+    await c.delete(key);
+  } catch (e) {}
+  if (!res) { showHome(); toast('The shared file did not arrive. Tap Open an outing .parquet to choose it.', 8000); return; }
+  const blob = await res.blob();
+  let name = decodeURIComponent(res.headers.get('x-name') || 'shared.parquet');
+  const head = new TextDecoder().decode(await blob.slice(0, 4).arrayBuffer());
+  if (!/\.parquet$/i.test(name) && head === 'PAR1') name += '.parquet';
+  if (!/\.parquet$/i.test(name)) { showHome(); toast('That is not an outing .parquet. Share one saved from strokerate.app.', 8000); return; }
+  return openFile([new File([blob], name, { type: blob.type, lastModified: +res.headers.get('x-last-modified') || Date.now() })]);
+}
+
 // The address says what is open: ?outing=<id> (the app's View button), ?file=<id>,
-// ?example, ?pub=<id> (a published outing), or nothing for the list. Read on load and on the browser's Back and Forward.
+// ?example, ?pub=<id> (a published outing), ?shared (a file shared to the app), or nothing for the list. Read on load and on the browser's Back and Forward.
 export async function route() {
   const q = new URLSearchParams(location.search);
+  if (q.has('shared')) return openShared();
   const want = addressKey(q);
   if (S.outing && want === S.key) return; // only the tab (#…) changed
   const opts = { fromAddress: true };
