@@ -74,7 +74,7 @@ async function confirmPublish(listed) {
 }
 
 async function publish(listed, check, boat) {
-  if (busy || !S.outing || !S.key) return;
+  if (busy || !S.tuned || !S.key) return;
   busy = true;
   const key = S.key;
   try {

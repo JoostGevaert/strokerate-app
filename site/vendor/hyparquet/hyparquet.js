@@ -1,4 +1,4 @@
-// hyparquet-writer 0.18.9 + hyparquet 1.35.1 (MIT, (c) Hyperparam), bundled with esbuild
+// hyparquet-writer 0.18.12 + hyparquet 1.35.3 (MIT, (c) Hyperparam), bundled with esbuild
 // by tools/vendor-hyparquet-writer.sh. Do not edit by hand.
 // node_modules/hyparquet-writer/src/bytewriter.js
 var ByteWriter = class {
@@ -1530,8 +1530,8 @@ function convert(data, columnDecoder) {
   if (isVariant && type === "BYTE_ARRAY" && ctype !== "UTF8" && ltype?.type !== "STRING") {
     return data;
   }
-  if (ctype === "DECIMAL") {
-    const scale = element2.scale || 0;
+  if (ctype === "DECIMAL" || ltype?.type === "DECIMAL") {
+    const scale = decimalScale(element2);
     const factor = 10 ** scale;
     const arr = new Array(data.length);
     for (let i = 0; i < arr.length; i++) {
@@ -1546,7 +1546,7 @@ function convert(data, columnDecoder) {
   if (!ctype && type === "INT96") {
     return Array.from(data).map((v) => parsers.timestampFromNanoseconds(parseInt96Nanos(v)));
   }
-  if (ctype === "DATE") {
+  if (ctype === "DATE" || ltype?.type === "DATE") {
     return Array.from(data).map((v) => parsers.dateFromDays(v));
   }
   if (ctype === "TIMESTAMP_MILLIS") {
@@ -1555,7 +1555,7 @@ function convert(data, columnDecoder) {
   if (ctype === "TIMESTAMP_MICROS") {
     return Array.from(data).map((v) => parsers.timestampFromMicroseconds(v));
   }
-  if (ctype === "JSON") {
+  if (ctype === "JSON" || ltype?.type === "JSON") {
     return data.map((v) => parsers.jsonFromBytes(v));
   }
   if (ctype === "BSON") {
@@ -1570,7 +1570,7 @@ function convert(data, columnDecoder) {
   if (ltype?.type === "GEOGRAPHY") {
     return data.map((v) => parsers.geographyFromBytes(v));
   }
-  if (ltype?.type === "UUID") {
+  if (ltype?.type === "UUID" && type === "FIXED_LEN_BYTE_ARRAY") {
     return data.map((v) => parsers.uuidFromBytes(v));
   }
   if (ctype === "UTF8" || ltype?.type === "STRING" || utf8 && type === "BYTE_ARRAY") {
@@ -1605,6 +1605,10 @@ function convert(data, columnDecoder) {
     return arr;
   }
   return data;
+}
+function decimalScale(element2) {
+  const ltype = element2.logical_type;
+  return element2.scale ?? (ltype?.type === "DECIMAL" ? ltype.scale : void 0) ?? 0;
 }
 function parseDecimal(bytes) {
   if (!bytes.length) return 0;
@@ -1696,7 +1700,8 @@ function getMaxDefinitionLevel(schemaPath) {
 }
 function isListLike(schema) {
   if (!schema) return false;
-  if (schema.element.converted_type !== "LIST") return false;
+  const { converted_type, logical_type } = schema.element;
+  if (converted_type !== "LIST" && logical_type?.type !== "LIST") return false;
   if (schema.children.length > 1) return false;
   const firstChild = schema.children[0];
   if (firstChild.children.length > 1) return false;
@@ -1705,7 +1710,8 @@ function isListLike(schema) {
 }
 function isMapLike(schema) {
   if (!schema) return false;
-  if (schema.element.converted_type !== "MAP") return false;
+  const { converted_type, logical_type } = schema.element;
+  if (converted_type !== "MAP" && logical_type?.type !== "MAP") return false;
   if (schema.children.length > 1) return false;
   const firstChild = schema.children[0];
   if (firstChild.children.length !== 2) return false;
@@ -1971,17 +1977,19 @@ function convertMetadata(value, schema, parsers) {
   const { type, converted_type, logical_type } = schema;
   if (value === void 0) return value;
   if (type === "BOOLEAN") return value[0] === 1;
-  if (type === "BYTE_ARRAY") return parsers.stringFromBytes(value);
+  const decimal = converted_type === "DECIMAL" || logical_type?.type === "DECIMAL";
+  if (type === "BYTE_ARRAY" && !decimal) return parsers.stringFromBytes(value);
+  if (!value.byteLength) return value;
   const view = new DataView(value.buffer, value.byteOffset, value.byteLength);
   if (type === "FLOAT" && view.byteLength === 4) return view.getFloat32(0, true);
   if (type === "DOUBLE" && view.byteLength === 8) return view.getFloat64(0, true);
-  if (type === "INT32" && converted_type === "DECIMAL" && view.byteLength === 4) {
-    return view.getInt32(0, true) / 10 ** (schema.scale || 0);
+  if (type === "INT32" && decimal && view.byteLength === 4) {
+    return view.getInt32(0, true) / 10 ** decimalScale(schema);
   }
-  if (type === "INT64" && converted_type === "DECIMAL" && view.byteLength === 8) {
-    return Number(view.getBigInt64(0, true)) / 10 ** (schema.scale || 0);
+  if (type === "INT64" && decimal && view.byteLength === 8) {
+    return Number(view.getBigInt64(0, true)) / 10 ** decimalScale(schema);
   }
-  if (type === "INT32" && converted_type === "DATE") return parsers.dateFromDays(view.getInt32(0, true));
+  if (type === "INT32" && (converted_type === "DATE" || logical_type?.type === "DATE")) return parsers.dateFromDays(view.getInt32(0, true));
   if (type === "INT64" && converted_type === "TIMESTAMP_MILLIS") return parsers.timestampFromMilliseconds(view.getBigInt64(0, true));
   if (type === "INT64" && converted_type === "TIMESTAMP_MICROS") return parsers.timestampFromMicroseconds(view.getBigInt64(0, true));
   if (type === "INT64" && logical_type?.type === "TIMESTAMP" && logical_type?.unit === "NANOS") return parsers.timestampFromNanoseconds(view.getBigInt64(0, true));
@@ -1992,8 +2000,8 @@ function convertMetadata(value, schema, parsers) {
   if (type === "INT64" && unsigned && view.byteLength === 8) return view.getBigUint64(0, true);
   if (type === "INT32" && view.byteLength === 4) return view.getInt32(0, true);
   if (type === "INT64" && view.byteLength === 8) return view.getBigInt64(0, true);
-  if (converted_type === "DECIMAL") {
-    const scale = schema.scale || 0;
+  if (decimal) {
+    const scale = decimalScale(schema);
     return scale > 308 ? parseDecimal(value) * 10 ** -scale : parseDecimal(value) / 10 ** scale;
   }
   if (logical_type?.type === "FLOAT16") return parseFloat16(value);
@@ -2146,13 +2154,14 @@ function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = true, blo
   for (const [field, condition] of Object.entries(filter)) {
     const columnIndex = physicalColumns.indexOf(field);
     if (columnIndex === -1) continue;
+    const element2 = schemaElements?.[field];
     const stats = rowGroup.columns[columnIndex].meta_data?.statistics;
     const { min, max, min_value, max_value, null_count: nullCount } = stats || {};
-    const minVal = min_value !== void 0 ? min_value : min;
-    const maxVal = max_value !== void 0 ? max_value : max;
+    const useDeprecated = hasSignedSortOrder(element2);
+    const minVal = min_value !== void 0 ? min_value : useDeprecated ? min : void 0;
+    const maxVal = max_value !== void 0 ? max_value : useDeprecated ? max : void 0;
     const haveStats = minVal !== void 0 && maxVal !== void 0;
     const bloom = bloomFilters?.[field];
-    const element2 = schemaElements?.[field];
     const matchingNulls = matchFilter({ value: null }, { value: condition }, strict) && (nullCount === void 0 || nullCount > 0);
     if (haveStats && !matchingNulls && canSkipStats(condition, minVal, maxVal, strict, element2)) {
       return true;
@@ -2166,6 +2175,12 @@ function canSkipRowGroup({ rowGroup, physicalColumns, filter, strict = true, blo
   }
   return false;
 }
+function hasSignedSortOrder(element2) {
+  if (!element2) return false;
+  const { type, converted_type, logical_type } = element2;
+  if (converted_type?.startsWith("UINT_") || logical_type?.type === "INTEGER" && !logical_type.isSigned) return false;
+  return type === "BOOLEAN" || type === "INT32" || type === "INT64" || type === "FLOAT" || type === "DOUBLE";
+}
 function bloomExcludes(bloom, element2, value) {
   const hash = hashParquetValue(value, element2);
   if (hash === void 0 || sbbfContains(bloom.blocks, hash)) return false;
@@ -2177,6 +2192,7 @@ function bloomExcludes(bloom, element2, value) {
 }
 function canSkipStats(condition, minVal, maxVal, strict, element2) {
   if (minVal === void 0 || maxVal === void 0) return false;
+  if (element2?.converted_type === "JSON" || element2?.logical_type?.type === "JSON") return false;
   const mayContainNaN = element2?.type === "FLOAT" || element2?.type === "DOUBLE" || element2?.logical_type?.type === "FLOAT16";
   for (const [operator, target] of Object.entries(condition || {})) {
     const minComparison = compareParquetValues(minVal, target, strict, element2);
@@ -2376,7 +2392,6 @@ function parquetPlanGroups({ metadata, rowStart = 0, rowEnd = Infinity, columns,
 }
 function parquetPlanGroup({ rowGroup, schemaTree: schemaTree2, groupStart, groupRows, ranges, columns, useOffsetIndex = false, pageRanges, pageLocations }) {
   const chunks = [];
-  const fetches = [];
   const indexes = [];
   const narrowed = ranges.length > 1 || ranges[0][0] > 0 || ranges[0][1] < groupRows;
   for (const chunk of rowGroup.columns) {
@@ -2404,22 +2419,12 @@ function parquetPlanGroup({ rowGroup, schemaTree: schemaTree2, groupStart, group
     }
   }
   const columnRanges = [];
-  let run;
   for (const chunk of chunks) {
     if ("pageLocations" in chunk) continue;
-    if ("offsetIndex" in chunk) {
-      indexes.push(chunk.offsetIndex);
-    } else if (columns) {
-      columnRanges.push(chunk.range);
-    } else if (run && chunk.range.endByte - run.startByte <= runLimit) {
-      run.endByte = chunk.range.endByte;
-    } else {
-      if (run) fetches.push(run);
-      run = { ...chunk.range };
-    }
+    if ("offsetIndex" in chunk) indexes.push(chunk.offsetIndex);
+    else columnRanges.push(chunk.range);
   }
-  if (run) fetches.push(run);
-  fetches.push(...coalesceByteRanges(columnRanges, columnGapLimit, runLimit));
+  const fetches = coalesceByteRanges(columnRanges, columns ? columnGapLimit : Infinity, runLimit);
   const groups = ranges.map(([selectStart, selectEnd]) => ({
     chunks,
     rowGroup,
@@ -2602,14 +2607,14 @@ async function prefetchPageIndexes({ file, metadata, filter, filterStrict = true
   return { pageRangesByGroup, pageLocationsByGroup };
 }
 function coalesceByteRanges(ranges, maxGap = 0, maxSize = Infinity) {
-  const sorted = ranges.map((range) => ({ ...range })).sort((a, b) => a.startByte - b.startByte || a.endByte - b.endByte);
+  const sorted = ranges.slice().sort((a, b) => a.startByte - b.startByte || a.endByte - b.endByte);
   const merged = [];
   for (const range of sorted) {
     const last = merged[merged.length - 1];
     if (last && range.startByte <= last.endByte + maxGap && Math.max(last.endByte, range.endByte) - last.startByte <= maxSize) {
       last.endByte = Math.max(last.endByte, range.endByte);
     } else {
-      merged.push(range);
+      merged.push({ ...range });
     }
   }
   return merged;
@@ -6809,6 +6814,8 @@ function parquetWriteBuffer(options) {
 export {
   geojsonToWkb,
   parquetMetadata,
+  parquetMetadataAsync,
+  parquetRead,
   parquetReadObjects,
   parquetWriteBuffer
 };

@@ -3,7 +3,7 @@
 import { clock, split } from '../js/format.js';
 import { rateAt, lastAtOrBefore, rhythm, cycleBand, strokeTrace } from './outing.js';
 import uPlot from './vendor/uplot/uPlot.esm.js';
-import { splitGrid, stepAt } from './detect.js';
+import { refGrid, splitGrid, stepAt } from './detect.js';
 import { follow, seek } from './playback.js';
 import { $, C, FILL, S } from './state.js';
 
@@ -192,11 +192,7 @@ export function buildPlots() {
   // per-second grids for the whole-outing plots
   const n = Math.floor((S.t1 - S.t0) / 1000) + 1;
   const sec = Array.from({ length: n }, (_, i) => i);
-  const refGrid = sec.map((s) => {
-    const t = S.t0 + s * 1000;
-    const k = lastAtOrBefore(S.ref.t, t + 2500);
-    return k >= 0 && Number.isFinite(S.ref.spm[k]) && Math.abs(S.ref.t[k] - t) <= 2500 ? S.ref.spm[k] : null;
-  });
+  const refs = refGrid(sec); // empty until the comparison is in (detect.js runComparison)
   const tunedGrid = rateGrid(S.tuned);
   // the split axis: fewer labels on a short plot, so they never run into each other
   const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: (u) => { const h = u.bbox.height / devicePixelRatio; return h >= 110 ? [90, 120, 150, 180, 210] : h >= 55 ? [90, 150, 210] : [150]; }, values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
@@ -261,12 +257,12 @@ export function buildPlots() {
         playheadHook(u);
       }],
     },
-  }, [sec, rateGrid(S.old), refGrid, tunedGrid], cm);
+  }, [sec, S.old ? rateGrid(S.old) : sec.map(() => null), refs, tunedGrid], cm);
   hideCursorOnTouch(S.plots.compare); clickToSeek(S.plots.compare, true);
 
   // detail: fore-aft signal, thresholds, strokes
   const det = $('detail');
-  const old = nulls(S.old.x);
+  const old = S.old ? nulls(S.old.x) : new Array(S.xs.length).fill(null);
   S.plots.detail = new uPlot({
     width: width(det), height: plotHeight(det, 'detail'),
     cursor: { bind: mouseOnly, sync: { key: 'detail' }, drag: { x: true, y: false } },
@@ -433,7 +429,7 @@ function drawStrokes(u) {
     for (; i < run.strokes.length && run.strokes[i] <= S.t0 + max * 1000; i++) fn(run.strokes[i], i);
   };
   c.fillStyle = C.old;
-  draw(S.old, (t) => {
+  if (S.old) draw(S.old, (t) => {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     c.fillRect(x - 1.5 * dpr, bottom - 14 * dpr, 3 * dpr, 14 * dpr);
   });

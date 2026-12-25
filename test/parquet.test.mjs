@@ -82,3 +82,61 @@ test('a .parquet the dashboard cannot use gets a message a person can read', asy
   await assert.rejects(parquetOutingFiles(write([{ name: 'time', data: [1, 2], type: 'DOUBLE' }], meta({ format: 'strokerate-outing', format_version: 1 }))), /missing the gx, gy, gz columns/);
   await assert.rejects(parquetOutingFiles(write([{ name: 'time', data: [1, 2], type: 'DOUBLE' }], meta({ format: 'strokerate-outing', format_version: 99 }))), /newer strokerate\.app/);
 });
+
+// The dashboard reads a .parquet in parts: GPS first, then motion (parquetOutingReader).
+test('read in parts, a .parquet gives the same outing, with its time span from the footer', async () => {
+  const { parquetOutingReader, blobBuffer } = await import('../site/js/parquet.js');
+  const gps = GPS_HEAD + '\n' + fix(T0 - 3000) + '\n' + fix(T0 + 1000, 52.1234567, 4.7654321) + '\n';
+  const file = await outingParquetFile([
+    { name: 's-motion.csv', text: async () => motion(400) },
+    { name: 's-gps.csv', text: async () => gps },
+    { name: 's-outing.json', text: async () => JSON.stringify({ id: '2026-12-16T10:00:00.000Z', strokes: 3 }) },
+  ]);
+  const whole = await readFiles(await parquetOutingFiles(file));
+  const r = await parquetOutingReader(blobBuffer(file));
+  assert.equal(r.meta.strokes, 3);
+  const fixes = await r.gps();
+  assert.equal(fixes.length, whole.gps.length);
+  fixes.forEach((f, i) => { for (const k of Object.keys(f)) assert.ok(Math.abs(f[k] - whole.gps[i][k]) < 1e-6, k); }); // speed is a float32
+  const m = await r.motion();
+  assert.equal(m.n, 400);
+  for (const k of ['t', 'lx', 'lz', 'gx', 'gy', 'gz']) assert.deepEqual(Array.from(m[k]), Array.from(whole.motion[k]), k);
+  assert.ok(m.ly.every(Number.isNaN)); // empty in the CSV
+  assert.ok(Math.abs(r.span.t1 - m.t[m.n - 1]) < 1); // the footer keeps whole ms
+  assert.equal(r.span.t0, T0 - 3000); // the GPS fix on a row of its own comes first
+  await assert.rejects(parquetOutingReader(blobBuffer(new Blob([new Uint8Array(20)]))), /not a readable \.parquet/);
+});
+
+test('a .parquet on a server is read with range requests, only the parts asked for', async () => {
+  const { parquetOutingReader, urlBuffer } = await import('../site/js/parquet.js');
+  const big = MOTION_HEAD + '\n' + Array.from({ length: 20000 }, (_, i) => `${(T0 + i * 16.7).toFixed(1)},16.7,${Math.sin(i / 9).toFixed(4)},${Math.cos(i / 7).toFixed(4)},0.3,-4.3,7.2,6.1,,,`).join('\n') + '\n';
+  const bytes = new Uint8Array(await (await outingParquetFile([{ name: 's-motion.csv', text: async () => big }, { name: 's-gps.csv', text: async () => GPS_HEAD + '\n' + fix(T0 + 1000) + '\n' }])).arrayBuffer());
+  let sent = 0;
+  const server = (ranges) => async (url, { headers = {} } = {}) => {
+    const m = ranges && /bytes=(\d*)-(\d*)/.exec(headers.Range || '');
+    if (!m) { sent += bytes.length; return new Response(bytes, { status: 200 }); }
+    const a = m[1] === '' ? bytes.length - Number(m[2]) : Number(m[1]), b = m[1] === '' || m[2] === '' ? bytes.length - 1 : Number(m[2]);
+    const part = bytes.slice(Math.max(0, a), b + 1); sent += part.length;
+    return new Response(part, { status: 206, headers: { 'Content-Range': `bytes ${Math.max(0, a)}-${b}/${bytes.length}` } });
+  };
+  const r = await parquetOutingReader(await urlBuffer('x', { fetch: server(true), tail: 8192 }));
+  const fixes = await r.gps();
+  assert.equal(fixes.length, 1);
+  assert.ok(sent < bytes.length / 4, `GPS took ${sent} of ${bytes.length} bytes`);
+  assert.equal((await r.motion()).n, 20000);
+  // a server that ignores ranges: the whole file once, read from memory
+  sent = 0;
+  const r2 = await parquetOutingReader(await urlBuffer('x', { fetch: server(false) }));
+  assert.equal((await r2.motion()).n, 20000);
+  assert.equal(sent, bytes.length);
+  await assert.rejects(urlBuffer('x', { fetch: async () => new Response('', { status: 404 }) }), (e) => e.status === 404);
+});
+
+test('a recording in this browser reads GPS first too, with its span from the first and last line', async () => {
+  const { csvOutingReader } = await import('../site/dash/outing.js');
+  const r = await csvOutingReader([{ name: 'a-motion.csv', text: async () => motion(100) }, { name: 'a-gps.csv', text: async () => GPS_HEAD + '\n' + fix(T0 + 500) + '\n' }, { name: 'a-outing.json', text: async () => '{"strokes":4}' }]);
+  assert.equal(r.meta.strokes, 4);
+  assert.deepEqual(r.span, { t0: T0, t1: +(T0 + 99 * 16.7).toFixed(1) });
+  assert.equal((await r.gps()).length, 1);
+  assert.equal((await r.motion()).n, 100);
+});

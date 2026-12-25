@@ -157,7 +157,7 @@ function trackData() {
   for (let i = 1; i < f.length; i++) {
     if (f[i].t - f[i - 1].t > 5000) continue;
     const t = (f[i].t + f[i - 1].t) / 2;
-    const r = rateAt(S.tuned, t);
+    const r = S.tuned ? rateAt(S.tuned, t) : null;
     const v = S.speed.speed[stepAt(t)];
     features.push({ type: 'Feature', properties: { rate: r === null ? -1 : r, speed: Number.isFinite(v) ? v : -1, t, t0: f[i - 1].t, t1: f[i].t, x0: f[i - 1].lon, y0: f[i - 1].lat, x1: f[i].lon, y1: f[i].lat }, geometry: { type: 'LineString', coordinates: [[f[i - 1].lon, f[i - 1].lat], [f[i].lon, f[i].lat]] } });
   }
@@ -165,7 +165,7 @@ function trackData() {
 }
 function strokeData() {
   const features = [];
-  for (const t of S.tuned.strokes) {
+  for (const t of S.tuned?.strokes || []) {
     const p = posAt(t);
     if (p) features.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } });
   }

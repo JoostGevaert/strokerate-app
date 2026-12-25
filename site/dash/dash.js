@@ -8,7 +8,7 @@
 // embedded app), tuning.js (the detector panel), layout.js (panel sizes and what fits) and ui.js.
 import { setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
 import { score } from './outing.js';
-import { retune } from './detect.js';
+import { ensureComparison, retune } from './detect.js';
 import { PHONE, appWin, onAppLoad, setOrient, sizeFrame } from './display.js';
 import { GUTTERS, RAILS, applyPanels, applySizes, current, fitCycle, fitHeader, ro, saveSizes, setSize, showTab, togglePanel } from './layout.js';
 import { renderKey, trackColor } from './map.js';
@@ -47,6 +47,7 @@ $('rotate').addEventListener('click', () => setOrient($('frame').dataset.orient 
 { const o = stored(KEYS.orient, null); if (PHONE[o]) $('frame').dataset.orient = o; }
 new ResizeObserver(placeClock).observe(document.querySelector('.scrub'));
 window.addEventListener('hashchange', showTab);
+window.addEventListener('hashchange', ensureComparison); // the detector comparison runs only for its tab
 
 $('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); });
 $('reset').addEventListener('click', () => {
@@ -61,7 +62,7 @@ for (const b of document.querySelectorAll('#kind button')) b.addEventListener('c
 $('copy').addEventListener('click', async () => {
   const { PARAMS, DEFAULTS } = K();
   const changed = PARAMS.filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (default ${DEFAULTS[k]})`);
-  const s = S.tuned ? score(S.tuned, S.ref, S.speed.dist[S.speed.dist.length - 1]) : null;
+  const s = S.tuned && S.ref ? score(S.tuned, S.ref, S.speed.dist[S.speed.dist.length - 1]) : null;
   const text = [
     S.kind === 'catch' ? 'Detector: at the catch (stroke-detector.js).' : 'Detector: at the peak (stroke-peak.js, PR 12).',
     changed.length ? changed.join('\n') : 'Default values.',
@@ -101,7 +102,7 @@ document.addEventListener('click', (e) => { if (!saveMenu.hidden && !saveMenu.co
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !saveMenu.hidden) { setSaveMenu(false); $('parquet').focus(); } });
 for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click', () => {
   setSaveMenu(false);
-  if (!S.outing) return;
+  if (!S.tuned) return;
   if (b.dataset.get === 'parquet') saveParquet(S.files);
   else if (b.dataset.get === 'anon') saveParquet(S.files, true);
   else saveCsv(b.dataset.get);
@@ -182,7 +183,7 @@ document.addEventListener('keydown', (e) => {
     if (!menu.hidden) { setMenu(false); menuBtn.focus(); } else if (tipFor) hideTip();
     return;
   }
-  if (!S.outing || e.target.closest('input, select, textarea')) return;
+  if (!S.tuned || e.target.closest('input, select, textarea')) return;
   // arrows step 1 s, with Shift 10 s, with Ctrl (Option on a Mac) 1 min. Each system
   // keeps the other one for itself: Alt+← is Back on Windows, Ctrl+← switches desktops on a Mac.
   const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
