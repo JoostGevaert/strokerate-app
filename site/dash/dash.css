@@ -293,6 +293,17 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #000; }
 .transport { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .transport #play { width: 74px; }
+/* Follow: on keeps the playhead in sight (playback.js setFollow) */
+#follow { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#follow svg { width: 14px; height: 14px; flex: none; }
+.player { container-type: inline-size; }
+@container (max-width: 459.98px) {
+  .c-play .transport { flex-wrap: nowrap; }
+  .c-play .transport > * { min-width: 0; padding-inline: 6px; }
+  .c-play .transport #follow { flex: 0 0 38px; padding-inline: 0; }
+  #follow .lbl { display: none; } #follow svg { width: 16px; height: 16px; }
+} /* only the icon where the label would wrap the row */
+#follow[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); background: rgba(234, 255, 0, .1); }
 
 table.sum { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.sum th, table.sum td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--line); }

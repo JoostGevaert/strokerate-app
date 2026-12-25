@@ -167,9 +167,9 @@ function zoomable(u, end) {
   u.over.addEventListener('dblclick', () => setOvView(null, end));
   $('ov-reset').onclick = () => setOvView(null, end);
 }
-// While playing, a zoomed view moves along so the playhead stays in sight.
+// With Follow on, a zoomed view moves along so the playhead stays in sight.
 export function followOverview() {
-  const v = S.ovView; if (!v) return;
+  const v = S.ovView; if (!v || !S.follow) return;
   const t = S.at / 1000, w = v[1] - v[0];
   if (t < v[0] || t > v[1]) setOvView([t - w * 0.1, t + w * 0.9], S.plots.overview.data[0].length - 1);
 }
