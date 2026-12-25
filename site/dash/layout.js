@@ -1,30 +1,13 @@
-// What fits on one screen: the tabs, panel sizes and their drag handles, hidden panels,
+// What fits on one screen: panel sizes and their drag handles, hidden panels,
 // the top bar's steps, the stroke card's steps, the map key and the plots' sizes.
 import { sizeFrame } from './display.js';
-import { follow } from './playback.js';
-import { plotHeight, width } from './plots.js';
+import { plotHeight, width } from './plot-kit.js';
 import { $, FILL, KEYS, S, store, stored } from './state.js';
 
-const TABS = ['outing', 'strokes'];
-export function showTab() {
-  const name = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'outing';
-  for (const t of TABS) {
-    $('tab-' + t).hidden = t !== name;
-    $('t-' + t).setAttribute('aria-selected', String(t === name));
-  }
-  // the app's display and the playhead controls go with you
-  const aside = $('tab-' + name).querySelector('aside');
-  const disp = document.querySelector('.c-display');
-  if (disp.parentElement !== aside) { S.appReady = false; aside.prepend(disp); } // moving the frame reloads the app
-  // playback sits in the outing tab's dock; elsewhere it goes under the display
-  const home = $('tab-' + name).querySelector('.player-home') || disp;
-  if ($('player').parentElement !== home) home.append($('player'));
-  if (S.outing) requestAnimationFrame(() => follow());
-}
 // Plots and map follow the size of their cards (window resize, rotation, layout change).
 let resizeT = null;
 export function fitPlots() {
-  for (const [k, el, h] of [['overview', 'overview', 'overview'], ['compare', 'compare', 'overview'], ['cycle', 'cycle', 'cycle'], ['detail', 'detail', 'detail'], ['raw', 'rawplot', 'raw']]) {
+  for (const [k, el, h] of [['overview', 'overview', 'overview'], ['cycle', 'cycle', 'cycle']]) {
     const p = S.plots[k], w = width($(el)), ht = plotHeight($(el), h);
     if (p && (p.width !== w || p.height !== ht)) p.setSize({ width: w, height: ht });
   }

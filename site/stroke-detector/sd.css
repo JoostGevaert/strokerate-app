@@ -1,0 +1,24 @@
+/* strokerate.app/stroke-detector. Builds on ../dash/dash.css (colors, header, menus,
+   cards, the slider panel, the plots); only what differs is here. Plain CSS, no build step. */
+
+/* The dashboard fits one screen on a desktop and doesn't scroll; this page does. */
+html, body { height: auto; overflow: visible; }
+body { display: block; }
+
+/* the outing's boat next to its date, as on the dashboard */
+#boat-slot { padding: 1px 7px; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; color: var(--fg); }
+/* Open in dashboard: a link that looks like the page's buttons */
+a.btn { display: inline-block; padding: 5px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; }
+a.btn:hover { border-color: var(--dim); color: var(--fg); }
+
+/* the start screen's list of outings: the outings menu, laid flat */
+.home-list { position: static; width: auto; min-width: 0; margin-top: 18px; text-align: left; box-shadow: none; }
+.home-list:empty { display: none; }
+
+/* desktop: the plots stay in view while you scroll through the sliders */
+@media (min-width: 901px) { #sd main { position: sticky; top: 8px; align-self: start; } }
+.c-play .player { display: flex; flex-direction: column; gap: 10px; }
+#sd .c-play .transport button, #sd .c-play .transport select { padding-inline: 10px; flex: 1 1 auto; }
+#sd .c-play .transport #play { flex: 1.4 1 auto; width: auto; }
+
+.home-list h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }

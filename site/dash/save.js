@@ -17,7 +17,7 @@ import { pieceRows, strokeRows } from './tables.js';
 function nameInfo() {
   const m = S.outing?.meta || {};
   let st = {};
-  try { st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1); } catch (e) {}
+  try { st = outingStats(S.run.strokes, S.speed, S.t0, S.t1); } catch (e) {}
   const timed = Number.isFinite(Date.parse(m.endedAt) - Date.parse(m.startedAt));
   return { startedAt: m.startedAt, endedAt: m.endedAt, sec: timed ? undefined : st.sec, boat: m.boat, distance_m: Number.isFinite(m.distance_m) ? m.distance_m : st.dist, split_s: st.split };
 }
@@ -51,8 +51,8 @@ export async function saveParquet(files, anon = false) {
   }
 }
 
-// The two summary tables as CSV, with the numbers the tables show (the detector
-// as tuned on the Stroke detection tab). Plain numbers in their units, so a
+// The two summary tables as CSV, with the numbers the tables show (the app's
+// stroke detector). Plain numbers in their units, so a
 // spreadsheet can work with them; splits also as m:ss.s to read.
 // Slower than 10:00 /500 m the app shows -:--.-, so the CSV leaves those empty too.
 const splitSec = (v) => (Number.isFinite(v) && v < 600 ? v : NaN);

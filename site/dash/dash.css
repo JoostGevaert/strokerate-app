@@ -40,7 +40,8 @@ header {
 }
 header svg { width: 16px; height: 16px; flex: none; }
 .dd { position: relative; display: flex; align-items: center; gap: 6px; }
-.dd .logo img { width: 26px; height: 26px; display: block; }
+.dd .logo { display: block; line-height: 0; } /* no text line around the image, so it centers on the button */
+.dd .logo img { width: 40px; height: 40px; display: block; }
 #menu-btn { display: flex; align-items: center; gap: 6px; background: none; border-color: transparent; padding: 6px 8px; font-weight: 700; font-size: 15px; white-space: nowrap; }
 #menu-btn span { color: var(--fg); font-weight: 600; }
 #menu-btn svg, #open svg { color: var(--dim); }
@@ -49,7 +50,7 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu .tabs { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 .menu a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
 .menu a small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
-.menu a[aria-selected="true"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
+.menu a[aria-selected="true"], .menu a[aria-current="page"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
 .menu a:hover { background: var(--panel); }
 .menu a:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .menu .mi { font-weight: 500; color: var(--dim); }
@@ -161,8 +162,6 @@ button.tool.armed { width: auto; padding: 5px 12px; color: #ff6b6b; border-color
 
 /* ---------- dashboard ---------- */
 .tab { display: grid; grid-template-columns: clamp(280px, 26vw, 340px) minmax(0, 1fr); gap: 14px; padding: 14px clamp(10px, 2vw, 18px) 30px; }
-/* Desktop: the plots stay in view while you scroll through the sliders. */
-@media (min-width: 901px) { #tab-strokes main { position: sticky; top: 8px; align-self: start; } }
 aside { display: flex; flex-direction: column; gap: 14px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
 .card h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; font-weight: 600; }
@@ -184,7 +183,6 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); aspect-ratio: 390 / 844; }
 /* Turned, the phone keeps its size: its long side stays the portrait height. */
 .frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) + 6px)); aspect-ratio: 844 / 390; }
-@media (min-width: 901px) { #tab-strokes .frame[data-orient="portrait"] { width: 100%; } }
 
 /* ---------- outing tab ----------
    Playback and the stroke | the map (or every 500 m) | the phone, with the timeline docked along the bottom.
@@ -272,9 +270,6 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #empty { overflow: auto; }
   #dash { flex: 1 1 0; min-height: 0; }
   #dash > .tab { height: 100%; padding: 12px; gap: 12px; }
-  #tab-strokes { overflow: auto; }
-  #tab-strokes .c-display { --fh: calc(100svh - 52px - 24px - 74px - 96px); }
-  #tab-strokes .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); margin: 0 auto; }
   #dash > #tab-outing { grid-template-rows: minmax(0, 1fr) var(--gd) var(--dockh, var(--dock)); gap: 0; } /* the gutters are the gaps */
   #dash > #tab-outing.no-dock { --gd: 40px; --dockh: 0px; } #tab-outing.no-dock .dock { display: none; }
   #g-dock { display: block; grid-column: 1 / -1; grid-row: 2; } .dock { grid-row: 3; }
@@ -432,3 +427,7 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
    strokes are in (open.js loadReader). Until then their cards say so. */
 #dash.loading :is(#overview, #cycle, #compare, #detail, #rawplot) { min-height: 60px; display: grid; place-items: center; }
 #dash.loading :is(#overview, #cycle, #compare, #detail, #rawplot)::after { content: 'Reading the strokes…'; color: var(--dim, #9aa080); font-size: 13px; }
+/* the strokerate.app menu: the site, then its pages as paths under it. Its edges line up with the
+   button above it (left: past the 40 px logo and the 6 px gap; its width set to the button's in ui.js / sd.js). */
+#menu { left: 46px; }
+.menu .tabs a.sub { padding-left: 22px; }

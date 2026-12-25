@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { parseMotion, parseGps, parseMeta, runDetector, replaySpeed, referenceRate, rateAt, score } from '../site/dash/outing.js';
 import { PeakDetector, DEFAULTS } from '../site/js/stroke-peak.js';
-import { StrokeDetector as OldDetector } from '../site/dash/stroke-v0.js';
+import { StrokeDetector as OldDetector } from '../site/stroke-detector/stroke-v0.js';
 
 const csv = gunzipSync(readFileSync(new URL('./fixtures/2026-12-16-rate18.csv.gz', import.meta.url))).toString();
 
