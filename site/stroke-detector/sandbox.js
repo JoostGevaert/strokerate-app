@@ -29,7 +29,7 @@ onmessage = async ({ data }) => {
     try { parameters = JSON.parse(JSON.stringify(mod.PARAMETERS ?? mod.DEFAULTS ?? null)); } catch (e) {}
     postMessage({ parameters });
     const D = mod.StrokeDetector || mod.default || Object.values(mod).find((v) => typeof v === 'function' && v.prototype && typeof v.prototype.push === 'function');
-    if (typeof D !== 'function') throw new Error('no detector in it: export a class StrokeDetector with a push(sample) method');
+    if (typeof D !== 'function') throw new Error('no stroke detector in it: export a class StrokeDetector with a push(sample) method');
     const m = data.motion;
     const r = runDetector(D, m, data.values, { linear: data.linear });
     postMessage({ run: r });

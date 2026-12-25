@@ -49,7 +49,7 @@
 
 <section id="empty">
   <h1>Stroke detector</h1>
-  <p>Make your version of strokerate.app's stroke detector, by tuning its settings or editing its code, and compare it with the app's on an outing.<br>The dashboard and the app use the app's detector.</p>
+  <p>Make your version of strokerate.app's stroke detector, by tuning its settings or editing its code, and compare it with the app's on an outing.<br>The dashboard and the app use the app's stroke detector.</p>
   <div class="drop" id="drop" tabindex="0">
     <b>Open an outing .parquet</b><br>
     <span class="hint">Tap to choose one, or drop it here</span>
@@ -78,7 +78,7 @@
     <div class="card c-tune">
       <h2>Tune your version</h2>
       <div id="params"></div>
-      <label class="check lin"><input type="checkbox" id="linear"> <span>Pretend the phone can't remove gravity<small>Most phones use their gyroscope to tell gravity apart from the boat's movement, and the app uses that. Tick this to see how Yours does on a phone that can't: the detector then takes gravity out itself, from the raw accelerometer.</small></span></label>
+      <label class="check lin"><input type="checkbox" id="linear"> <span>Pretend the phone can't remove gravity<small>Most phones use their gyroscope to tell gravity apart from the boat's movement, and the app uses that. Tick this to see how Yours does on a phone that can't: the stroke detector then takes gravity out itself, from the raw accelerometer.</small></span></label>
       <div class="row">
         <button id="reset" type="button" title="Every slider back to the value in the code">Reset values</button>
         <button id="copy" type="button" title="The settings with these values, as JSON">Copy values</button>
@@ -91,7 +91,7 @@
         <div class="row"><button id="paste-apply" type="button" class="primary">Apply</button><button id="paste-cancel" type="button">Cancel</button><span id="paste-status" role="status"></span></div>
       </div>
       <pre id="copied" hidden></pre>
-      <details class="more"><summary>Where these settings apply</summary><p class="note">Only on this page. The app and the dashboard keep the app's detector; a better one gets into the app with a pull request.</p></details>
+      <details class="more"><summary>Where these settings apply</summary><p class="note">Only on this page. The app and the dashboard keep the app's stroke detector; a better one gets into the app with a pull request.</p></details>
     </div>
     </aside>
     <main>
@@ -104,16 +104,16 @@
         </thead>
         <tbody id="sum"></tbody>
       </table></div>
-      <details class="more"><summary>How to read the table, and what the reference is</summary><p class="note"><b>m/stroke</b> and <b>spm</b> are over the strokes while rowing (no more than 6 s apart): low and high are the 5th and 95th percentile, so a single glide or start doesn't set them; joost's SpeedCoach outings row 9.0–10.6 m/stroke. <b>±1.5 spm</b>: every 5 s, is the rate the app would show within 1.5 spm of the reference? The share of the outing where it is. <b>At catch</b>: the share of counted strokes that land on the catch (within 0.35 s of it, as found afterwards); a detector that counts at the same moment each stroke scores near 100%.<br><b>The reference</b> doesn't look for single strokes: for every 20 s of the outing it works out how often the fore-aft acceleration repeats itself (the rowing rhythm, by autocorrelation), afterwards, with the whole window in view. That makes it a yardstick that doesn't depend on how strokes are detected; but it comes from the same phone's data, so it isn't the truth.</p></details>
+      <details class="more"><summary>How to read the table, and what the reference is</summary><p class="note"><b>m/stroke</b> and <b>spm</b> are over the strokes while rowing (no more than 6 s apart): low and high are the 5th and 95th percentile, so a single glide or start doesn't set them; joost's SpeedCoach outings row 9.0–10.6 m/stroke. <b>±1.5 spm</b>: every 5 s, is the rate the app would show within 1.5 spm of the reference? The share of the outing where it is. <b>At catch</b>: the share of counted strokes that land on the catch (within 0.35 s of it, as found afterwards); a stroke detector that counts at the same moment each stroke scores near 100%.<br><b>The reference</b> doesn't look for single strokes: for every 20 s of the outing it works out how often the fore-aft acceleration repeats itself (the rowing rhythm, by autocorrelation), afterwards, with the whole window in view. That makes it a yardstick that doesn't depend on how strokes are detected; but it comes from the same phone's data, so it isn't the truth.</p></details>
     </div>
     <div class="card c-cmp">
       <div class="plot-head">
-        <h2>Stroke rate: detectors against a reference</h2>
+        <h2>Stroke rate: stroke detectors against a reference</h2>
         <span class="grow"></span>
         <span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span>
       </div>
       <div id="compare"></div>
-      <details class="more"><summary>What the lines are</summary><p class="note">All are stroke rates in spm. <b>Yours</b> is the app's detector with the sliders on the left and the code below. <b>Current</b> is the detector strokerate.app rows with now. <b>Reference</b> is the rowing rhythm, calculated afterwards for every 20 s of the outing (see the table's notes). Where the detector follows the reference, it counts the right number of strokes.</p></details>
+      <details class="more"><summary>What the lines are</summary><p class="note">All are stroke rates in spm. <b>Yours</b> is the app's stroke detector with the sliders on the left and the code below. <b>Current</b> is the stroke detector strokerate.app rows with now. <b>Reference</b> is the rowing rhythm, calculated afterwards for every 20 s of the outing (see the table's notes). Where a stroke detector follows the reference, it counts the right number of strokes.</p></details>
     </div>
 
     <div class="card c-detail">
@@ -144,7 +144,7 @@
       <div id="code-box" hidden>
         <div class="row">
           <button id="code-run" type="button" class="primary" title="Run this code on the outing (Ctrl+Enter)">Run</button>
-          <button id="code-load" type="button" title="A detector in a .js file (or drop one on the page)">Load your stroke-detector.js</button>
+          <button id="code-load" type="button" title="A stroke detector in a .js file (or drop one on the page)">Load your stroke-detector.js</button>
           <button id="code-app" type="button" disabled title="Replace the code with the app's stroke-detector.js">Reset code</button>
           <span id="code-status" role="status"></span>
         </div>
