@@ -119,12 +119,14 @@
         <button id="back" type="button" title="Back 10 s (Shift+←; ← 1 s, Ctrl+← (Mac: Option+←) 1 min)">−10 s</button>
         <button id="play" type="button" class="primary" title="Play / pause (Space)">Play</button>
         <button id="fwd" type="button" title="Forward 10 s (Shift+→; → 1 s, Ctrl+→ (Mac: Option+→) 1 min)">+10 s</button>
+        <span class="t2">
         <select id="pace" title="Playback speed">
           <option value="1">1×</option><option value="4" selected>4×</option><option value="16">16×</option><option value="60">60×</option>
         </select>
+        <button id="follow" type="button" aria-pressed="false" aria-label="Follow" title="Follow the playhead: the timeline, map and tables move along to keep it in sight (F)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="1.75" fill="currentColor"/><path d="M8 0v3M8 13v3M0 8h3M13 8h3" stroke="currentColor" stroke-width="1.5"/></svg><span class="lbl">Follow</span></button></span>
       </div>
       <div class="scrub"><input type="range" id="scrub" min="0" max="1000" step="0.1" value="0" aria-label="Playhead"><span id="clock">0:00</span></div>
-      <div class="keys mouse" aria-label="Keyboard"><span><kbd>Space</kbd> play · <kbd>[</kbd> <kbd>]</kbd> previous / next stroke</span><span><kbd>←</kbd> <kbd>→</kbd> 1 s · with <kbd>Shift</kbd> 10 s · with <kbd class="k-big">Ctrl</kbd> 1 min</span></div>
+      <div class="keys mouse" aria-label="Keyboard"><span><i><kbd>Space</kbd> play</i> · <i><kbd>[</kbd> <kbd>]</kbd> previous / next stroke</i></span><span><i><kbd>←</kbd> <kbd>→</kbd> 1 s</i> · <i>with <kbd>Shift</kbd> 10 s</i> · <i>with <kbd class="k-big">Ctrl</kbd> 1 min</i> · <i><kbd>F</kbd> follow</i></span></div>
       </div></div>
     </div>
     <div class="card c-cycle" data-fill>
@@ -139,8 +141,9 @@
     <div class="gutter g-row" id="g-dock" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" tabindex="0" title="Drag to resize · double-click to reset"></div>
     <div class="card dock">
       <div class="c-over" data-fill>
-        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag to move the playhead · Ctrl + scroll to zoom</span><span class="touch">Tap or drag to move the playhead · pinch to zoom</span></span><button type="button" id="ov-reset" hidden>Whole outing</button></div>
+        <div class="plot-head"><h2>Stroke rate and split</h2><span class="grow"></span><span class="hint"><span class="mouse">Click or drag to move the playhead · Ctrl + scroll to zoom</span><span class="touch">Tap or drag to move the playhead · use the strip to scroll</span></span><button type="button" id="ov-reset" class="off">Whole outing</button></div>
         <div id="overview"></div>
+        <canvas id="ov-strip" aria-label="The whole outing: drag the box to scroll the timeline, drag its ends to zoom"></canvas>
         <div class="ov-read"><button type="button" class="k-rate" id="ov-k-rate" aria-pressed="true" title="Hide or show the line">Stroke rate: <b id="ov-rate">--</b> spm</button><button type="button" class="k-split" id="ov-k-split" aria-pressed="true" title="Hide or show the line">Split: <b id="ov-split">-:--.-</b> /500m</button></div>
       </div>
     </div>

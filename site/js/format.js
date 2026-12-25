@@ -37,3 +37,17 @@ export function when(d, { year = false } = {}) {
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${year ? ' ' + d.getFullYear() : ''}, ${hm}`;
 }
+
+// The app's Distance tile: meters below 1 km, then km with 2 decimals (every 10 m),
+// rounded down so it never runs ahead. joost: five digits got squeezed and nobody
+// needs the last meter on the water.
+export function distance(m) {
+  const v = Math.max(0, m || 0);
+  if (v < 1000) return { text: String(Math.floor(v)), unit: 'm' };
+  return { text: (Math.floor(v / 10) / 100).toFixed(2), unit: 'km' };
+}
+
+// A count with a narrow no-break space between thousands (1 188 strokes), easier to read.
+export function count(n) {
+  return String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+$)/g, '\u202f');
+}

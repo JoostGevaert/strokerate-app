@@ -4,9 +4,9 @@
 import { StrokeDetector } from './stroke-detector.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { MovingGate } from './moving.js';
-import { clock, split, when, totals } from './format.js';
+import { clock, split, when, totals, distance, count } from './format.js';
 import { howToAllow } from './help.js';
-import { Recorder, num, listOutings, deleteOuting, addAvgSplits } from './recorder.js';
+import { Recorder, num, listOutings, deleteOuting, addAvgSplits, compactOutings, converting, onConverting, CONVERTING } from './recorder.js';
 import { outingTools } from './outing-tools.js';
 import { afterOuting } from './after-outing.js';
 import { BOATS, BOAT_CODES, boatOf, boatText, withBoat } from './boats.js';
@@ -109,7 +109,7 @@ function fitVal(el) {
 const FIT_IDS = ['v-time', 'v-dist', 'v-speed', 'v-split', 'v-strokes'];
 // the web font arriving (or failing) changes every width
 document.fonts?.addEventListener('loadingdone', () => { fitShapes = new WeakMap(); for (const id of FIT_IDS) fitVal($(id)); });
-function setStrokes(n) { const el = $('v-strokes'); el.textContent = n; fitVal(el); }
+function setStrokes(n) { const el = $('v-strokes'); el.textContent = count(n); fitVal(el); }
 
 // The two splits change a tenth with nearly every GPS fix, which is too busy to
 // read on the water, so they refresh once a second (wall clock, so a fast replay
@@ -137,7 +137,10 @@ function show({ elapsed, rate, speed, dist, avg = null }) {
   $('v-time').innerHTML = P(clock(elapsed));
   $('v-rate').textContent = rate === null ? '--' : Math.round(rate);
   updateSplits({ elapsed, speed, avg });
-  $('v-dist').textContent = Math.floor(dist);
+  const d = distance(dist);
+  $('v-dist').textContent = d.text;
+  const unit = document.querySelector('.m-dist .u');
+  if (unit.textContent !== d.unit) unit.textContent = d.unit;
   fitVal($('v-time')); fitVal($('v-dist'));
 }
 
@@ -279,11 +282,14 @@ async function showTotals(lib) {
   el.replaceChildren(b, '.', document.createElement('br'), 'Publishing yours helps make stroke detection more accurate.');
 }
 
+onConverting(() => renderOutings()); // a list line says while an outing converts
 async function renderOutings() {
   let list = [];
   try { list = await listOutings(); } catch (e) { return; }
   // older outings: work out their average split while rowing once, then show it
   if (!startedAt && list.some((x) => x.endedAt && !('avg_split_s' in x))) addAvgSplits().then((ch) => ch && renderOutings()).catch(() => {});
+  // ended outings: turn their 2-second recording pieces into one .parquet, so /dash opens them fast
+  if (!startedAt) compactOutings().catch(() => {});
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();
   if (on && !startedAt) showTotals(lib);
@@ -317,7 +323,7 @@ async function renderOutings() {
     // the boat is a button: tap it to change it
     const shown = x.endedAt ? [tools.boat({ key: x.id, code: x.boat, published: Boolean(rec), changed: renderOutings }), ' ' + rest] : (startedAt ? 'recording' : 'interrupted');
     const row = item(when(st), shown,
-      on ? lib.thanksText(rec) : '');
+      [converting.has(x.id) ? CONVERTING : '', on ? lib.thanksText(rec) : ''].filter(Boolean).join(' · '));
     if (startedAt && !x.endedAt) continue;
     // View opens the outing in the dashboard (same site, so it reads the same phone storage)
     row.append(viewLink('dash/?outing=' + encodeURIComponent(x.id)));

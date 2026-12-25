@@ -31,7 +31,7 @@ export function outingTools({ toast, cls = 'btn icon' }) {
       const [title, sub, fn, c] = it;
       const b = document.createElement('button'); b.type = 'button'; if (c) b.className = c;
       b.append(title);
-      if (sub) { const sm = document.createElement('small'); sm.textContent = sub; b.append(sm); }
+      for (const t of [].concat(sub || [])) { const sm = document.createElement('small'); sm.textContent = t; b.append(sm); } // a list: one line each
       b.onclick = (e) => { e.stopPropagation(); fn(b); };
       m.append(b);
     }
@@ -89,13 +89,13 @@ export function outingTools({ toast, cls = 'btn icon' }) {
     b.onclick = (e) => {
       e.stopPropagation();
       if (!rec) return pop(b, [
-        ['Publish as open data', lib.WHY + '. Anonymized, public and listed in the open data catalog', () => publishIt(true)],
+        ['Publish as open data', [lib.WHY, 'Anonymized, public and listed in the open data catalog'], () => publishIt(true)],
         ['Share by link', 'Anonymized and public, but only for people with the link', () => publishIt(false)],
       ]);
       let sure = false;
       const items = () => [lib.publishedText(rec), ...(rec.listed ? [{ thanks: 'Thank you: this outing helps tune stroke detection.' }] : []),
         ['Copy link', 'Opens this outing on strokerate.app/dash', () => { closePop(); copyLink(lib, rec.id); }],
-        ...(rec.listed ? [] : [['Also publish as open data', lib.WHY + '. Lists it in the open data catalog too', async () => {
+        ...(rec.listed ? [] : [['Also publish as open data', [lib.WHY, 'Lists it in the open data catalog too'], async () => {
           closePop(); toast('Publishing as open data…', 0);
           try { await lib.addToOpenData(key, rec); toast('Published as open data. Thank you!', 4000); redraw(); } catch (err) { toast('That did not work: ' + err.message); }
         }]]),

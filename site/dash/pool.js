@@ -3,6 +3,8 @@
 // detectors compared on /stroke-detector) go side by side. Each worker is sent the
 // motion data once per outing. Where workers can't start, the runs happen here instead.
 // job: detectors.js detect. Used by /dash and /stroke-detector; no page state here.
+import { timeIndex } from './outing.js';
+
 const POOL = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
 const workers = [], queue = [];
 let jobId = 0, noWorkers = typeof Worker === 'undefined';
@@ -27,6 +29,12 @@ export function detectRun(m, job, first = false) {
 export function loadAndRun(src, job) {
   return new Promise((resolve, reject) => { queue.unshift({ src, job, resolve, reject }); pump(); });
 }
+// A run is back: the stroke phases get their time lookup again (a function, which
+// can't come from another thread), and a run that read the motion data hands it on.
+function done(q, r, motion) {
+  if (r.phases) r.phases.at = timeIndex(motion.t);
+  q.resolve(q.src ? { motion, ...r } : r);
+}
 function pump() {
   while (queue.length) {
     const w = freeWorker();
@@ -36,8 +44,8 @@ function pump() {
       setTimeout(async () => {
         try {
           const { detect, loadMotion } = await import('./detectors.js');
-          if (q.src) { const motion = await loadMotion(q.src); q.resolve({ motion, ...detect(motion, q.job) }); }
-          else q.resolve(detect(q.m, q.job));
+          const motion = q.src ? await loadMotion(q.src) : q.m;
+          done(q, detect(motion, q.job), motion);
         } catch (e) { q.reject(e); }
       }, 30);
       continue;
@@ -48,8 +56,7 @@ function pump() {
       if (data.id !== id) return;
       w.busy = false;
       if (data.error) q.reject(new Error(data.error));
-      else if (q.src) { w.motion = data.motion; q.resolve({ motion: data.motion, ...data.result }); }
-      else q.resolve(data.result);
+      else { if (q.src) w.motion = data.motion; done(q, data.result, w.motion); }
       pump();
     };
     // the worker itself didn't start (a browser without module workers): run here from now on

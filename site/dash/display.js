@@ -64,6 +64,6 @@ export function renderDisplay() {
     const hd = headData();
     S.map.getSource('head').setData(hd);
     const c = hd.features[0]?.geometry.coordinates;
-    if (c && S.play && !$('tab-outing').hidden && !S.map.getBounds().contains(c)) S.map.panTo(c, { animate: false });
+    if (c && S.follow && !$('tab-outing').hidden && !S.map.getBounds().contains(c)) S.map.panTo(c, { animate: false });
   }
 }

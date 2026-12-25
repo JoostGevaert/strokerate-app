@@ -117,14 +117,132 @@ export async function addAvgSplits() {
   const { avgSplitFromGps } = await import('./speed.js');
   const d = await db();
   for (const x of todo) {
-    const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(x.id)));
-    const gps = await Promise.all(chunks.filter((c) => c.kind === 'gps').map(async (c) => { const p = await unzipChunk(c); return typeof p === 'string' ? p : p.text(); }));
-    const v = avgSplitFromGps([GPS_HEAD, ...gps].join('\n'));
+    const gps = (await outingFiles(x)).find((f) => /-gps\.csv$/i.test(f.name || ''));
+    const v = gps ? avgSplitFromGps(await gps.text()) : null;
     const tx = d.transaction('outings', 'readwrite');
     tx.objectStore('outings').put({ ...x, avg_split_s: v === null ? null : Math.round(v * 10) / 10 });
     await done(tx);
   }
   return true;
+}
+
+// While recording, an outing is saved as a small chunk every 2 s: an hour is
+// ~3,600 gzipped pieces, and opening it had to unzip every one (seconds on a
+// phone). Once it has ended, it becomes one .parquet (the same file Download
+// gives), kept as a single chunk of kind 'parquet' in place of the pieces, so
+// /dash opens it like a picked file: GPS columns first.
+// The swap is one transaction that first checks the pieces are still the ones
+// it converted, so two pages converting at once can't keep two copies.
+// The work runs in a Web Worker (compact-worker.js) where the browser can, so the
+// .parquet writer (seconds on a phone, right after Stop) never freezes the page.
+// Which outings are being converted right now (lists show it), here or in the
+// worker: onConverting(fn) calls fn() whenever that changes.
+export const converting = new Set();
+export const CONVERTING = 'Converting to .parquet…'; // what the lists say meanwhile
+const watchers = new Set();
+export const onConverting = (fn) => { watchers.add(fn); return () => watchers.delete(fn); };
+let busyHook = null; // the worker reports to the page through this
+export const setBusyHook = (fn) => { busyHook = fn; };
+function setBusy(id, on) {
+  if (on) converting.add(id); else converting.delete(id);
+  if (busyHook) busyHook(id, on);
+  for (const fn of watchers) { try { fn(); } catch (e) {} }
+}
+let worker = null, jobs = 0;
+const waiting = new Map();
+function inWorker(msg) {
+  if (worker === null) {
+    try {
+      worker = new Worker(new URL('./compact-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = (e) => {
+        if (e.data.busy !== undefined) { setBusy(e.data.busy, e.data.on); return; }
+        const w = waiting.get(e.data.n); waiting.delete(e.data.n); if (w) e.data.err ? w.rej(new Error(e.data.err)) : w.res(e.data.r); };
+      worker.onerror = () => { for (const w of waiting.values()) w.rej(new Error('compact worker failed')); waiting.clear(); worker = false; };
+    } catch (e) { worker = false; }
+  }
+  if (!worker) return null;
+  const n = ++jobs;
+  return new Promise((res, rej) => { waiting.set(n, { res, rej }); worker.postMessage({ ...msg, n }); });
+}
+const HAS_WORKER = typeof window !== 'undefined' && typeof Worker === 'function';
+export function compactOuting(outing) {
+  return (HAS_WORKER && inWorker({ outing })) || compactHere(outing);
+}
+// One conversion per outing at a time in this page (the lists and View can ask together).
+const running = new Map();
+export function compactHere(outing) {
+  if (!outing || !outing.endedAt) return Promise.resolve(false);
+  if (!running.has(outing.id)) running.set(outing.id, convert(outing).finally(() => running.delete(outing.id)));
+  return running.get(outing.id);
+}
+// How many chunks an outing has: 1 once converted, more while it is in pieces.
+const chunkCount = async (d, id) => req(d.transaction('chunks').objectStore('chunks').index('outing').count(IDBKeyRange.only(id)));
+// Whether an outing still has its recording pieces (so opening it waits for the conversion).
+export async function needsConverting(outing) {
+  return Boolean(outing && outing.endedAt) && (await chunkCount(await db(), outing.id)) > 1;
+}
+async function convert(outing) {
+  const d = await db();
+  const range = IDBKeyRange.only(outing.id);
+  const idx = () => d.transaction('chunks').objectStore('chunks').index('outing');
+  const keys = await req(idx().getAllKeys(range));
+  const chunks = await req(idx().getAll(range));
+  // nothing to do, changed while read, or already (or half) converted by another copy: leave it alone
+  if (!chunks.length || keys.length !== chunks.length || chunks.some((c) => c.kind === 'parquet')) return false;
+  setBusy(outing.id, true);
+  try { return await swapIn(d, outing, range, keys, chunks); }
+  finally { setBusy(outing.id, false); }
+}
+async function swapIn(d, outing, range, keys, chunks) {
+  const { outingParquetFile } = await import('./parquet.js');
+  const files = await chunkFiles(outing, chunks);
+  const file = await outingParquetFile(files);
+  // Check before the pieces go: the .parquet reads back with every motion sample
+  // and GPS fix. If not, or if saving fails (storage full, app closed), the
+  // pieces stay: the swap below is one transaction, all or nothing.
+  const lines = async (f) => { const t = await f.text(); let n = 0; for (let i = t.indexOf('\n'); i >= 0; i = t.indexOf('\n', i + 1)) if (i + 1 < t.length && t[i + 1] !== '\n') n++; return n; };
+  const { parquetOutingReader, blobBuffer } = await import('./parquet.js');
+  const back = await parquetOutingReader(blobBuffer(file));
+  const [m, g] = await Promise.all([back.motion(), back.gps()]);
+  const [mWant, gWant] = await Promise.all([lines(files[0]), lines(files[1])]);
+  if (m.n !== mWant || g.length !== gWant) throw new Error(`the converted outing did not read back whole (${m.n}/${mWant} samples, ${g.length}/${gWant} fixes)`);
+  const tx = d.transaction('chunks', 'readwrite'), store = tx.objectStore('chunks');
+  let swapped = false;
+  store.index('outing').getAllKeys(range).onsuccess = (e) => {
+    const now = e.target.result;
+    if (now.length !== keys.length || now.some((k, i) => k !== keys[i])) return; // changed meanwhile: leave it
+    for (const k of keys) store.delete(k);
+    store.add({ outing: outing.id, kind: 'parquet', blob: file });
+    swapped = true;
+  };
+  await done(tx);
+  return swapped;
+}
+// Converts every ended outing that still has its recording pieces (in the
+// background, from the outing lists). Returns whether any changed.
+let compacting = null;
+export function compactOutings() {
+  return (HAS_WORKER && inWorker({ all: true })) || compactAllHere();
+}
+export function compactAllHere() {
+  if (!compacting) compacting = compactAll().finally(() => { compacting = null; });
+  return compacting;
+}
+async function compactAll() {
+  const d = await db();
+  let any = false;
+  for (const x of await listOutings()) {
+    if (!x.endedAt) continue;
+    if ((await chunkCount(d, x.id)) > 1 && await compactHere(x)) any = true;
+  }
+  return any;
+}
+// The outing's .parquet once it has been converted (a File, read from disk only
+// in the parts asked for), else null.
+export async function outingParquet(outing) {
+  const d = await db();
+  const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(outing.id)));
+  return chunks.length === 1 && chunks[0].kind === 'parquet' ? chunks[0].blob : null;
 }
 
 export async function deleteOuting(id) {
@@ -143,6 +261,11 @@ export async function deleteOuting(id) {
 export async function outingFiles(outing) {
   const d = await db();
   const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(outing.id)));
+  const pq = chunks.find((c) => c.kind === 'parquet');
+  if (pq) return (await import('./parquet.js')).parquetOutingFiles(pq.blob);
+  return chunkFiles(outing, chunks);
+}
+async function chunkFiles(outing, chunks) {
   const plain = await Promise.all(chunks.map(unzipChunk)); // Blobs or strings, in order
   const parts = (head, k) => {
     const out = [head];

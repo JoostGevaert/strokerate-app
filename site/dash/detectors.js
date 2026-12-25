@@ -26,7 +26,7 @@ export function detect(m, { kind, params = {}, linear = true, phases = false, re
   let run = runDetector(DETECTORS[kind], m, params, { linear });
   if (fixes) run = keepMoving(run, fixes);
   const out = { run };
-  if (phases || ref) { const { at, ...p } = strokePhases(m, run); out.phases = p; } // at is a function, which can't go between threads: detect.js runStrokes puts it back
+  if (phases || ref) { const { at, ...p } = strokePhases(m, run); out.phases = p; } // at is a function, which can't go between threads: pool.js puts it back
   if (ref) { out.ref = referenceRate(m.t, run.x); out.catches = out.phases.phases.map((p) => p.catch); }
   return out;
 }

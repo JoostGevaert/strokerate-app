@@ -12,7 +12,7 @@ import { PHONE, appWin, onAppLoad, setOrient, sizeFrame } from './display.js';
 import { GUTTERS, RAILS, applyPanels, applySizes, current, fitCycle, fitHeader, ro, saveSizes, setSize, togglePanel } from './layout.js';
 import { renderKey, trackColor } from './map.js';
 import { openFile, openMenu, route, setOpenMenu } from './open.js';
-import { jumpStroke, placeClock, seek, setPlay } from './playback.js';
+import { jumpStroke, placeClock, seek, setFollow, setPlay } from './playback.js';
 import { saveCsv, saveMenu, saveParquet, setSaveMenu } from './save.js';
 import './publish.js';
 import { $, FILL, KEYS, S, stored } from './state.js';
@@ -53,6 +53,11 @@ $('play').addEventListener('click', () => setPlay(!S.play));
 $('back').addEventListener('click', () => seek(S.at - 10000));
 $('fwd').addEventListener('click', () => seek(S.at + 10000));
 $('pace').addEventListener('change', () => { S.pace = +$('pace').value; });
+$('follow').addEventListener('click', () => setFollow(!S.follow));
+setFollow(S.follow, true);
+// speed and Follow on a row of their own (too narrow for all five): room for Follow's label again
+{ const tr = document.querySelector('.transport'), t2 = tr.querySelector('.t2');
+  new ResizeObserver(() => { tr.classList.remove('wrapped'); tr.classList.toggle('wrapped', t2.offsetTop > $('play').offsetTop + 4); }).observe(tr); } // measured without the label, so it can't hold itself on the second row
 $('scrub').addEventListener('input', () => seek(+$('scrub').value * 1000));
 new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
 for (const id of ['overview', 'cycle', 'map']) ro.observe($(id));
@@ -168,5 +173,6 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '[') jumpStroke(-1);
   else if (e.key === ']') jumpStroke(1);
   else if (e.key === 'r' || e.key === 'R') $('rotate').click();
+  else if (e.key === 'f' || e.key === 'F') setFollow(!S.follow);
 });
 applyPanels();
