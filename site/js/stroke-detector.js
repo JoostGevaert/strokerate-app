@@ -1,38 +1,24 @@
-// Stroke detection that always counts a stroke at the catch.
+// Counts a stroke at each catch, from the phone's accelerometer.
 //
-// Same input as stroke-peak.js: samples { t (ms), ax, ay, az } with gravity, and
-// optionally { lx, ly, lz } without it. Steps 1-3 are the same as there:
-// gravity, the horizontal plane, two low-pass stages and the fore-aft axis
-// (principal component). After that it works differently:
+// Input: samples { t (ms), ax, ay, az } with gravity, and optionally
+// { lx, ly, lz } without it (the browser's own gravity-free acceleration).
 //
-// 4. the fore-aft signal is split into turning points with a "zigzag": a top
-//    counts once the signal has fallen a set swing below it, a bottom once it
-//    has risen that swing above it. The swing adapts to the strokes (a
-//    fraction of the recent top-to-bottom height), so small vibration humps
-//    are ignored;
-// 5. which way along the axis is forward is decided from timing. In every
-//    stroke the boat brakes hard at the catch (the dip) and is pushed during
-//    the drive (the hump). The drive is shorter than the recovery, so going
-//    forward, dip -> hump is quicker than hump -> next dip. Each stroke casts a
-//    vote; the phone doesn't move in the boat, so the direction only changes
-//    on a strong majority;
-// 6. a dip, seen the forward way round, followed within MAX_DRIVE by a push
-//    at least MIN_STROKE higher is a catch and its drive: one stroke. It is
-//    known once the push is over, about a second after the catch, and counted
-//    at the catch. The smoothing runs a steady CATCH_DELAY behind the boat, so
-//    the catch is the smoothed dip moved back by that. (Looking for the lowest
-//    point in a lightly smoothed copy instead lands on vibration spikes.)
-// 7. at the start, the strokes rowed before the forward direction was known
-//    (the first two or three) are counted as soon as it is.
-// The rate is worked out separately, by StrokeRate (rate.js), from the dips.
-//
-// Tuned on the 16 Dec 2026 outing (see test/fixtures/README.md): about as
-// close to the offline reference rate as stroke-peak.js, but the count always
-// lands on the catch instead of switching between the catch and the drive.
+// 1. Remove gravity and the vertical part, smooth twice to damp the hull's
+//    vibration, and project onto the fore-aft axis (the main direction of the
+//    horizontal acceleration).
+// 2. Split that signal into dips and pushes with a zigzag: a turning point
+//    counts once the signal has moved back by a swing that adapts to the
+//    recent stroke height.
+// 3. Find which way is forward from timing: the drive (catch dip to push) is
+//    shorter than the recovery. Every stroke votes; the phone stays put, so
+//    the direction only flips on a strong majority.
+// 4. A dip followed within MAX_DRIVE by a push at least MIN_STROKE higher is
+//    one stroke, counted at the catch (the smoothed dip less CATCH_DELAY).
+// The rate is worked out from the strokes by StrokeRate (rate.js).
 
-// Which detector counted an outing's strokes, saved with its summary (summary.js).
-// Bump it with every change to how strokes are found, which count or how rate is
-// averaged (this file, rate.js or moving.js); test/summary.test.mjs fails until you do.
+// Saved with each outing's summary. Bump it with every change to how strokes
+// are found or counted, or how the rate is averaged (this file, rate.js or
+// moving.js); test/summary.test.mjs fails until you do.
 export const STROKE_DETECTOR = '1.2';
 
 export const DEFAULTS = Object.freeze({
@@ -52,8 +38,8 @@ export const DEFAULTS = Object.freeze({
   RATE_STROKES: 3,       // the rate is the average over this many strokes (rate.js)
   MAX_SAMPLE_GAP: 0.5,   // s without samples that breaks off the stroke in progress
   MAX_TILT: 8,           // degrees the phone may tilt quickly before strokes around it are ignored
-  TILT_HOLD: 1.0,        // s the tilt must last: the boat pitching at the first strokes of a piece is shorter
-  CATCH_DELAY: 0.2,      // s the smoothed dip comes after the catch (measured on 16 Dec: 0.18-0.25 s)
+  TILT_HOLD: 1.0,        // s the tilt must last to count as handling
+  CATCH_DELAY: 0.2,      // s the smoothed dip comes after the catch
 });
 
 import { StrokeRate } from './rate.js';
@@ -86,7 +72,7 @@ export class StrokeDetector {
     this.turns = [];           // last turning points { t, v, kind: 1 top, -1 bottom }
     this.votes = 0;            // forward-direction votes, -ORIENT_VOTES..ORIENT_VOTES
     this.orient = 0;           // +1: forward is +x, -1: forward is -x, 0: not known yet
-    this.sign = 0;             // 0 or 1, as in stroke-peak.js: 1 when forward is -x
+    this.sign = 0;             // 1 when forward is -x
     this.strokes = [];         // catch times, ms
     this.dips = [];            // the smoothed dips behind them, ms: steadier, so the rate uses these
     this.added = [];           // catch times counted by the last push (usually none or one)
@@ -101,36 +87,32 @@ export class StrokeDetector {
   // The swing a turning point needs, m/s².
   swing() { return Math.max(this.p.MIN_SWING, this.p.SWING_FRACTION * this.height); }
 
-  // Returns a catch time (ms) when this sample confirms one, else null. When
-  // the forward direction has just been found, the catches before it count too:
-  // all of them are in this.added, and the latest is returned.
+  // Returns a catch time (ms) when this sample confirms one, else null. All
+  // catches it confirms are in this.added (several when the forward direction
+  // has just been found and the earlier strokes count too).
   push(s) {
     this.added = [];
-    // a gap in the samples (the page was in the background, the phone busy):
-    // nothing from before it belongs to a stroke after it
+    // a gap in the samples breaks off the stroke in progress
     if (this.last !== null && s.t - this.last > 1000 * this.p.MAX_SAMPLE_GAP) {
       this.seek = 1; this.ext = -Infinity; this.turns = []; this.early = [];
     }
     const dt = this.last === null ? 0 : Math.min(0.2, Math.max(0, (s.t - this.last) / 1000));
     this.last = s.t;
-    // Written out per axis, without new arrays: it runs for every sample, and on a
-    // phone /dash replays a whole outing (hundreds of thousands of samples) at once.
+    // per axis, without new arrays: this runs for every sample
     const P = this.p;
     const hasLinear = s.lx !== undefined && s.lx !== null && Number.isFinite(s.lx);
     const n0 = hasLinear ? s.ax - s.lx : s.ax, n1 = hasLinear ? s.ay - s.ly : s.ay, n2 = hasLinear ? s.az - s.lz : s.az;
     if (this.g === null) { this.g = [n0, n1, n2]; return null; }
     const g = this.g;
     g[0] = ema(g[0], n0, dt, P.TAU_GRAVITY); g[1] = ema(g[1], n1, dt, P.TAU_GRAVITY); g[2] = ema(g[2], n2, dt, P.TAU_GRAVITY);
-    // the phone tilting (picked up, knocked, remounted) moves the gravity
-    // direction quickly; strokes around that are the hand, not the boat
+    // the phone tilting for a while (picked up, knocked) means strokes around
+    // it are the hand, not the boat; a short tilt is the boat pitching
     const gs = this.gSlow;
     if (gs) { gs[0] = ema(gs[0], g[0], dt, 5); gs[1] = ema(gs[1], g[1], dt, 5); gs[2] = ema(gs[2], g[2], dt, 5); }
     else this.gSlow = g.slice();
     const sl = this.gSlow;
     const gn = Math.hypot(g[0], g[1], g[2]);
     const cos = (g[0] * sl[0] + g[1] * sl[1] + g[2] * sl[2]) / ((gn * Math.hypot(sl[0], sl[1], sl[2])) || 1);
-    // (a short tilt is the boat itself: the first catches of a piece pitch it
-    // briefly by 8-9 degrees, and those strokes count; 16, 19 and 20 Dec 2026)
     if (cos < Math.cos(P.MAX_TILT * Math.PI / 180)) {
       if (this.tiltSince === null) this.tiltSince = s.t;
       if (s.t - this.tiltSince >= 1000 * P.TILT_HOLD) this.handledUntil = s.t + 3000;
@@ -149,7 +131,7 @@ export class StrokeDetector {
     if (f2) { f2[0] = ema(f2[0], this.f1[0], dt, P.TAU_SMOOTH); f2[1] = ema(f2[1], this.f1[1], dt, P.TAU_SMOOTH); f2[2] = ema(f2[2], this.f1[2], dt, P.TAU_SMOOTH); }
     else this.f2 = this.f1.slice();
     const f = this.f2;
-    // the last AXIS_WINDOW of it, from bufStart on (cheaper than shifting the array each time)
+    // keep the last AXIS_WINDOW for the axis
     this.buf.push([s.t, f[0], f[1], f[2]]);
     while (this.bufStart < this.buf.length && this.buf[this.bufStart][0] < s.t - P.AXIS_WINDOW) this.bufStart++;
     if (this.bufStart > 4096) { this.buf = this.buf.slice(this.bufStart); this.bufStart = 0; }
@@ -184,9 +166,7 @@ export class StrokeDetector {
     return this.added.length ? this.added[this.added.length - 1] : null;
   }
 
-  // A stroke is a catch (a dip, seen forward) followed by the drive's push (a
-  // top) soon after and clearly higher. Light dips while paddling or drifting,
-  // with no drive behind them, don't count.
+  // A catch (a dip, seen forward) followed soon by a clearly higher push.
   stroke(dip, top) {
     const o = this.orient;
     if (dip.kind !== -o || top.kind !== o) return;
@@ -210,8 +190,8 @@ export class StrokeDetector {
   // The catch itself: the smoothed dip at t, less the smoothing's delay.
   catchTime(t) { return t - 1000 * this.p.CATCH_DELAY; }
 
-  // One vote per turning point, from the last three: x, y and z. If x and z are
-  // bottoms, forward is +x when x -> y (the drive) is quicker than y -> z.
+  // One vote per turning point, from the last three x, y, z: if x and z are
+  // dips, forward is +x when x -> y (the drive) is quicker than y -> z.
   vote() {
     const n = this.turns.length;
     if (n < 3) return;
@@ -248,21 +228,16 @@ export class StrokeDetector {
       if (!len) return;
       v = [w0 / len, w1 / len, w2 / len];
     }
-    // While the boat drifts or rests there is hardly any fore-aft signal, and the
-    // axis of what's left (noise, waves) wanders: it can turn right round and come
-    // back pointing aft, and then the strokes after the rest are read backwards
-    // until enough votes flip the direction (20 Dec 2026: 75 s of rowing lost).
-    // So keep the axis from before the rest until there is signal again.
+    // during a rest there is too little signal for a reliable axis: keep the old one
     const spread = c00 * v[0] * v[0] + c11 * v[1] * v[1] + c22 * v[2] * v[2] + 2 * (c01 * v[0] * v[1] + c02 * v[0] * v[2] + c12 * v[1] * v[2]);
     this.spread = spread;
     if (this.axis && spread < this.p.AXIS_MIN_SPREAD) return;
-    // keep the axis pointing the same way as before so forward stays forward
+    // keep it pointing the same way, so forward stays forward
     if (this.axis && v[0] * this.axis[0] + v[1] * this.axis[1] + v[2] * this.axis[2] < 0) v = v.map((x) => -x);
     this.axis = v;
   }
 
-  // Strokes per minute, or null when there is no rate to show (see rate.js).
-  // It is fed the smoothed dips: the exact catch times wobble by a tenth of a
-  // second with the hull's vibration, the dips don't.
+  // Strokes per minute, or null (rate.js). Fed the smoothed dips, which are
+  // steadier than the catch times.
   rate(now) { return this.rater.rate(now); }
 }
