@@ -161,8 +161,6 @@ button.tool.armed { width: auto; padding: 5px 12px; color: #ff6b6b; border-color
 
 /* ---------- dashboard ---------- */
 .tab { display: grid; grid-template-columns: clamp(280px, 26vw, 340px) minmax(0, 1fr); gap: 14px; padding: 14px clamp(10px, 2vw, 18px) 30px; }
-/* Desktop: the plots stay in view while you scroll through the sliders. */
-@media (min-width: 901px) { #tab-strokes main { position: sticky; top: 8px; align-self: start; } }
 aside { display: flex; flex-direction: column; gap: 14px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
 .card h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; font-weight: 600; }
@@ -184,7 +182,6 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); aspect-ratio: 390 / 844; }
 /* Turned, the phone keeps its size: its long side stays the portrait height. */
 .frame[data-orient="landscape"] { width: min(100%, calc(var(--fh) + 6px)); aspect-ratio: 844 / 390; }
-@media (min-width: 901px) { #tab-strokes .frame[data-orient="portrait"] { width: 100%; } }
 
 /* ---------- outing tab ----------
    Playback and the stroke | the map (or every 500 m) | the phone, with the timeline docked along the bottom.
@@ -272,9 +269,6 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   #empty { overflow: auto; }
   #dash { flex: 1 1 0; min-height: 0; }
   #dash > .tab { height: 100%; padding: 12px; gap: 12px; }
-  #tab-strokes { overflow: auto; }
-  #tab-strokes .c-display { --fh: calc(100svh - 52px - 24px - 74px - 96px); }
-  #tab-strokes .frame[data-orient="portrait"] { width: min(100%, calc(var(--fh) * 390 / 844 + 6px)); margin: 0 auto; }
   #dash > #tab-outing { grid-template-rows: minmax(0, 1fr) var(--gd) var(--dockh, var(--dock)); gap: 0; } /* the gutters are the gaps */
   #dash > #tab-outing.no-dock { --gd: 40px; --dockh: 0px; } #tab-outing.no-dock .dock { display: none; }
   #g-dock { display: block; grid-column: 1 / -1; grid-row: 2; } .dock { grid-row: 3; }

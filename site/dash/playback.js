@@ -1,28 +1,20 @@
 // The playhead: seeking, playing, following it in the plots, jumping a stroke.
 import { lastAtOrBefore } from './outing.js';
 import { renderDisplay } from './display.js';
-import { followOverview, renderCycle, winAround } from './plots.js';
+import { followOverview, renderCycle } from './plots.js';
 import { $, S } from './state.js';
 
-export function seek(ms, fromClick) {
+export function seek(ms) {
   S.at = Math.max(0, Math.min(S.t1 - S.t0, ms));
-  follow(fromClick);
+  follow();
 }
 
-export function follow(fromClick) {
-  if (!S.plots.detail) return; // still opening: the plots aren't there yet
+export function follow() {
+  if (!S.plots.overview || !S.run) return; // still opening: the plots aren't there yet
   followOverview();
-  const d = S.plots.detail, r = S.plots.raw;
-  const cur = d.scales.x;
-  // keep the window still for clicks inside it; otherwise centre it on the playhead
-  const sec = S.at / 1000;
-  if (!fromClick || cur.min === undefined || sec < cur.min || sec > cur.max || Math.abs(cur.max - cur.min - S.win) > 0.01) {
-    const w = winAround(S.at);
-    d.setScale('x', w); r.setScale('x', w);
-  } else { d.redraw(false); r.redraw(false); }
-  S.plots.overview.redraw(false); S.plots.compare.redraw(false);
+  S.plots.overview.redraw(false);
   renderCycle();
-  $('scrub').value = sec;
+  $('scrub').value = S.at / 1000;
   renderDisplay();
 }
 
@@ -52,8 +44,8 @@ export function setPlay(on) {
 }
 
 export function jumpStroke(dir) {
-  if (!S.tuned) return;
-  const st = S.tuned.strokes, t = S.t0 + S.at;
+  if (!S.run) return;
+  const st = S.run.strokes, t = S.t0 + S.at;
   const i = lastAtOrBefore(st, t - (dir < 0 ? 1 : 0));
   const j = dir < 0 ? i : i + 1;
   if (j >= 0 && j < st.length) seek(st[j] - S.t0, true);

@@ -4,7 +4,7 @@ import { fileId, keepFile, listFiles, getFile, forgetFile, getPublished, listPub
 import { csvOutingReader, outingStats, parseMeta, replaySpeed } from './outing.js';
 import { when, totals } from '../js/format.js';
 import { listOutings, outingFiles, deleteOuting, addAvgSplits } from '../js/recorder.js';
-import { ensureComparison, refreshTuned, runTuned } from './detect.js';
+import { refreshStrokes, runStrokes } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
 import { seek, setPlay } from './playback.js';
@@ -13,7 +13,7 @@ import { showPublish } from './publish.js';
 import { outingTools } from '../js/outing-tools.js';
 import { boatChip, boatGrid, boatOf, boatText, rememberBoat, rememberedBoat, withBoat } from '../js/boats.js';
 import { publishedSource, openDataTotals, publishedText, thanksText, totalsText } from '../js/publish.js';
-import { $, K, S } from './state.js';
+import { $, S } from './state.js';
 import { renderTotals } from './tables.js';
 
 // #status is a small toast at the bottom of the screen: status() shows work in
@@ -57,7 +57,7 @@ async function openParquet(buf, name, opts = {}, file = null) {
     if (opts.example || opts.pub || !file) { await loadReader(reader, files, opts); return; }
     const id = fileId(file);
     if (!(await loadReader(reader, files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
-    const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+    const st = outingStats(S.run.strokes, S.speed, S.t0, S.t1);
     keepFile(file, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, split_s: Number.isFinite(st.split) ? Math.round(st.split * 10) / 10 : undefined, strokes: st.strokes, motion: S.outing.motion.n, boat: S.outing.meta.boat })
       .catch((e) => console.warn('Could not keep the file in this browser', e));
   } catch (e) {
@@ -68,8 +68,7 @@ async function openParquet(buf, name, opts = {}, file = null) {
 
 // Opens an outing in two steps, so something shows as soon as it can:
 // 1. the GPS fixes (small, read first): the header, the map and the speed;
-// 2. the motion data and the detector you see: strokes, rate, plots, playback.
-// The detectors compared on the Stroke detection tab run after that, in the background.
+// 2. the motion data and the app's stroke detector: strokes, rate, plots, playback.
 // reader: parquet.js parquetOutingReader or outing.js csvOutingReader. files: what
 // Save and Publish work from. opts.query is what the address bar gets (?outing=…,
 // ?file=… or ?example), so a reload opens the same outing, and the browser's Back
@@ -95,7 +94,7 @@ async function loadReader(reader, files, opts = {}) {
     showGps(outing, reader.span);
     status('Reading the strokes…');
     // read and run in the background (detect.js), so the map draws and moves meanwhile
-    const { motion, run, phases } = await runTuned(reader.src);
+    const { motion, run, phases } = await runStrokes(reader.src);
     if (n !== navSeq || S.outing !== outing) return false;
     outing.motion = motion;
     showMotion(outing, run, phases);
@@ -112,9 +111,9 @@ function showHome() {
   navSeq++;
   status('');
   setPlay(false);
-  S.outing = null; S.key = null; S.files = null; S.tuned = null;
+  S.outing = null; S.key = null; S.files = null; S.run = null;
   if (S.map) { S.map.remove(); S.map = null; S.mapReady = false; }
-  for (const id of ['dash', 'tabs', 'save', 'pick', 'stats']) $(id).hidden = true;
+  for (const id of ['dash', 'save', 'pick', 'stats']) $(id).hidden = true;
   $('empty').hidden = false;
   setOpenMenu(false);
   renderHome();
@@ -137,16 +136,15 @@ function showGps(outing, span) {
   for (const p of Object.values(S.plots)) p.destroy();
   S.plots = {};
   S.outing = outing;
-  S.tuned = S.cyc = S.old = S.ref = S.base = S.baseCatch = S.catches = null;
+  S.run = S.cyc = null;
   const g = outing.gps;
   S.t0 = span ? span.t0 : g.length ? g[0].t : 0;
   S.t1 = span ? span.t1 : g.length ? g[g.length - 1].t : S.t0 + 1000;
   S.at = 0;
-  if (innerWidth < 600 && S.win === 30) { S.win = 10; $('win').value = '10'; }
   $('scrub').max = (S.t1 - S.t0) / 1000; $('scrub').value = 0;
   S.speed = replaySpeed(g, S.t0, S.t1);
   $('empty').hidden = true;
-  for (const id of ['dash', 'tabs', 'save', 'pick', 'stats']) $(id).hidden = false;
+  for (const id of ['dash', 'save', 'pick', 'stats']) $(id).hidden = false;
   $('dash').classList.add('loading');
   showMeta();
   renderTotals();
@@ -154,23 +152,21 @@ function showGps(outing, span) {
   buildMap();
 }
 
-// Step 2: the motion data is in, with the run of the detector you see: everything
-// that shows strokes is drawn. The comparison for the Stroke detection tab follows.
+// Step 2: the motion data is in, with the stroke detector's run: everything
+// that shows strokes is drawn.
 function showMotion(outing, run, phases) {
   const m = outing.motion;
   S.t0 = m.t[0]; S.t1 = m.t[m.n - 1];
   $('scrub').max = (S.t1 - S.t0) / 1000;
-  S.xs = Float64Array.from(m.t, (t) => (t - S.t0) / 1000);
-  S.tuned = run; S.cyc = phases;
+  S.run = run; S.cyc = phases;
   S.speed = replaySpeed(outing.gps, S.t0, S.t1);
   $('dash').classList.remove('loading');
   showMeta();
   buildPlots();
-  refreshTuned(); // also puts the strokes and rates on the map
+  refreshStrokes(); // also puts the strokes and rates on the map
   seek(S.at);
   status('');
   requestAnimationFrame(fitPlots); // now that the legends are in, fill plots fit their cards
-  ensureComparison(); // only with the Stroke detection tab open
 }
 
 export function showMeta() {

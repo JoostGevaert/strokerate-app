@@ -1,25 +1,23 @@
-// Outing dashboard: map, accelerometer plots, a replay of the app's display
-// and live tuning of the stroke detector, for one recorded outing.
+// Outing dashboard: map, timeline, the stroke and a replay of the app's display, for one
+// recorded outing, with the stroke detector the app uses on the water. Other detectors and
+// their settings are compared on /stroke-detector.
 // Outings come from a dropped .parquet file, the published example, or from this browser's own
 // recordings when the page runs on the same site as the app.
 // This file wires the page up: event handlers and start-up, in page order. The work is in
 // state.js (shared state and settings), open.js (opening outings, the home list), save.js,
-// detect.js (detector runs), tables.js, plots.js, map.js, playback.js, display.js (the
-// embedded app), tuning.js (the detector panel), layout.js (panel sizes and what fits) and ui.js.
+// detect.js and pool.js (the detector run), tables.js, plots.js and plot-kit.js, map.js, playback.js,
+// display.js (the embedded app), layout.js (panel sizes and what fits) and ui.js.
 import { setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
-import { score } from './outing.js';
-import { ensureComparison, retune } from './detect.js';
 import { PHONE, appWin, onAppLoad, setOrient, sizeFrame } from './display.js';
-import { GUTTERS, RAILS, applyPanels, applySizes, current, fitCycle, fitHeader, ro, saveSizes, setSize, showTab, togglePanel } from './layout.js';
+import { GUTTERS, RAILS, applyPanels, applySizes, current, fitCycle, fitHeader, ro, saveSizes, setSize, togglePanel } from './layout.js';
 import { renderKey, trackColor } from './map.js';
 import { openFile, openMenu, route, setOpenMenu } from './open.js';
-import { follow, jumpStroke, placeClock, seek, setPlay } from './playback.js';
+import { jumpStroke, placeClock, seek, setPlay } from './playback.js';
 import { saveCsv, saveMenu, saveParquet, setSaveMenu } from './save.js';
 import './publish.js';
-import { $, FILL, K, KEYS, S, stored } from './state.js';
+import { $, FILL, KEYS, S, stored } from './state.js';
 import { setTable } from './tables.js';
-import { buildParams, loadParams, saveParams } from './tuning.js';
-import { hideTip, menu, menuBtn, setMenu, showTip, tip, tipFor, tipPinned } from './ui.js';
+import { hideTip, menu, menuBtn, setMenu, showTip, strokeDetectorLink, tip, tipFor, tipPinned } from './ui.js';
 
 // vendored as plain .js files so any static host serves them with the right type
 setWorkerUrl(new URL('./vendor/maplibre/maplibre-gl-worker.js', import.meta.url).href);
@@ -46,41 +44,18 @@ window.addEventListener('message', (e) => {
 $('rotate').addEventListener('click', () => setOrient($('frame').dataset.orient === 'portrait' ? 'landscape' : 'portrait'));
 { const o = stored(KEYS.orient, null); if (PHONE[o]) $('frame').dataset.orient = o; }
 new ResizeObserver(placeClock).observe(document.querySelector('.scrub'));
-window.addEventListener('hashchange', showTab);
-window.addEventListener('hashchange', ensureComparison); // the detector comparison runs only for its tab
-
-$('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); });
-$('reset').addEventListener('click', () => {
-  S.saved[S.kind] = { ...K().DEFAULTS }; S.linear = true;
-  buildParams(); saveParams(); retune();
-});
-for (const b of document.querySelectorAll('#kind button')) b.addEventListener('click', () => {
-  if (S.kind === b.dataset.kind) return;
-  S.kind = b.dataset.kind;
-  buildParams(); saveParams(); if (S.outing) retune();
-});
-$('copy').addEventListener('click', async () => {
-  const { PARAMS, DEFAULTS } = K();
-  const changed = PARAMS.filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (default ${DEFAULTS[k]})`);
-  const s = S.tuned && S.ref ? score(S.tuned, S.ref, S.speed.dist[S.speed.dist.length - 1]) : null;
-  const text = [
-    S.kind === 'catch' ? 'Detector: at the catch (stroke-detector.js).' : 'Detector: at the peak (stroke-peak.js, PR 12).',
-    changed.length ? changed.join('\n') : 'Default values.',
-    S.linear ? '' : 'Without the browser\'s gravity-free acceleration.',
-    s ? `Result: ${s.strokes} strokes, ${s.mPerStroke.toFixed(1)} m/stroke, ${Math.round(s.within * 100)}% within 1.5 spm of the reference.` : '',
-  ].filter(Boolean).join('\n');
-  $('copied').textContent = text; $('copied').hidden = false;
-  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy values'; }, 1500); } catch (e) {}
-});
+// the Stroke detection tab moved to its own page
+const toStrokeDetector = () => { if (location.hash === '#strokes') location.replace(strokeDetectorLink()); };
+window.addEventListener('hashchange', toStrokeDetector);
+toStrokeDetector();
 
 $('play').addEventListener('click', () => setPlay(!S.play));
 $('back').addEventListener('click', () => seek(S.at - 10000));
 $('fwd').addEventListener('click', () => seek(S.at + 10000));
 $('pace').addEventListener('change', () => { S.pace = +$('pace').value; });
 $('scrub').addEventListener('input', () => seek(+$('scrub').value * 1000));
-$('win').addEventListener('change', () => { S.win = +$('win').value; follow(); });
 new ResizeObserver(fitCycle).observe(document.querySelector('.c-cycle'));
-for (const id of ['overview', 'compare', 'cycle', 'detail', 'rawplot', 'map']) ro.observe($(id));
+for (const id of ['overview', 'cycle', 'map']) ro.observe($(id));
 $('open').addEventListener('click', (e) => { e.stopPropagation(); setSaveMenu(false); setOpenMenu(openMenu.hidden); });
 $('open-file').addEventListener('click', () => { setOpenMenu(false); $('file').click(); });
 document.addEventListener('click', (e) => { if (!openMenu.hidden && !openMenu.contains(e.target)) setOpenMenu(false); });
@@ -102,7 +77,7 @@ document.addEventListener('click', (e) => { if (!saveMenu.hidden && !saveMenu.co
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !saveMenu.hidden) { setSaveMenu(false); $('parquet').focus(); } });
 for (const b of saveMenu.querySelectorAll('button')) b.addEventListener('click', () => {
   setSaveMenu(false);
-  if (!S.tuned) return;
+  if (!S.run) return;
   if (b.dataset.get === 'parquet') saveParquet(S.files);
   else if (b.dataset.get === 'anon') saveParquet(S.files, true);
   else saveCsv(b.dataset.get);
@@ -156,9 +131,6 @@ for (const [id, g] of Object.entries(GUTTERS)) {
 }
 applySizes();
 
-loadParams();
-buildParams();
-showTab();
 route();
 document.fonts?.ready.then(fitHeader); // the web font changes the text widths it measured
 document.fonts?.addEventListener?.('loadingdone', fitHeader); // and again when a font arrives later (ready can come first)
@@ -183,7 +155,7 @@ document.addEventListener('keydown', (e) => {
     if (!menu.hidden) { setMenu(false); menuBtn.focus(); } else if (tipFor) hideTip();
     return;
   }
-  if (!S.tuned || e.target.closest('input, select, textarea')) return;
+  if (!S.run || e.target.closest('input, select, textarea')) return;
   // arrows step 1 s, with Shift 10 s, with Ctrl (Option on a Mac) 1 min. Each system
   // keeps the other one for itself: Alt+← is Back on Windows, Ctrl+← switches desktops on a Mac.
   const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];

@@ -1,5 +1,5 @@
-// The Stroke detection tab's sliders: building them, loading and saving the values.
-import { retune } from './detect.js';
+// The sliders: building them, loading and saving the values.
+import { retune } from './run.js';
 import { $, K, KEYS, KINDS, S, store, stored } from './state.js';
 
 // Tuned values are kept in this browser, so a reload keeps them.

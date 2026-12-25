@@ -3,7 +3,7 @@
 // kind: old | peak | catch. phases: also the stroke phases (strokePhases). ref: also the
 // offline reference rate and the catches found with hindsight (from the peak detector).
 import { parseMotion, runDetector, strokePhases, referenceRate } from './outing.js';
-import { StrokeDetector as OldDetector } from './stroke-v0.js';
+import { StrokeDetector as OldDetector } from '../stroke-detector/stroke-v0.js';
 import { PeakDetector } from '../js/stroke-peak.js';
 import { StrokeDetector } from '../js/stroke-detector.js';
 
@@ -23,7 +23,7 @@ export async function loadMotion(src) {
 export function detect(m, { kind, params = {}, linear = true, phases = false, ref = false }) {
   const run = runDetector(DETECTORS[kind], m, params, { linear });
   const out = { run };
-  if (phases || ref) { const { at, ...p } = strokePhases(m, run); out.phases = p; } // at is a function, which can't go between threads: detect.js runTuned puts it back
+  if (phases || ref) { const { at, ...p } = strokePhases(m, run); out.phases = p; } // at is a function, which can't go between threads: detect.js runStrokes puts it back
   if (ref) { out.ref = referenceRate(m.t, run.x); out.catches = out.phases.phases.map((p) => p.catch); }
   return out;
 }

@@ -32,10 +32,7 @@
     <a class="logo" href="../" title="Go to strokerate.app"><img src="../icons/icon.svg" alt="strokerate.app"></a>
     <button type="button" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">strokerate.app <span>/ dash</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="menu" id="menu" hidden>
-      <nav class="tabs" id="tabs" role="tablist" hidden>
-        <a role="tab" id="t-outing" href="#outing" aria-controls="tab-outing" aria-selected="true">Outing<small>Map, timeline and what the app showed</small></a>
-        <a role="tab" id="t-strokes" href="#strokes" aria-controls="tab-strokes" aria-selected="false">Stroke detection<small>Tune the detector against a reference</small></a>
-      </nav>
+      <a id="sd-link" href="../stroke-detector/">Stroke detector<small>Compare and tune detectors on this outing</small></a>
       <a class="mi" href="../">Go to strokerate.app</a>
       <div class="mi-row"><a class="mi" href="https://github.com/JoostGevaert/strokerate-app/issues" target="_blank" rel="noopener">Give feedback</a><a class="mi gh" href="https://github.com/JoostGevaert/strokerate-app" target="_blank" rel="noopener" title="The code on GitHub" aria-label="The code on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a></div>
     </div>
@@ -82,10 +79,10 @@
 </section>
 
 <div id="dash" hidden>
-  <section class="tab" id="tab-outing" aria-labelledby="t-outing">
+  <section class="tab" id="tab-outing" aria-label="Outing">
     <aside>
     <div class="card c-display">
-      <div class="card-head"><h2>The app <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="The real app, fed with this outing. Rate and strokes use the detector settings from the Stroke detection tab. Tap the display for its layout and colors."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
+      <div class="card-head"><h2>The app <button type="button" class="info" aria-label="More about this" aria-expanded="false" data-tip="The real app, fed with this outing, with the stroke detector it uses on the water. Tap the display for its layout and colors."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg></button></h2><button id="rotate" type="button" title="Turn the phone (R)" aria-label="Turn the phone between portrait and landscape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ph"><rect x="9" y="6.5" width="6" height="11" rx="1.3"/><path d="M11.2 15.3h1.6"/></g><path d="M3.2 12A8.8 8.8 0 0 1 12 3.2M12 3.2 10 1.6M12 3.2 10.2 5"/><path d="M20.8 12A8.8 8.8 0 0 1 12 20.8M12 20.8l2 1.6M12 20.8l1.8-1.8"/></svg></button></div>
       <div class="frame" id="frame" data-orient="portrait">
         <iframe id="appframe" src="../index.html?replay" title="The strokerate.app display, replaying this outing" tabindex="-1"></iframe>
       </div>
@@ -144,69 +141,6 @@
         <div class="ov-read"><button type="button" class="k-rate" id="ov-k-rate" aria-pressed="true" title="Hide or show the line">Stroke rate: <b id="ov-rate">--</b> spm</button><button type="button" class="k-split" id="ov-k-split" aria-pressed="true" title="Hide or show the line">Split: <b id="ov-split">-:--.-</b> /500m</button></div>
       </div>
     </div>
-  </section>
-  <section class="tab" id="tab-strokes" aria-labelledby="t-strokes" hidden>
-    <aside>
-    <div class="card c-sum">
-      <h2>Detectors</h2>
-      <table class="sum">
-        <thead><tr><th></th><th>Strokes</th><th>m/stroke</th><th title="Share of 5 s points where the displayed rate is within 1.5 spm of the offline reference">±1.5 spm</th><th title="Share of counted strokes that fall within 0.35 s of the catch, as found afterwards with hindsight">At catch</th></tr></thead>
-        <tbody id="sum"></tbody>
-      </table>
-      <p class="note">±1.5 spm: share of the outing where the rate is within 1.5 spm of the reference (see the plot). m/stroke uses the GPS distance; joost's SpeedCoach outings run 9.0–10.6 m/stroke. At catch: share of the counted strokes that land on the catch (within 0.35 s of it, as found afterwards). A detector that counts at a consistent moment scores near 100%.</p>
-    </div>
-
-    <div class="card c-tune">
-      <h2>Tune the detector</h2>
-      <div class="seg" id="kind" role="group" aria-label="Detector">
-        <button type="button" data-kind="catch" aria-pressed="true">At the catch <small>new</small></button>
-        <button type="button" data-kind="peak" aria-pressed="false">At the peak <small>PR 12, in the app now</small></button>
-      </div>
-      <p class="note" id="kind-help"></p>
-      <div id="params"></div>
-      <label class="check"><input type="checkbox" id="linear" checked> Use the browser's gravity-free acceleration</label>
-      <div class="row">
-        <button id="reset" type="button">Reset to defaults</button>
-        <button id="copy" type="button">Copy values</button>
-        <span id="busy">Running…</span>
-      </div>
-      <pre id="copied" hidden></pre>
-    </div>
-    </aside>
-    <main>
-    <div class="card c-cmp">
-      <div class="plot-head">
-        <h2>Stroke rate: detectors against a reference</h2>
-        <span class="grow"></span>
-        <span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span>
-      </div>
-      <div id="compare"></div>
-      <p class="note">All three are stroke rates in spm. <b>Detector with these settings</b> counts single strokes with the detector and sliders on the left; the display and the Outing tab replay it. The app on the phone still counts at the peak (PR 12). <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p>
-    </div>
-
-    <div class="card c-detail">
-      <div class="plot-head">
-        <h2>Fore-aft acceleration</h2>
-        <label>Window
-          <select id="win"><option value="10">10 s</option><option value="30" selected>30 s</option><option value="60">60 s</option><option value="180">3 min</option></select>
-        </label>
-        <span class="grow"></span>
-        <span class="hint mouse">Drag to zoom · click to move the playhead · <kbd>[</kbd> <kbd>]</kbd> previous/next stroke · click a name below the plot to show or hide that line</span><span class="hint touch">Tap to move the playhead</span>
-      </div>
-      <div class="legend-x">
-        <span><i class="sw" style="background:var(--fg)"></i>Stroke with these settings (dot), smoothed signal and thresholds (dashed)<span id="lagnote"></span></span>
-        <span><i class="sw" style="background:var(--old)"></i>Old detector's stroke (tick at the bottom)</span>
-        <span><i class="sw" style="background:#5d6440"></i>Raw fore-aft</span>
-        <span><i class="sw" style="background:rgba(60,200,255,.45)"></i>Drive, catch to release (estimated)</span>
-      </div>
-      <div id="detail"></div>
-    </div>
-
-    <div class="card c-raw">
-      <div class="plot-head"><h2>Raw accelerometer (phone axes, without gravity)</h2></div>
-      <div id="rawplot"></div>
-    </div>
-    </main>
   </section>
 </div>
 
