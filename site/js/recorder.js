@@ -169,7 +169,17 @@ async function convert(outing) {
   if (!chunks.length || keys.length !== chunks.length || chunks.every((c) => c.kind === 'parquet')) return false;
   if (chunks.some((c) => c.kind === 'parquet')) return false; // half-done by an older copy: leave it alone
   const { outingParquetFile } = await import('./parquet.js');
-  const file = await outingParquetFile(await chunkFiles(outing, chunks));
+  const files = await chunkFiles(outing, chunks);
+  const file = await outingParquetFile(files);
+  // Check before the pieces go: the .parquet reads back with every motion sample
+  // and GPS fix. If not, or if saving fails (storage full, app closed), the
+  // pieces stay: the swap below is one transaction, all or nothing.
+  const lines = async (f) => { const t = await f.text(); let n = 0; for (let i = t.indexOf('\n'); i >= 0; i = t.indexOf('\n', i + 1)) if (i + 1 < t.length && t[i + 1] !== '\n') n++; return n; };
+  const { parquetOutingReader, blobBuffer } = await import('./parquet.js');
+  const back = await parquetOutingReader(blobBuffer(file));
+  const [m, g] = await Promise.all([back.motion(), back.gps()]);
+  const [mWant, gWant] = await Promise.all([lines(files[0]), lines(files[1])]);
+  if (m.n !== mWant || (g.n ?? g.length) !== gWant) throw new Error(`the converted outing did not read back whole (${m.n}/${mWant} samples, ${g.n ?? g.length}/${gWant} fixes)`);
   const tx = d.transaction('chunks', 'readwrite'), store = tx.objectStore('chunks');
   let swapped = false;
   store.index('outing').getAllKeys(range).onsuccess = (e) => {
