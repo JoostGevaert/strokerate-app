@@ -49,7 +49,7 @@ header svg { width: 16px; height: 16px; flex: none; }
 .menu .tabs { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 .menu a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
 .menu a small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
-.menu a[aria-selected="true"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
+.menu a[aria-selected="true"], .menu a[aria-current="page"] { background: rgba(234, 255, 0, .1); color: var(--fg); }
 .menu a:hover { background: var(--panel); }
 .menu a:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .menu .mi { font-weight: 500; color: var(--dim); }
