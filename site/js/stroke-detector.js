@@ -33,13 +33,14 @@
 // Which detector counted an outing's strokes, saved with its summary (summary.js).
 // Bump it with every change to how strokes are found or rate is averaged (this
 // file or rate.js); test/summary.test.mjs fails until you do.
-export const STROKE_DETECTOR = '1.0';
+export const STROKE_DETECTOR = '1.1';
 
 export const DEFAULTS = Object.freeze({
   TAU_GRAVITY: 1.0,      // s, gravity estimate
   TAU_SMOOTH: 0.15,      // s, each of the two low-pass stages on the horizontal signal
   TAU_BASE: 3.0,         // s, slow baseline removed from the fore-aft signal
   AXIS_WINDOW: 10000,    // ms of horizontal samples used to find the axis
+  AXIS_MIN_SPREAD: 0.04, // (m/s²)², variance along the axis below which the axis is kept as it was
   MIN_GAP: 1.0,          // s between catches (60 spm max)
   MAX_GAP: 6.0,          // s; longer than this and the rate is unknown (10 spm min)
   MIN_SWING: 0.6,        // m/s², a turning point needs at least this swing
@@ -48,9 +49,10 @@ export const DEFAULTS = Object.freeze({
   ORIENT_VOTES: 30,      // votes kept for the forward direction; it flips at half this
   MIN_STROKE: 0.8,       // m/s² from the catch's dip up to the drive's push
   MAX_DRIVE: 2.0,        // s from the catch's dip to the push, at most
-  RATE_STROKES: 3,
-  MAX_SAMPLE_GAP: 0.5,
-  MAX_TILT: 8,           // degrees the phone may tilt quickly before strokes around it are ignored   // s without samples that breaks off the stroke in progress       // the rate is the average over this many strokes (rate.js)
+  RATE_STROKES: 3,       // the rate is the average over this many strokes (rate.js)
+  MAX_SAMPLE_GAP: 0.5,   // s without samples that breaks off the stroke in progress
+  MAX_TILT: 8,           // degrees the phone may tilt quickly before strokes around it are ignored
+  TILT_HOLD: 1.0,        // s the tilt must last: the boat pitching at the first strokes of a piece is shorter
   CATCH_DELAY: 0.2,      // s the smoothed dip comes after the catch (measured on 16 Dec: 0.18-0.25 s)
 });
 
@@ -73,6 +75,7 @@ export class StrokeDetector {
     this.bufStart = 0;
     this.axis = null;          // unit fore-aft axis
     this.axisAt = 0;
+    this.spread = 0;           // variance along the axis at the last update, (m/s²)²
     this.base = 0;
     this.x = 0;                // fore-aft signal, m/s²
     this.early = [];           // turning points seen before the forward direction was known
@@ -92,6 +95,7 @@ export class StrokeDetector {
     this.count = 0;
     this.gSlow = null;         // slow gravity, to notice the phone being moved
     this.handledUntil = -Infinity;
+    this.tiltSince = null;     // when the phone started tilting, ms
   }
 
   // The swing a turning point needs, m/s².
@@ -125,7 +129,12 @@ export class StrokeDetector {
     const sl = this.gSlow;
     const gn = Math.hypot(g[0], g[1], g[2]);
     const cos = (g[0] * sl[0] + g[1] * sl[1] + g[2] * sl[2]) / ((gn * Math.hypot(sl[0], sl[1], sl[2])) || 1);
-    if (cos < Math.cos(P.MAX_TILT * Math.PI / 180)) this.handledUntil = s.t + 3000;
+    // (a short tilt is the boat itself: the first catches of a piece pitch it
+    // briefly by 8-9 degrees, and those strokes count; 16, 19 and 20 Dec 2026)
+    if (cos < Math.cos(P.MAX_TILT * Math.PI / 180)) {
+      if (this.tiltSince === null) this.tiltSince = s.t;
+      if (s.t - this.tiltSince >= 1000 * P.TILT_HOLD) this.handledUntil = s.t + 3000;
+    } else this.tiltSince = null;
 
     // acceleration without gravity, then without its vertical part
     let a0 = hasLinear ? s.lx : s.ax - g[0], a1 = hasLinear ? s.ly : s.ay - g[1], a2 = hasLinear ? s.lz : s.az - g[2];
@@ -239,6 +248,14 @@ export class StrokeDetector {
       if (!len) return;
       v = [w0 / len, w1 / len, w2 / len];
     }
+    // While the boat drifts or rests there is hardly any fore-aft signal, and the
+    // axis of what's left (noise, waves) wanders: it can turn right round and come
+    // back pointing aft, and then the strokes after the rest are read backwards
+    // until enough votes flip the direction (20 Dec 2026: 75 s of rowing lost).
+    // So keep the axis from before the rest until there is signal again.
+    const spread = c00 * v[0] * v[0] + c11 * v[1] * v[1] + c22 * v[2] * v[2] + 2 * (c01 * v[0] * v[1] + c02 * v[0] * v[2] + c12 * v[1] * v[2]);
+    this.spread = spread;
+    if (this.axis && spread < this.p.AXIS_MIN_SPREAD) return;
     // keep the axis pointing the same way as before so forward stays forward
     if (this.axis && v[0] * this.axis[0] + v[1] * this.axis[1] + v[2] * this.axis[2] < 0) v = v.map((x) => -x);
     this.axis = v;

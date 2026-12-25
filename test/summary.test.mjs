@@ -12,7 +12,10 @@ import { parquetOutingFiles } from '../site/js/parquet.js';
 // version and the fingerprint the failure shows here.
 // A change that gives exactly the same strokes and rates (a speedup, say) may keep its
 // version: add its fingerprint to that version's list.
-const KNOWN = { '1.0': ['24357a5b19f17299', '039b8ccfa790420e' /* about 4x faster, same results */] };
+const KNOWN = {
+  '1.0': ['24357a5b19f17299', '039b8ccfa790420e' /* about 4x faster, same results */],
+  '1.1': ['e724f411c144b6cc'], // axis kept through rests, short tilts at a piece's start count
+};
 test('the stroke detector has a version for its current code', () => {
   // rate.js is part of the stroke detector: it turns catches into the spm in the files.
   const src = ['stroke-detector.js', 'rate.js'].map((f) => readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8')).join('\n');
@@ -24,7 +27,7 @@ test('the example outing summary is what /dash shows', async () => {
   const b = readFileSync(new URL('../site/public/example-outing.parquet', import.meta.url));
   const [m, g] = await parquetOutingFiles({ name: 'x.parquet', arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) });
   const s = await outingSummary({ motion: await m.text(), gps: await g.text() });
-  assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 155.1, strokes: 1188, rate_spm: 20.2, m_per_stroke: 10, stroke_detector: STROKE_DETECTOR });
+  assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 155.1, strokes: 1191, rate_spm: 20.2, m_per_stroke: 9.97, stroke_detector: STROKE_DETECTOR });
 });
 
 test('the summary is kept in the full and the anonymized .parquet', async () => {
@@ -33,8 +36,12 @@ test('the summary is kept in the full and the anonymized .parquet', async () => 
   const file = { name: 'x.parquet', arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) };
   const info = async (f) => JSON.parse(await (await parquetOutingFiles(f))[2].text());
   const full = await info(file);
+  // saved with the file by the detector of the day (1.0), and kept as it was
   assert.equal(full.summary.strokes, 1188);
-  assert.equal(full.summary.stroke_detector, STROKE_DETECTOR);
+  assert.equal(full.summary.stroke_detector, '1.0');
+  // writing a file counts afresh, so the anonymized copy has today's numbers, the same as the outing's own
+  const [m, g] = await parquetOutingFiles(file);
+  const now = await outingSummary({ motion: await m.text(), gps: await g.text() });
   const anon = await info(await anonymizedParquetFile(await parquetOutingFiles(file)));
-  assert.deepEqual(anon.summary, full.summary);
+  assert.deepEqual(anon.summary, now);
 });
