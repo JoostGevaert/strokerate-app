@@ -17,4 +17,4 @@ Issues live in GitHub Issues on JoostGevaert/strokerate-app. See `docs/agents/is
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root, created when needed. See `docs/agents/domain.md`.
+`GLOSSARY.md` defines the project's words: use its terms in code, issues and UI. Architecture decisions go in `docs/adr/`; read the ones touching the area you work in.
