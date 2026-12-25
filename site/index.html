@@ -245,6 +245,7 @@ body {
 .install-bar[hidden], .app.recording .install-bar { display: none; }
 .install-bar img { width: 44px; height: 44px; border-radius: 10px; flex: none; }
 .install-bar p { margin: 0; flex: 1; min-width: 0; }
+.install-bar p b { display: block; font-weight: 700; }
 .ib-x { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--sheet-dim); cursor: pointer; }
 .ib-x svg { width: 22px; height: 22px; }
 .ib-go { flex: none; padding: 10px 20px; border: 0; border-radius: 999px; background: var(--fg); color: var(--bg); font: 700 16px/1 var(--ui); cursor: pointer; }
@@ -489,7 +490,7 @@ body {
   <div class="install-bar" id="install-bar" role="region" aria-label="Install the app" hidden>
     <button class="ib-x" id="install-x" type="button" aria-label="Not now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <img src="icons/icon-192.png" alt="" width="44" height="44">
-    <p id="install-text">Install strokerate.app on your phone: full screen, and it works offline.</p>
+    <p id="install-text"><b>strokerate.app</b> Full screen and offline on the water</p>
     <button class="ib-go" id="install-go" type="button">Install</button>
   </div>
   <dialog class="install-how" id="install-how" aria-labelledby="install-h">
