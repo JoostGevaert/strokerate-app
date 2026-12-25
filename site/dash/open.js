@@ -98,7 +98,7 @@ async function loadReader(reader, files, opts = {}) {
     const url = location.pathname + (opts.query || '') + location.hash;
     if (opts.fromAddress) history.replaceState(null, '', url); else history.pushState(null, '', url);
     showGps(outing, reader.span);
-    status('Reading the strokes…');
+    status('Detecting strokes…');
     // read and run in the background (detect.js), so the map draws and moves meanwhile
     const { motion, run, phases } = await runStrokes(reader.src);
     if (n !== navSeq || S.outing !== outing) return false;
