@@ -1,66 +1,58 @@
-// The sliders: building them, loading and saving the values.
+// The sliders: built from your version's PARAMETERS, and the values set with them.
 import { retune } from './run.js';
-import { $, flat, K, KEYS, KINDS, S, store, stored } from './state.js';
+import { flatParams } from './params.js';
+import { $, APP_GROUPS, KEYS, S, store, stored, valueOf } from './state.js';
 
-// Tuned values are kept in this browser, so a reload keeps them.
+// Slider values are kept in this browser, so a reload keeps them.
 export function loadParams() {
-  let saved = stored(KEYS.params, null);
+  const saved = stored(KEYS.params, null);
   if (!saved || typeof saved !== 'object') return;
-  // before the catch detector, the peak detector's values were saved flat
-  if (!saved.catch && !saved.peak) saved = { peak: saved, linear: saved.linear };
-  for (const kind of Object.keys(KINDS)) {
-    const from = saved[kind];
-    if (!from || typeof from !== 'object') continue;
-    for (const [key, , , min, max] of flat(KINDS[kind].PARAMS)) {
-      const v = from[key];
-      if (typeof v === 'number' && v >= min && v <= max) S.saved[kind][key] = v;
-    }
-  }
-  if (saved.kind in KINDS) S.kind = saved.kind;
+  // before PARAMETERS: values per detector ({ catch: {...}, peak: {...} }); keep the app detector's tuned ones
+  const from = saved.values || saved.catch || {};
+  const app = Object.fromEntries(flatParams(APP_GROUPS).map((p) => [p.key, p.value]));
+  for (const [k, v] of Object.entries(from)) if (typeof v === 'number' && Number.isFinite(v) && (saved.values || v !== app[k])) S.values[k] = v;
   if (saved.linear === false) S.linear = false;
 }
-export function saveParams() {
-  store(KEYS.params, { kind: S.kind, catch: S.saved.catch, peak: S.saved.peak, linear: S.linear });
-}
+export function saveParams() { store(KEYS.params, { values: S.values, linear: S.linear }); }
+
+const fmt = (v) => String(+v.toPrecision(6));
 
 export function buildParams() {
   const box = $('params'); box.textContent = '';
-  const { PARAMS, DEFAULTS } = K();
-  for (const b of document.querySelectorAll('#kind button')) b.setAttribute('aria-pressed', String(b.dataset.kind === S.kind));
-  $('kind-help').textContent = S.kind === 'catch'
-    ? 'Counts every stroke at the catch: the sharp dip when the boat brakes as you reach full slide. Which way is forward comes from the timing (the dip is followed quickly by the push of the drive), and stays put.'
-    : 'Counts a stroke at the clearest peak of the fore-aft signal. That can be the catch or the push of the drive, and it switches between the two when the other gets clearer.';
-  // one folding section per step of finding a stroke; open where a value differs from the default
-  for (const [title, what, params] of PARAMS) {
+  // one folding section per group; open where a value differs from the code's
+  for (const { title, params } of S.groups) {
     const sec = document.createElement('details'); sec.className = 'group';
     const sum = document.createElement('summary');
     const h = document.createElement('b'); h.textContent = title;
     const n = document.createElement('span'); n.className = 'count';
-    const sm = document.createElement('small'); sm.textContent = what;
-    sum.append(h, n, sm); sec.append(sum);
-    const changed = () => { const k = params.filter(([key]) => S.params[key] !== DEFAULTS[key]).length; n.textContent = k ? `${k} changed` : ''; return k; };
-    for (const [key, label, help, min, max, step] of params) {
+    sum.append(h, n); sec.append(sum);
+    const count = () => { const k = params.filter((p) => valueOf(p) !== p.value).length; n.textContent = k ? `${k} changed` : ''; return k; };
+    for (const p of params) {
       const row = document.createElement('div'); row.className = 'param';
-      const lab = document.createElement('label'); lab.htmlFor = 'p-' + key;
-      lab.textContent = label;
-      const small = document.createElement('small'); small.textContent = `${key} · default ${DEFAULTS[key]} · ${help}`; lab.append(small);
-      const num = document.createElement('input'); num.type = 'number'; num.id = 'p-' + key;
-      const rng = document.createElement('input'); rng.type = 'range'; rng.setAttribute('aria-label', label);
-      for (const el of [num, rng]) { el.min = min; el.max = max; el.step = step; el.value = S.params[key]; }
+      const lab = document.createElement('label'); lab.htmlFor = 'p-' + p.key;
+      lab.textContent = p.label;
+      const small = document.createElement('small');
+      small.textContent = `${p.key} · ${fmt(p.value)}${p.unit ? ' ' + p.unit : ''} in the code${p.help ? ' · ' + p.help : ''}`;
+      lab.append(small);
+      const num = document.createElement('input'); num.type = 'number'; num.id = 'p-' + p.key;
+      const rng = document.createElement('input'); rng.type = 'range'; rng.setAttribute('aria-label', p.label);
+      for (const el of [num, rng]) { el.min = p.min; el.max = p.max; el.step = p.step; el.value = valueOf(p); }
       const set = (v) => {
-        v = Math.min(max, Math.max(min, +v));
+        v = Math.min(p.max, Math.max(p.min, +v));
         if (!Number.isFinite(v)) return;
-        S.params[key] = v; num.value = v; rng.value = v;
-        row.classList.toggle('changed', v !== DEFAULTS[key]);
-        changed(); saveParams(); retune();
+        if (v === p.value) delete S.values[p.key]; else S.values[p.key] = v;
+        num.value = v; rng.value = v;
+        row.classList.toggle('changed', v !== p.value);
+        count(); saveParams(); retune();
       };
       num.addEventListener('change', () => set(num.value));
       rng.addEventListener('input', () => set(rng.value));
-      row.classList.toggle('changed', S.params[key] !== DEFAULTS[key]);
+      row.classList.toggle('changed', valueOf(p) !== p.value);
       row.append(lab, num, rng); sec.append(row);
     }
-    sec.open = changed() > 0;
+    sec.open = count() > 0;
     box.append(sec);
   }
+  if (!S.groups.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Your code exports no PARAMETERS, so there is nothing to tune here.'; box.append(p); }
   $('linear').checked = S.linear;
 }

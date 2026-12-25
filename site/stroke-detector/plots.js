@@ -5,14 +5,14 @@ import { accVal, axis, clickToSeek, hideCursorOnTouch, mouseOnly, nulls, playhea
 import uPlot from '../dash/vendor/uplot/uPlot.esm.js';
 import { follow, seek, setWin, winAround } from './playback.js';
 import { atCatch, dist } from './run.js';
-import { $, C, S } from './state.js';
+import { $, C, changed, S } from './state.js';
 
 const playhead = playheadHook(() => S.at);
 const cell = (t) => { const c = document.createElement('td'); c.textContent = t; return c; };
 
 // Rate the app would show with a run, every second.
 const rateGrid = (run) => Array.from({ length: Math.floor((S.t1 - S.t0) / 1000) + 1 }, (_, i) => rateAt(run, S.t0 + i * 1000));
-const mineGrid = () => (S.mine?.run ? rateGrid(S.mine.run) : Array.from({ length: Math.floor((S.t1 - S.t0) / 1000) + 1 }, () => null));
+const maybeGrid = (run) => (run ? rateGrid(run) : Array.from({ length: Math.floor((S.t1 - S.t0) / 1000) + 1 }, () => null));
 // The reference rate per second of the outing (null where it has none).
 function refGrid(sec) {
   if (!S.ref) return sec.map(() => null);
@@ -41,8 +41,8 @@ export function buildPlots() {
       {},
       { label: 'Old detector (before PR 12)', stroke: C.old, width: 1, alpha: 0.35, show: S.older },
       { label: 'Reference (offline, 20 s windows)', stroke: C.ref, width: 1.5, dash: [4, 3] },
-      { label: 'Detector with these settings', stroke: C.fg, width: 1.25 },
-      { label: 'Your detector', stroke: C.mine, width: 1.25, show: !!S.mine },
+      { label: 'Your version', stroke: C.fg, width: 1.25 },
+      { label: 'The app', stroke: C.app, width: 1.25 },
     ],
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 })],
     hooks: {
@@ -57,7 +57,7 @@ export function buildPlots() {
         playhead(u);
       }],
     },
-  }, [sec, S.old ? rateGrid(S.old) : sec.map(() => null), refs, tunedGrid, mineGrid()], cm);
+  }, [sec, maybeGrid(S.old), refs, tunedGrid, maybeGrid(S.app)], cm);
   hideCursorOnTouch(S.plots.compare); clickToSeek(S.plots.compare, seek, true);
 
   // detail: fore-aft signal, thresholds, strokes
@@ -125,18 +125,11 @@ export function refreshTuned() {
 // The comparison is in: the old detector and the reference in the plots, the scores.
 export function refreshComparison() {
   const c = S.plots.compare, d = S.plots.detail;
-  if (c) { c.setData([c.data[0], rateGrid(S.old), refGrid(c.data[0]), c.data[3], c.data[4]], false); c.redraw(); }
+  if (c) { c.setData([c.data[0], rateGrid(S.old), refGrid(c.data[0]), c.data[3], rateGrid(S.app)], false); c.redraw(); }
   if (d) { d.setData([...d.data.slice(0, 5), nulls(S.old.x)], false); d.redraw(); }
   renderSummary();
 }
 
-// Your detector (mine.js) ran, or was removed: its line, its strokes, its score.
-export function refreshMine() {
-  const c = S.plots.compare;
-  if (c) { c.setData([...c.data.slice(0, 4), mineGrid()], false); c.setSeries(4, { show: !!S.mine }); }
-  if (S.plots.detail) S.plots.detail.redraw();
-  renderSummary();
-}
 
 // Tuned strokes as dots on the smoothed signal, old strokes as ticks at the bottom,
 // your detector's as ticks at the top.
@@ -177,22 +170,23 @@ function drawStrokes(u) {
     let i = Math.max(0, lastAtOrBefore(run.strokes, S.t0 + min * 1000));
     for (; i < run.strokes.length && run.strokes[i] <= S.t0 + max * 1000; i++) fn(run.strokes[i], i);
   };
-  c.fillStyle = C.old;
-  if (S.old && S.older) draw(S.old, (t) => {
+  // ticks at the bottom: the app's strokes, and above them the old detector's
+  c.fillStyle = C.app;
+  if (S.app) draw(S.app, (t) => {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     c.fillRect(x - 1.5 * dpr, bottom - 14 * dpr, 3 * dpr, 14 * dpr);
   });
-  c.fillStyle = C.mine;
-  if (S.mine?.run) draw(S.mine.run, (t) => {
+  c.fillStyle = C.old;
+  if (S.old && S.older) draw(S.old, (t) => {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
-    c.fillRect(x - 1.5 * dpr, u.bbox.top, 3 * dpr, 14 * dpr);
+    c.fillRect(x - 1.5 * dpr, bottom - 30 * dpr, 3 * dpr, 14 * dpr);
   });
   // rate labels only when strokes are far enough apart on screen (~2.5 s each)
   const labelRoom = (u.bbox.width / dpr) / (max - min) * 2.2 > 34;
   draw(S.tuned, (t, i) => {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     const j = lastAtOrBefore(m.t, t);
-    const y = u.valToPos(S.tuned.x[j], 'y', true);
+    const y = u.valToPos(Number.isFinite(S.tuned.x[j]) ? S.tuned.x[j] : 0, 'y', true);
     c.strokeStyle = 'rgba(234,255,0,.25)'; c.lineWidth = dpr;
     c.beginPath(); c.moveTo(x, u.bbox.top); c.lineTo(x, bottom); c.stroke();
     c.fillStyle = C.fg; c.strokeStyle = '#000'; c.lineWidth = 1.5 * dpr;
@@ -206,12 +200,17 @@ function drawStrokes(u) {
   c.restore();
 }
 
+// Your version's name in the table: what differs from the app's.
+function yours() {
+  const what = [S.code === null ? '' : S.codeName ? S.codeName : 'edited code', changed().length ? `${changed().length} changed` : ''].filter(Boolean);
+  return 'Your version' + (what.length ? ` (${what.join(', ')})` : '');
+}
+
 export function renderSummary() {
   if (!S.ref) { $('sum').textContent = ''; const tr = document.createElement('tr'); const td = cell('Comparing stroke detectors…'); td.colSpan = 5; tr.append(td); $('sum').append(tr); return; }
   const rows = [
-    ['These settings', C.fg, { ...score(S.tuned, S.ref, dist()), atCatch: atCatch(S.tuned) }],
-    ...(S.mine?.run ? [['Your detector: ' + S.mine.name, C.mine, { ...score(S.mine.run, S.ref, dist()), atCatch: atCatch(S.mine.run) }]] : []),
-    ['At the catch, defaults (the app)', '#b5c900', S.baseCatch],
+    ['The app', C.app, S.appScore],
+    [yours(), C.fg, S.codeError ? null : { ...score(S.tuned, S.ref, dist()), atCatch: atCatch(S.tuned) }],
     ...(S.older ? [
       ['At the peak (PR 12)', '#7d8a00', S.base],
       ['Old detector', C.old, { ...score(S.old, S.ref, dist()), atCatch: atCatch(S.old) }],
@@ -222,6 +221,7 @@ export function renderSummary() {
     const tr = document.createElement('tr');
     const first = cell(name);
     const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = col; first.prepend(sw);
+    if (!s) { const td = cell('Stopped: see the code'); td.colSpan = 4; tr.append(first, td); tb.append(tr); continue; }
     tr.append(first, cell(s.strokes.toLocaleString('en')), cell(s.mPerStroke.toFixed(1)), cell(Math.round(s.within * 100) + '%'), cell(Math.round(s.atCatch * 100) + '%'));
     tb.append(tr);
   }

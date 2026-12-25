@@ -21,26 +21,47 @@
 // moving.js); test/summary.test.mjs fails until you do.
 export const STROKE_DETECTOR = '1.2';
 
-export const DEFAULTS = Object.freeze({
-  TAU_GRAVITY: 1.0,      // s, gravity estimate
-  TAU_SMOOTH: 0.15,      // s, each of the two low-pass stages on the horizontal signal
-  TAU_BASE: 3.0,         // s, slow baseline removed from the fore-aft signal
-  AXIS_WINDOW: 10000,    // ms of horizontal samples used to find the axis
-  AXIS_MIN_SPREAD: 0.04, // (m/s²)², variance along the axis below which the axis is kept as it was
-  MIN_GAP: 1.0,          // s between catches (60 spm max)
-  MAX_GAP: 6.0,          // s; longer than this and the rate is unknown (10 spm min)
-  MIN_SWING: 0.6,        // m/s², a turning point needs at least this swing
-  SWING_FRACTION: 0.5,   // ... or this fraction of the recent top-to-bottom height
-  SWING_HALF_LIFE: 4,    // s, how fast that height forgets a big stroke
-  ORIENT_VOTES: 30,      // votes kept for the forward direction; it flips at half this
-  MIN_STROKE: 0.8,       // m/s² from the catch's dip up to the drive's push
-  MAX_DRIVE: 2.0,        // s from the catch's dip to the push, at most
-  RATE_STROKES: 3,       // the rate is the average over this many strokes (rate.js)
-  MAX_SAMPLE_GAP: 0.5,   // s without samples that breaks off the stroke in progress
-  MAX_TILT: 8,           // degrees the phone may tilt quickly before strokes around it are ignored
-  TILT_HOLD: 1.0,        // s the tilt must last to count as handling
-  CATCH_DELAY: 0.2,      // s the smoothed dip comes after the catch
-});
+// The detector's settings, in groups by the step they belong to. Written as JSON,
+// so /stroke-detector can copy tuned values straight in. Each one is a number, or
+// { value, and for its slider min, max, step, unit, label, help }.
+export const PARAMETERS = {
+  "Clean up the signal": {
+    "TAU_GRAVITY": { "value": 1, "min": 0.2, "max": 5, "step": 0.1, "unit": "s", "label": "Gravity", "help": "Time constant of the gravity estimate." },
+    "TAU_SMOOTH": { "value": 0.15, "min": 0.02, "max": 0.5, "step": 0.01, "unit": "s", "label": "Smoothing", "help": "Each of the two low-pass stages. Higher is calmer, but later." },
+    "TAU_BASE": { "value": 3, "min": 0.5, "max": 10, "step": 0.1, "unit": "s", "label": "Baseline", "help": "Slow drift removed from the fore-aft signal." }
+  },
+  "Find the boat's direction": {
+    "AXIS_WINDOW": { "value": 10000, "min": 2000, "max": 30000, "step": 1000, "unit": "ms", "label": "Axis window", "help": "Data used to find the fore-aft axis." },
+    "AXIS_MIN_SPREAD": { "value": 0.04, "min": 0, "max": 0.5, "step": 0.01, "unit": "(m/s²)²", "label": "Keep axis below", "help": "With less movement along the axis than this (resting), the axis stays as it was." },
+    "ORIENT_VOTES": { "value": 30, "min": 2, "max": 60, "step": 1, "unit": "votes", "label": "Direction votes", "help": "Strokes of evidence kept for which way is forward; it flips at half." }
+  },
+  "Spot the dips and pushes": {
+    "MIN_SWING": { "value": 0.6, "min": 0.2, "max": 3, "step": 0.05, "unit": "m/s²", "label": "Minimum swing", "help": "A dip or top counts once the signal has turned back at least this much." },
+    "SWING_FRACTION": { "value": 0.5, "min": 0.1, "max": 0.9, "step": 0.05, "unit": "", "label": "Swing fraction", "help": "... or this fraction of the recent top-to-bottom height, if more." },
+    "SWING_HALF_LIFE": { "value": 4, "min": 0.5, "max": 15, "step": 0.5, "unit": "s", "label": "Height half-life", "help": "How fast that height forgets a big stroke." }
+  },
+  "Decide what is a stroke": {
+    "MIN_STROKE": { "value": 0.8, "min": 0, "max": 5, "step": 0.1, "unit": "m/s²", "label": "Minimum stroke", "help": "From the catch's dip up to the drive's push. Lighter dips, with no drive behind them, are not strokes." },
+    "MAX_DRIVE": { "value": 2, "min": 0.8, "max": 3, "step": 0.1, "unit": "s", "label": "Longest drive", "help": "From the catch's dip to the push." },
+    "MIN_GAP": { "value": 1, "min": 0.5, "max": 3, "step": 0.05, "unit": "s", "label": "Minimum gap", "help": "Between catches (1 s is 60 spm at most)." },
+    "CATCH_DELAY": { "value": 0.2, "min": 0, "max": 0.5, "step": 0.01, "unit": "s", "label": "Catch delay", "help": "How long after the catch the smoothed dip comes." },
+    "MAX_SAMPLE_GAP": { "value": 0.5, "min": 0.1, "max": 3, "step": 0.1, "unit": "s", "label": "Sample gap", "help": "Without samples this long, the stroke in progress is broken off." }
+  },
+  "Ignore the phone being handled": {
+    "MAX_TILT": { "value": 8, "min": 2, "max": 30, "step": 1, "unit": "°", "label": "Tilt", "help": "The phone may tilt this much before strokes around it are ignored." },
+    "TILT_HOLD": { "value": 1, "min": 0, "max": 3, "step": 0.1, "unit": "s", "label": "Tilt lasting", "help": "How long the tilt must last; the boat pitching at a piece's start is shorter." }
+  },
+  "Show the rate": {
+    "RATE_STROKES": { "value": 3, "min": 1, "max": 8, "step": 1, "unit": "strokes", "label": "Rate over", "help": "The rate shown is the average over this many strokes." },
+    "MAX_GAP": { "value": 6, "min": 2, "max": 15, "step": 0.5, "unit": "s", "label": "Maximum gap", "help": "With no stroke for this long, the rate shows --." }
+  }
+};
+for (const group of Object.values(PARAMETERS)) { for (const p of Object.values(group)) Object.freeze(p); Object.freeze(group); }
+Object.freeze(PARAMETERS);
+
+// { NAME: value } from PARAMETERS.
+export const parameterValues = (groups) => Object.fromEntries(Object.values(groups).flatMap((g) => Object.entries(g).map(([k, p]) => [k, typeof p === 'number' ? p : p.value])));
+const VALUES = Object.freeze(parameterValues(PARAMETERS));
 
 import { StrokeRate } from './rate.js';
 
@@ -48,7 +69,7 @@ const ema = (prev, x, dt, tau) => prev + (x - prev) * (dt / (tau + dt));
 
 export class StrokeDetector {
   constructor(options = {}) {
-    this.p = Object.assign({}, DEFAULTS, options);
+    this.p = Object.assign({}, VALUES, options);
     this.reset();
   }
 

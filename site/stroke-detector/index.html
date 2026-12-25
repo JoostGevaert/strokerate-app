@@ -6,7 +6,7 @@
 <title>Stroke detector · strokerate.app</title>
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex">
-<meta name="description" content="Compare and tune strokerate.app's stroke detectors on a recorded rowing outing.">
+<meta name="description" content="Tune or rewrite strokerate.app's stroke detector and compare it with the app's on a recorded rowing outing.">
 <link rel="icon" href="../favicon.ico" sizes="48x48 32x32 16x16">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../dash/vendor/uplot/uPlot.min.css">
@@ -49,7 +49,7 @@
 
 <section id="empty">
   <h1>Stroke detector</h1>
-  <p>Compare strokerate.app's stroke detectors on an outing, and tune their settings.<br>The dashboard and the app use the detector the app rows with.</p>
+  <p>Make your version of strokerate.app's stroke detector, by tuning its settings or editing its code, and compare it with the app's on an outing.<br>The dashboard and the app use the app's detector.</p>
   <div class="drop" id="drop" tabindex="0">
     <b>Open an outing .parquet</b><br>
     <span class="hint">Tap to choose one, or drop it here</span>
@@ -81,33 +81,27 @@
         <thead><tr><th></th><th>Strokes</th><th>m/stroke</th><th title="Share of 5 s points where the displayed rate is within 1.5 spm of the offline reference">±1.5 spm</th><th title="Share of counted strokes that fall within 0.35 s of the catch, as found afterwards with hindsight">At catch</th></tr></thead>
         <tbody id="sum"></tbody>
       </table>
-      <div class="row mine">
-        <button id="mine-pick" type="button" title="A stroke detector in a .js file, run on this outing next to the app's">Try your own detector…</button>
-        <button id="mine-clear" type="button" hidden>Remove</button>
-        <span id="mine-status" role="status"></span>
-      </div>
-      <input id="mine-file" type="file" accept=".js,.mjs,text/javascript" hidden>
       <label class="check"><input type="checkbox" id="older"> Show the older detectors (before the app's)</label>
       <details class="more"><summary>How to read the scores</summary><p class="note">±1.5 spm: share of the outing where the rate is within 1.5 spm of the reference (see the plot). m/stroke uses the GPS distance; joost's SpeedCoach outings run 9.0–10.6 m/stroke. At catch: share of the counted strokes that land on the catch (within 0.35 s of it, as found afterwards). A detector that counts at a consistent moment scores near 100%. The reference comes from the same phone's acceleration, so it is a yardstick, not the truth.</p></details>
-      <details class="more"><summary>Your own detector: what the file needs</summary><p class="note">Your detector: a .js file (or drop one on the page) that exports a class <code>StrokeDetector</code>, as <a href="https://github.com/JoostGevaert/strokerate-app/blob/main/site/js/stroke-detector.js" target="_blank" rel="noopener">the app's</a>. It runs walled off: it gets this outing's motion samples and nothing else, not your stored outings, the GPS or the internet. Its strokes count only while the boat moves, as in the app.</p></details>
     </div>
 
     <div class="card c-tune">
-      <h2>Tune the detector</h2>
-      <div class="seg older-only" id="kind" role="group" aria-label="Detector">
-        <button type="button" data-kind="catch" aria-pressed="true">At the catch <small>in the app now</small></button>
-        <button type="button" data-kind="peak" aria-pressed="false">At the peak <small>PR 12, before it</small></button>
-      </div>
-      <p class="note older-only" id="kind-help"></p>
+      <h2>Tune your version</h2>
       <div id="params"></div>
       <label class="check"><input type="checkbox" id="linear" checked> Use the browser's gravity-free acceleration</label>
       <div class="row">
-        <button id="reset" type="button">Reset to defaults</button>
-        <button id="copy" type="button">Copy values</button>
-        <span id="busy">Running…</span>
+        <button id="reset" type="button" title="Every slider back to the value in the code">Reset values</button>
+        <button id="copy" type="button" title="The settings with these values, as JSON">Copy values</button>
+        <button id="paste" type="button" title="Values as JSON, or NAME: value lines">Paste values…</button>
+        <button id="put" type="button" title="Write these values into your version's code below">Put into the code</button>
+        <span id="busy">Running…</span><span id="tune-status" role="status"></span>
+      </div>
+      <div id="paste-box" hidden>
+        <textarea id="paste-text" rows="5" spellcheck="false" placeholder='{"MIN_SWING": 0.7, "TILT_HOLD": 1.2}'></textarea>
+        <div class="row"><button id="paste-apply" type="button" class="primary">Apply</button><button id="paste-cancel" type="button">Cancel</button><span id="paste-status" role="status"></span></div>
       </div>
       <pre id="copied" hidden></pre>
-      <details class="more"><summary>Where these settings apply</summary><p class="note">Settings here only change this page. The app and the dashboard keep the app's own; a better detector or setting goes into the app with a pull request.</p></details>
+      <details class="more"><summary>Where these settings apply</summary><p class="note">Only on this page. The app and the dashboard keep the app's detector; a better one gets into the app with a pull request.</p></details>
     </div>
     </aside>
     <main>
@@ -118,7 +112,7 @@
         <span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span>
       </div>
       <div id="compare"></div>
-      <details class="more"><summary>What the lines are</summary><p class="note">All are stroke rates in spm. <b>Detector with these settings</b> counts single strokes with the detector and sliders on the left. <b>Old detector</b> is the app before PR 12. <b>Your detector</b> is the one from your .js file, once you pick one. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p></details>
+      <details class="more"><summary>What the lines are</summary><p class="note">All are stroke rates in spm. <b>Your version</b> is the app's detector with the sliders on the left and the code below. <b>The app</b> is the detector the app rows with. <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p></details>
     </div>
 
     <div class="card c-detail">
@@ -131,9 +125,9 @@
         <span class="hint mouse">Drag to zoom · click to move the playhead · <kbd>[</kbd> <kbd>]</kbd> previous/next stroke · click a name below the plot to show or hide that line</span><span class="hint touch">Tap to move the playhead</span>
       </div>
       <div class="legend-x">
-        <span><i class="sw" style="background:var(--fg)"></i>Stroke with these settings (dot), smoothed signal and thresholds (dashed)<span id="lagnote"></span></span>
-        <span class="older-only"><i class="sw" style="background:var(--old)"></i>Old detector's stroke (tick at the bottom)</span>
-        <span><i class="sw" style="background:#c77dff"></i>Your detector's stroke (tick at the top)</span>
+        <span><i class="sw" style="background:var(--fg)"></i>Your version's stroke (dot), smoothed signal and thresholds (dashed)<span id="lagnote"></span></span>
+        <span><i class="sw" style="background:#c77dff"></i>The app's stroke (tick at the bottom)</span>
+        <span class="older-only"><i class="sw" style="background:var(--old)"></i>Old detector's stroke (tick above it)</span>
         <span><i class="sw" style="background:#5d6440"></i>Raw fore-aft</span>
         <span><i class="sw" style="background:rgba(60,200,255,.45)"></i>Drive, catch to release (estimated)</span>
       </div>
@@ -143,6 +137,21 @@
     <div class="card c-raw">
       <div class="plot-head"><h2>Raw accelerometer (phone axes, without gravity)</h2><span class="grow"></span><button type="button" id="raw-toggle" aria-expanded="false" aria-controls="rawplot">Show</button></div>
       <div id="rawplot" hidden></div>
+    </div>
+
+    <div class="card c-code">
+      <div class="plot-head"><h2>Your version's code</h2><span class="hint" id="code-what">The app's code</span><span class="grow"></span><button type="button" id="code-toggle" aria-expanded="false" aria-controls="code-box">Show</button></div>
+      <div id="code-box" hidden>
+        <div class="row">
+          <button id="code-run" type="button" class="primary" title="Run this code on the outing (Ctrl+Enter)">Run</button>
+          <button id="code-load" type="button" title="A detector in a .js file (or drop one on the page)">Load .js…</button>
+          <button id="code-app" type="button" disabled>Back to the app's code</button>
+          <span id="code-status" role="status"></span>
+        </div>
+        <pre id="code" class="editor" aria-label="Your version's code"></pre>
+        <details class="more"><summary>What the code needs, and where it runs</summary><p class="note">An ES module that exports a class <code>StrokeDetector</code>: <code>new StrokeDetector(values)</code>, then <code>push(sample)</code> for every sample <code>{ t, ax, ay, az, lx, ly, lz }</code> (ms, m/s², with and without gravity), returning the catch time (ms) of a stroke it has just found, else null. <code>PARAMETERS</code>, in groups, become the sliders. It may import <code>./rate.js</code>; anything else goes in the one file. Edited code runs walled off: it gets this outing's motion samples and nothing else, not your stored outings, the GPS or the internet. As in the app, strokes only count while the boat moves.</p></details>
+      </div>
+      <input id="code-file" type="file" accept=".js,.mjs,text/javascript" hidden>
     </div>
     </main>
   </section>

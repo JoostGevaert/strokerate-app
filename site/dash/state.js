@@ -1,6 +1,6 @@
 // The dashboard's shared state, colors, and what this browser remembers. Every other module builds on this one; it imports none of them.
 export const $ = (id) => document.getElementById(id);
-export const C = { fg: '#eaff00', old: '#ff8a1f', ref: '#f4f7e0', raw: '#5d6440', dim: '#9aa080', grid: '#1b1e0b', speed: '#3cc8ff', x: '#ff40c8', y: '#39ff14', z: '#3cc8ff', mine: '#c77dff' };
+export const C = { fg: '#eaff00', old: '#ff8a1f', ref: '#f4f7e0', raw: '#5d6440', dim: '#9aa080', grid: '#1b1e0b', speed: '#3cc8ff', x: '#ff40c8', y: '#39ff14', z: '#3cc8ff', app: '#c77dff' };
 
 // Settings this browser remembers. Never throws: where storage is blocked the
 // dashboard still works, it only forgets. Strings are stored as they are.
