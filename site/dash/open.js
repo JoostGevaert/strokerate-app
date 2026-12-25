@@ -3,7 +3,7 @@
 import { fileId, keepFile, listFiles, getFile, forgetFile, getPublished, listPublished, addFileSplits } from './files.js';
 import { csvOutingReader, outingStats, parseMeta, replaySpeed } from './outing.js';
 import { when, totals } from '../js/format.js';
-import { listOutings, outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings } from '../js/recorder.js';
+import { listOutings, outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings, outingParquet } from '../js/recorder.js';
 import { refreshStrokes, runStrokes } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
@@ -60,7 +60,7 @@ async function openParquet(buf, name, opts = {}, file = null) {
     const csv = (i, suffix) => ({ name: reader.name + suffix, text: async () => (await (all ||= parquetOutingFiles(await whole())))[i].text() });
     const json = JSON.stringify(reader.meta);
     const files = [csv(0, '-motion.csv'), csv(1, '-gps.csv'), { name: reader.name + '-outing.json', text: async () => json }];
-    if (opts.example || opts.pub || !file) { await loadReader(reader, files, opts); return; }
+    if (opts.example || opts.pub || opts.rec || !file) { await loadReader(reader, files, opts); return; }
     const id = fileId(file);
     if (!(await loadReader(reader, files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
     const st = outingStats(S.run.strokes, S.speed, S.t0, S.t1);
@@ -279,12 +279,20 @@ async function openDevice(x, opts = {}) {
   const n = navSeq;
   status('Reading…');
   try {
-    // an outing not merged yet (see compactOuting) is merged first: slow once, then fast
+    const where = { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id, rec: true };
+    // an ended outing becomes one .parquet (see compactOuting): slow once, then
+    // opened like a picked file, the GPS first
     try { await compactOuting(x); } catch (e) { console.error(e); }
-    const files = await outingFiles(x);
+    const pq = await outingParquet(x);
+    if (n !== navSeq) return;
+    if (pq) {
+      const { blobBuffer } = await import('../js/parquet.js');
+      return openParquet(blobBuffer(pq), pq.name || 'outing.parquet', where, pq);
+    }
+    const files = await outingFiles(x); // still being recorded, or could not be converted
     const reader = await csvOutingReader(files);
     if (n !== navSeq) return;
-    loadReader(reader, files, { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id });
+    loadReader(reader, files, where);
   } catch (e) {
     console.error(e);
     toast('Could not open that: ' + e.message, 8000);
@@ -306,7 +314,7 @@ async function renderHome() {
   if (rec.some((x) => x.endedAt && !('avg_split_s' in x)) || kept.some((x) => !('split_s' in x))) {
     Promise.all([addAvgSplits().catch(() => false), addFileSplits().catch(() => false)]).then(([a, b]) => { if ((a || b) && !$('empty').hidden) renderHome(); });
   }
-  // ended outings: merge their 2-second recording chunks so they open fast
+  // ended outings: turn their 2-second recording pieces into one .parquet, so they open fast
   compactOutings().catch(() => {});
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();

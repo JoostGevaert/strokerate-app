@@ -276,7 +276,7 @@ async function renderOutings() {
   try { list = await listOutings(); } catch (e) { return; }
   // older outings: work out their average split while rowing once, then show it
   if (!startedAt && list.some((x) => x.endedAt && !('avg_split_s' in x))) addAvgSplits().then((ch) => ch && renderOutings()).catch(() => {});
-  // ended outings: merge their 2-second recording chunks so /dash opens them fast
+  // ended outings: turn their 2-second recording pieces into one .parquet, so /dash opens them fast
   if (!startedAt) compactOutings().catch(() => {});
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();
