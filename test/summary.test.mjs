@@ -6,7 +6,7 @@ import { STROKE_DETECTOR } from '../site/js/stroke-detector.js';
 import { outingSummary } from '../site/js/summary.js';
 import { parquetOutingFiles } from '../site/js/parquet.js';
 
-// Every change to the stroke detector (stroke-detector.js or rate.js) needs a new STROKE_DETECTOR version, so stroke
+// Every change to the stroke detector (stroke-detector.js, rate.js or moving.js) needs a new STROKE_DETECTOR version, so stroke
 // counts saved in files can be traced back to the detector that made them.
 // When this fails: bump STROKE_DETECTOR in site/js/stroke-detector.js, then put the new
 // version and the fingerprint the failure shows here.
@@ -15,10 +15,11 @@ import { parquetOutingFiles } from '../site/js/parquet.js';
 const KNOWN = {
   '1.0': ['24357a5b19f17299', '039b8ccfa790420e' /* about 4x faster, same results */],
   '1.1': ['e724f411c144b6cc'], // axis kept through rests, short tilts at a piece's start count
+  '1.2': ['664a11766b08a41a'], // strokes count only while the boat moves (moving.js)
 };
 test('the stroke detector has a version for its current code', () => {
-  // rate.js is part of the stroke detector: it turns catches into the spm in the files.
-  const src = ['stroke-detector.js', 'rate.js'].map((f) => readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8')).join('\n');
+  // rate.js and moving.js are part of the stroke detector: they decide which catches count and the spm in the files.
+  const src = ['stroke-detector.js', 'rate.js', 'moving.js'].map((f) => readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8')).join('\n');
   const print = createHash('sha256').update(src.split('\n').filter((l) => !l.startsWith('export const STROKE_DETECTOR = ')).join('\n')).digest('hex').slice(0, 16);
   assert.ok(KNOWN[STROKE_DETECTOR]?.includes(print), 'stroke-detector.js or rate.js changed: bump STROKE_DETECTOR (now ' + STROKE_DETECTOR + ') and record ' + print + ', or, with exactly the same results, add it to the list');
 });
@@ -27,7 +28,7 @@ test('the example outing summary is what /dash shows', async () => {
   const b = readFileSync(new URL('../site/public/example-outing.parquet', import.meta.url));
   const [m, g] = await parquetOutingFiles({ name: 'x.parquet', arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) });
   const s = await outingSummary({ motion: await m.text(), gps: await g.text() });
-  assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 155.1, strokes: 1191, rate_spm: 20.2, m_per_stroke: 9.97, stroke_detector: STROKE_DETECTOR });
+  assert.deepEqual(s, { distance_m: 11875, duration_s: 4270.1, split_s_per_500m: 155.1, strokes: 1168, rate_spm: 20.2, m_per_stroke: 10.17, stroke_detector: STROKE_DETECTOR });
 });
 
 test('the summary is kept in the full and the anonymized .parquet', async () => {

@@ -7,11 +7,12 @@ import { detectRun, loadAndRun } from '../dash/pool.js';
 import { refreshComparison, refreshTuned } from './plots.js';
 import { $, CATCH_DEFAULTS, PEAK_DEFAULTS, S } from './state.js';
 
-const tunedJob = () => ({ kind: S.kind, params: { ...S.params }, linear: S.linear, phases: true });
+// the detector being tuned counts strokes as the app would: only while the boat moves (js/moving.js)
+const tunedJob = (fixes = S.outing.gps) => ({ kind: S.kind, params: { ...S.params }, linear: S.linear, phases: true, fixes });
 
 // The first run of a newly opened outing: reads its motion data in the background too.
 // Resolves to { motion, run, phases }.
-export const firstRun = (src) => loadAndRun(src, tunedJob());
+export const firstRun = (src, gps) => loadAndRun(src, tunedJob(gps));
 
 let runTimer = null, tuneSeq = 0;
 export function retune() {

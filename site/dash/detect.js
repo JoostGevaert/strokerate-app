@@ -12,8 +12,9 @@ import { renderRower } from './tables.js';
 
 // The app's detector (site/js/stroke-detector.js) with its defaults, and its stroke
 // phases, over an opening outing: its motion data is read in the background too
-// (src: detectors.js loadMotion). Resolves to { motion, run, phases }.
-export const runStrokes = (src) => loadAndRun(src, { kind: 'catch', linear: true, phases: true });
+// (src: detectors.js loadMotion). Strokes count only while the boat moves, as in the
+// app (js/moving.js), so the outing's GPS fixes go along. Resolves to { motion, run, phases }.
+export const runStrokes = (src) => loadAndRun(src, { kind: 'catch', linear: true, phases: true, fixes: S.outing.gps });
 
 // The split follows the detector's strokes (as in the app), so it is redone when they change.
 function strokeSplits() {
