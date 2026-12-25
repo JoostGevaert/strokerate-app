@@ -74,12 +74,12 @@ async function confirmPublish(listed) {
 }
 
 async function publish(listed, check, boat) {
-  if (busy || !S.outing || !S.key) return;
+  if (busy || !S.run || !S.key) return;
   busy = true;
   const key = S.key;
   try {
     // what the list shows if the outing later leaves this browser
-    const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+    const st = outingStats(S.run.strokes, S.speed, S.t0, S.t1);
     const info = { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), line: totals({ distance_m: st.dist, sec: st.sec, split_s: st.split }) };
     const rec = await publishOuting({ key, files: S.files, listed, check, boat, info, onStep: status });
     if (S.key === key) {

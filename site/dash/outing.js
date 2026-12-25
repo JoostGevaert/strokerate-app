@@ -94,6 +94,29 @@ export async function readFiles(files) {
   return s;
 }
 
+// The same in parts, as parquet.js parquetOutingReader reads a .parquet: the GPS
+// fixes first (a small file), then the motion data. For this browser's recordings.
+// span: the first and last motion time, from the first and last line, without parsing the rest.
+export async function csvOutingReader(files) {
+  let meta = {}, gpsText = '', motionText = null, name = '';
+  for (const f of files) {
+    const fn = f.name || '';
+    if (/\.json$/i.test(fn)) { meta = parseMeta(await f.text()); continue; }
+    if (!/\.csv$/i.test(fn)) continue;
+    const text = await f.text(), head = text.slice(0, 200);
+    if (/-motion\.csv$/i.test(fn) || /^t_ms,interval_ms,/.test(head)) motionText = text;
+    else if (/-gps\.csv$/i.test(fn) || /^t_ms,recv_ms,lat/.test(head)) gpsText = text;
+    if (!name) name = fn.replace(/-(motion|gps)\.csv$/i, '');
+  }
+  if (motionText === null) throw new Error('No motion.csv found');
+  return { meta, name, span: csvSpan(motionText), src: { csv: motionText }, gps: async () => (gpsText ? parseGps(gpsText) : []), motion: async () => parseMotion(motionText) };
+}
+function csvSpan(text) {
+  const a = text.indexOf('\n') + 1, rest = text.trimEnd(), b = rest.lastIndexOf('\n') + 1;
+  const t0 = parseFloat(text.slice(a, text.indexOf(',', a))), t1 = parseFloat(rest.slice(b, rest.indexOf(',', b)));
+  return a > 0 && b > a && t1 > t0 ? { t0, t1 } : null;
+}
+
 // Runs a detector over the motion data and keeps a trace of what it saw.
 // Works with the catch detector (stroke-detector.js), the peak detector (stroke-peak.js) and the old one.
 export function runDetector(Detector, m, options = {}, { linear = true, oldMinPeak = 0.35 } = {}) {
@@ -326,6 +349,8 @@ export function pieces(strokes, sp, t0, t1, every = 500) {
 // stroke: the catch dip comes shortly before the drive's push, so going forward
 // the lowest point is followed quickly by the highest, and the other way round slowly.
 // Estimates from one accelerometer, not oar angles: expect a few tenths of a second.
+// The first index in ts (ascending) at or after t, or the last one.
+export const timeIndex = (ts) => (t) => { let lo = 0, hi = ts.length - 1; while (lo < hi) { const k = (lo + hi) >> 1; if (ts[k] < t) lo = k + 1; else hi = k; } return lo; };
 export function strokePhases(m, run, { tau = 0.06, maxGap = 6000, minSwing = 1.0 } = {}) {
   const n = m.n, a = new Float32Array(n);
   let s = 0;
@@ -335,7 +360,7 @@ export function strokePhases(m, run, { tau = 0.06, maxGap = 6000, minSwing = 1.0
     s += (v - s) * dt / (tau + dt); a[i] = s;
   }
   for (let i = n - 2; i >= 0; i--) { const dt = Math.max(0, (m.t[i + 1] - m.t[i]) / 1000); a[i] = a[i + 1] + (a[i] - a[i + 1]) * dt / (tau + dt); }
-  const idx = (t) => { let lo = 0, hi = n - 1; while (lo < hi) { const k = (lo + hi) >> 1; if (m.t[k] < t) lo = k + 1; else hi = k; } return lo; };
+  const idx = timeIndex(m.t);
   const P = run.strokes, K = P.length;
   const vote = new Float32Array(K).fill(NaN);
   for (let k = 0; k + 1 < K; k++) {

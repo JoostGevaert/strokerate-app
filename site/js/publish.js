@@ -111,6 +111,15 @@ async function call(method, path, { body, token, check } = {}) {
 }
 
 // A published outing's .parquet, as a Blob. Throws 'gone' when it is no longer published.
+// Where a published outing is read from: its address on the public bucket, which
+// the dashboard reads in parts (parquet.js urlBuffer), or, publishing only pretend
+// (the 'demo' API), the file itself.
+export async function publishedSource(id) {
+  if (!demo) return fileUrl(id);
+  const blob = await demoFiles('readonly', (st) => st.get(id));
+  if (!blob) throw new Error('it is no longer published');
+  return blob;
+}
 export async function fetchPublished(id) {
   if (demo) {
     const blob = await demoFiles('readonly', (st) => st.get(id));

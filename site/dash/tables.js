@@ -1,5 +1,5 @@
-// The tables (per stroke, per 500 m, raw sensor data) and the detector summary.
-import { pieces, rhythm, outingStats, rateAt, lastAtOrBefore, matchStrokes, score } from './outing.js';
+// The tables: per stroke, per 500 m, raw sensor data.
+import { pieces, rhythm, outingStats, rateAt, lastAtOrBefore } from './outing.js';
 import { clock, split } from '../js/format.js';
 import { splitSeconds } from '../js/speed.js';
 import { stepAt } from './detect.js';
@@ -10,7 +10,7 @@ import { $, C, KEYS, S, store } from './state.js';
 // Every 500 m, with when it started (s since Start) and the median rhythm of its strokes.
 export function pieceRows() {
   let at = 0;
-  return pieces(S.tuned.strokes, S.speed, S.t0, S.t1, 500).map((r) => {
+  return pieces(S.run.strokes, S.speed, S.t0, S.t1, 500).map((r) => {
     const pa = S.t0 + at * 1000, pb = pa + r.sec * 1000;
     const rh = rhythm(S.cyc.phases.filter((p) => p.catch >= pa && p.catch < pb));
     const row = { ...r, start: at, drive: rh.drive, recovery: rh.recovery, ratio: rh.ratio };
@@ -19,16 +19,17 @@ export function pieceRows() {
   });
 }
 
-// The rower's numbers: outing summary and every 500 m, from the detector's strokes and the GPS.
-export function renderRower() {
-  const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+// The totals in the top bar. Distance, time and split need only the GPS, so they show
+// while an outing opens; the stroke totals follow with the strokes.
+export function renderTotals() {
+  const st = outingStats(S.run?.strokes || [], S.speed, S.t0, S.t1);
   const tiles = [
     [(st.dist / 1000).toFixed(2), 'km', 'km'],
     [clock(st.sec), 'time', 'time'],
     [split(st.split), 'avg split /500m', '/500m'],
-    [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm', 'spm'],
-    [st.strokes.toLocaleString('en'), 'strokes', 'strokes'],
-    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke', 'm/stroke'],
+    [S.run && Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm', 'spm'],
+    [S.run ? st.strokes.toLocaleString('en') : '–', 'strokes', 'strokes'],
+    [S.run && Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke', 'm/stroke'],
   ];
   // the short labels are for phones, where the six totals take two lines
   const box = $('stats'); box.textContent = '';
@@ -40,6 +41,11 @@ export function renderRower() {
     d.append(b, sp, sh); box.append(d);
   }
   fitHeader();
+}
+
+// The rower's numbers: outing summary and every 500 m, from the detector's strokes and the GPS.
+export function renderRower() {
+  renderTotals();
   const rows = pieceRows();
   const full = rows.filter((r) => r.to - r.from >= 499);
   const best = full.length ? Math.min(...full.map((r) => r.split)) : NaN;
@@ -68,14 +74,14 @@ export function setTable(t, quiet) {
   if (!quiet) store(KEYS.table, t);
   nowRow = null; rawKey = ''; shown = false; renderTables();
 }
-const tablesShown = () => S.outing && !$('tables-card').hidden && !$('tab-outing').hidden;
+const tablesShown = () => S.run && !$('tables-card').hidden && !$('tab-outing').hidden;
 const cell = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
 const fix = (v, n) => (Number.isFinite(v) ? v.toFixed(n) : '–');
 
 // One row per counted stroke: the rate and split the app showed with it, and
 // drive and recovery from the stroke's phases where they could be told apart.
 export function strokeRows() {
-  const run = S.tuned, P = run.strokes, ph = S.cyc.phases, rows = [];
+  const run = S.run, P = run.strokes, ph = S.cyc.phases, rows = [];
   const at = (t) => S.speed.dist[stepAt(t)];
   const sp = (t) => S.speed.speed[stepAt(t)];
   let j = 0;
@@ -137,39 +143,13 @@ export function renderTables() {
   if (S.table === 'raw') { renderRaw(); return; }
   const tb = $(S.table === 'strokes' ? 'stroke-rows' : 'pieces');
   let k = -1;
-  if (S.table === 'strokes') k = lastAtOrBefore(S.tuned.strokes, S.t0 + S.at);
+  if (S.table === 'strokes') k = lastAtOrBefore(S.run.strokes, S.t0 + S.at);
   else { let at = 0; for (const tr of tb.rows) { if (S.at / 1000 >= at) k++; at += +tr.dataset.sec || 0; } }
   const tr = tb.rows[k] || null;
   if (tr === nowRow) return;
   nowRow?.classList.remove('now'); nowRow = tr;
   // kept in view with Follow on; with it off only once, when the table is shown
   if (tr) { tr.classList.add('now'); if (S.follow || !shown) scrollRowIntoView(tr, false); shown = true; }
-}
-
-export const atCatch = (run) => (run.strokes.length ? matchStrokes(run.strokes, S.catches, 350).both / run.strokes.length : NaN);
-
-export function renderSummary() {
-  const dist = S.speed.dist[S.speed.dist.length - 1];
-  const rows = [
-    ['These settings', C.fg, { ...score(S.tuned, S.ref, dist), atCatch: atCatch(S.tuned) }],
-    ['At the catch, defaults', '#b5c900', S.baseCatch],
-    ['At the peak (PR 12)', '#7d8a00', S.base],
-    ['Old detector', C.old, { ...score(S.old, S.ref, dist), atCatch: atCatch(S.old) }],
-  ];
-  const tb = $('sum'); tb.textContent = '';
-  for (const [name, col, s] of rows) {
-    const tr = document.createElement('tr');
-    const first = cell(name);
-    const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = col; first.prepend(sw);
-    tr.append(first, cell(s.strokes.toLocaleString('en')), cell(s.mPerStroke.toFixed(1)), cell(Math.round(s.within * 100) + '%'), cell(Math.round(s.atCatch * 100) + '%'));
-    tb.append(tr);
-  }
-  const ph = S.outing.meta;
-  if (ph.strokes !== undefined) {
-    const tr = document.createElement('tr');
-    tr.append(cell('On the phone'), cell(ph.strokes.toLocaleString('en')), cell(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), cell(''), cell(''));
-    tb.append(tr);
-  }
 }
 
 // the middle of the outing tab: the map or every 500 m

@@ -43,18 +43,18 @@ export function setOrient(o) {
 }
 
 export function renderDisplay() {
-  if (!S.outing) return;
+  if (!S.run) return; // still opening: no strokes yet
   renderTables();
   ovReadout();
   const t = S.t0 + S.at;
   $('clock').textContent = clock(S.at / 1000);
   placeClock();
-  const count = lastAtOrBefore(S.tuned.strokes, t) + 1;
+  const count = lastAtOrBefore(S.run.strokes, t) + 1;
   const k = stepAt(S.t0 + S.at);
   const v = Number.isFinite(S.speed.speed[k]) ? S.speed.speed[k] : null;
   if (S.appReady) {
     appWin().postMessage({
-      type: 'strokerate-replay', elapsed: S.at / 1000, rate: rateAt(S.tuned, t), speed: v,
+      type: 'strokerate-replay', elapsed: S.at / 1000, rate: rateAt(S.run, t), speed: v,
       avg: (() => { const r = rowingTime(S.speed, S.t0, t); return r.dist >= 10 ? r.sec * 500 / r.dist : null; })(),
       dist: S.speed.dist[k], strokes: count, catch: S.play && count === S.lastCount + 1, boat: S.outing?.meta?.boat,
     }, '*');
