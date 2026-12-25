@@ -8,6 +8,7 @@ _Avoid_: session, workout, activity
 
 **Stroke detector**:
 The code that finds **Catches** in the accelerometer data. Versioned on its own; the app and /dash run the same one.
+_Avoid_: detector on its own
 
 **Stroke**:
 One cycle of the oars: **Catch**, **Drive**, **Release**, then the recovery back to the next **Catch**.

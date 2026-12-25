@@ -11,7 +11,7 @@ Open **https://strokerate.app** on your phone and install it from the banner (or
 - **Works offline** on the water, with the screen kept on and display colors readable in sunlight.
 - **Data stays on your phone** with all raw sensor samples. Download an outing as a single `.parquet` file.
 - **Share an outing** with an unlisted link, anonymized, with a preview picture of the track and numbers in chat apps.
-- **Help improve stroke detection** by publishing your outings as open data: anonymized, under CC BY 4.0, for anyone to test detectors on.
+- **Help improve stroke detection** by publishing your outings as open data: anonymized, under CC BY 4.0, for anyone to test stroke detectors on.
 - **Dashboard** at [strokerate.app/dash](https://strokerate.app/dash): map, rate and split over time, each stroke, per-stroke and per-500 m tables, and a replay of what the app showed on the water.
 - **Stroke detector workbench** at [strokerate.app/stroke-detector](https://strokerate.app/stroke-detector): compare stroke detectors and tune their settings on any outing.
 
@@ -38,34 +38,38 @@ select * from 'https://data.strokerate.app/outings/<id>/<id>.parquet' limit 10; 
 ## Repo structure
 
 ```
-site/                    the app, served at strokerate.app (GitHub Pages)
-  index.html             the app: display, settings panel, outing list, install banner
-  sw.js                  service worker: network first, cached copy offline
-  manifest.webmanifest   install name, icons, share target for .parquet files
-  js/
-    app.js               wires the sensors to the display
-    stroke-detector.js   finds each stroke at the catch (the detector used on the water)
-    rate.js              stroke rate from the stroke times (average of the last 3)
-    moving.js            strokes count only while GPS says the boat moves
-    speed.js             split, speed and distance from GPS
-    recorder.js          keeps every raw sample on the phone (IndexedDB)
-    parquet.js           an outing as one GeoParquet file
-    anonymize.js         anonymizing, and the bar for open data
-    publish.js           publishing, shared by the app and /dash
-    boats.js             boat classes and the boat picker
-    summary.js           an outing's summary numbers
-    card.js              the link preview picture of a published outing
-  dash/                  the dashboard (strokerate.app/dash)
-    vendor/              uPlot (MIT) and MapLibre GL JS (BSD-3); map tiles from OpenFreeMap
-  stroke-detector/       the detector workbench (strokerate.app/stroke-detector)
-  vendor/hyparquet/      Parquet reader and writer (MIT), built by tools/vendor-hyparquet.sh
-  public/                the example outing
-  record/                a bare raw-data recorder
-  mockup/                the early design mock-up (not linked)
-worker/                  publish service (Cloudflare Worker, R2 bucket), see worker/README.md
-test/                    node --test, with excerpts of real outings in fixtures/
-tools/                   replay an outing, make the example, vendor libraries
-.github/workflows/       tests, Pages deploy, Worker deploy
+strokerate-app/
+├── site/                       # the app, served at strokerate.app (GitHub Pages)
+│   ├── index.html              # the app: display, settings panel, outing list, install banner
+│   ├── sw.js                   # service worker: network first, cached copy offline
+│   ├── manifest.webmanifest    # install name, icons, share target for .parquet files
+│   ├── js/
+│   │   ├── app.js              # wires the sensors to the display
+│   │   ├── stroke-detector.js  # finds each stroke at the catch (the stroke detector used on the water)
+│   │   ├── rate.js             # stroke rate from the stroke times (average of the last 3)
+│   │   ├── moving.js           # strokes count only while GPS says the boat moves
+│   │   ├── speed.js            # split, speed and distance from GPS
+│   │   ├── recorder.js         # keeps every raw sample on the phone (IndexedDB)
+│   │   ├── parquet.js          # an outing as one GeoParquet file
+│   │   ├── anonymize.js        # anonymizing, and the bar for open data
+│   │   ├── publish.js          # publishing, shared by the app and /dash
+│   │   ├── boats.js            # boat classes and the boat picker
+│   │   ├── summary.js          # an outing's summary numbers
+│   │   └── card.js             # the link preview picture of a published outing
+│   ├── dash/                   # the dashboard (strokerate.app/dash)
+│   │   └── vendor/             # uPlot (MIT) and MapLibre GL JS (BSD-3); map tiles from OpenFreeMap
+│   ├── stroke-detector/        # the stroke detector workbench (strokerate.app/stroke-detector)
+│   ├── vendor/hyparquet/       # Parquet reader and writer (MIT), built by tools/vendor-hyparquet.sh
+│   ├── public/                 # the example outing
+│   ├── record/                 # a bare raw-data recorder
+│   └── mockup/                 # the early design mock-up (not linked)
+├── worker/                     # publish service (Cloudflare Worker, R2 bucket), see worker/README.md
+├── test/                       # node --test, with excerpts of real outings in fixtures/
+├── tools/                      # replay an outing, make the example, vendor libraries
+├── docs/agents/                # rules for coding agents, reached from AGENTS.md
+├── .github/workflows/          # tests, Pages deploy, Worker deploy
+├── AGENTS.md                   # entry point for coding agents
+└── GLOSSARY.md                 # the project's words
 ```
 
 ## Development
@@ -73,7 +77,7 @@ tools/                   replay an outing, make the example, vendor libraries
 The site is plain static HTML with ES modules and plain CSS: no build step and no npm dependencies. Serve `site/` with any static server.
 
 - Run the tests with `node --test test/*.mjs`. The stroke tests use excerpts of real outings in `test/fixtures/`.
-- `node tools/replay.mjs <outing>.parquet > strokes.csv` shows how the detector does on a saved outing: one row per stroke, with the rate the display would show.
+- `node tools/replay.mjs <outing>.parquet > strokes.csv` shows how the stroke detector does on a saved outing: one row per stroke, with the rate the display would show.
 - Pushes to `main` that touch `site/` deploy it. Installed copies update themselves: the service worker loads the page from the network whenever the phone is online, so nothing needs bumping for a release.
 - The Worker deploys from `main` too (`.github/workflows/worker.yml`).
 
