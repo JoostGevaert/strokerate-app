@@ -7,6 +7,7 @@ import { splitGrid, stepAt } from './detect.js';
 import { seek } from './playback.js';
 import { axis, clickToSeek, hideCursorOnTouch, mouseOnly, playheadHook as playhead, plotHeight, width, xAxis } from './plot-kit.js';
 import { $, C, S } from './state.js';
+import { drawStrip, stripGestures } from './strip.js';
 
 const playheadHook = playhead(() => S.at);
 
@@ -28,7 +29,7 @@ function setOvView(v, end) {
     else { a = Math.max(0, Math.min(end - w, a)); v = [a, a + w]; }
   }
   S.ovView = v;
-  $('ov-reset').hidden = !v;
+  $('ov-reset').classList.toggle('off', !v);
   S.plots.overview.setScale('x', v ? { min: v[0], max: v[1] } : { min: 0, max: end });
 }
 function zoomable(u, end) {
@@ -75,6 +76,7 @@ function zoomable(u, end) {
   u.over.addEventListener('pointercancel', up);
   u.over.addEventListener('dblclick', () => setOvView(null, end));
   $('ov-reset').onclick = () => setOvView(null, end);
+  stripGestures((v) => setOvView(v, end));
 }
 // With Follow on, a zoomed view moves along so the playhead stays in sight.
 export function followOverview() {
@@ -118,9 +120,9 @@ export function buildPlots() {
       { label: 'Split (/500m, right)', stroke: C.speed, width: 1, scale: 'split' },
     ],
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), splitAxis],
-    hooks: { draw: [playheadHook], setCursor: [() => ovReadout()] },
+    hooks: { draw: [playheadHook, drawStrip], setCursor: [() => ovReadout()] },
   }, [sec, rateLine, splitGrid(n)], ov);
-  S.ovView = null; $('ov-reset').hidden = true;
+  S.ovView = null; $('ov-reset').classList.add('off');
   hideCursorOnTouch(S.plots.overview); clickToSeek(S.plots.overview, seek, true);
   zoomable(S.plots.overview, n - 1);
 
