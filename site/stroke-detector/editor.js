@@ -61,7 +61,7 @@ export function setupEditor() {
   $('copy').addEventListener('click', async () => {
     const text = formatParameters(S.groups, S.values);
     $('copied').textContent = text; $('copied').hidden = false;
-    try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy values'; }, 1500); } catch (e) {}
+    try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); } catch (e) {}
   });
   $('paste').addEventListener('click', () => { $('paste-box').hidden = !$('paste-box').hidden; if (!$('paste-box').hidden) $('paste-text').focus(); });
   $('paste-cancel').addEventListener('click', () => { $('paste-box').hidden = true; });

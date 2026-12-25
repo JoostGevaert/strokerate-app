@@ -76,14 +76,14 @@
     </div>
 
     <div class="card c-tune">
-      <h2>Tune your version</h2>
+      <h2>Stroke detector parameters</h2>
       <div id="params"></div>
       <label class="check lin"><input type="checkbox" id="linear"> <span>Pretend the phone can't remove gravity<small>Most phones use their gyroscope to tell gravity apart from the boat's movement, and the app uses that. Tick this to see how your stroke detector does on a phone that can't: the stroke detector then takes gravity out itself, from the raw accelerometer.</small></span></label>
       <div class="row">
-        <button id="reset" type="button" title="Every slider back to the value in the code">Reset values</button>
-        <button id="copy" type="button" title="The settings with these values, as JSON">Copy values</button>
-        <button id="paste" type="button" title="Values as JSON, or NAME: value lines">Paste values…</button>
-        <button id="put" type="button" title="Write these values into your version's code below">Put into the code</button>
+        <button id="reset" type="button" title="Every parameter back to its value in the code">Reset</button>
+        <button id="copy" type="button" title="Copy these parameters to the clipboard, as JSON">Copy</button>
+        <button id="paste" type="button" title="Opens a box to paste parameters into: JSON, or NAME: value lines">Paste…</button>
+        <button id="put" type="button" title="Changes the values in PARAMETERS in your stroke detector's code below to these, and runs it">Write into the code</button>
         <span id="busy">Running…</span><span id="tune-status" role="status"></span>
       </div>
       <div id="paste-box" hidden>
