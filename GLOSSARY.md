@@ -38,5 +38,6 @@ The **Split** over an **Outing**'s rowing only, leaving out rests.
 One effort rowed without stopping, set by distance or time ("a 2k piece", "3 x 10 minute pieces"), with rests between them.
 _Avoid_: interval, set
 
-**Boat**:
-The boat class of an **Outing**, by its code: 1x, 2x, 2-, 4x, 4x+, 4-, 4+, 8+, C1, C2, C4, Other.
+**Boat class**:
+The kind of boat an **Outing** was rowed in, by its code: 1x, 2x, 2-, 4x, 4x+, 4-, 4+, 8+, C1, C2, C4, Other.
+_Avoid_: boat type, boat (that is the hull itself)

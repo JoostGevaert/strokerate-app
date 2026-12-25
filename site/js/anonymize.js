@@ -30,7 +30,7 @@ export const OPEN_DATA = { minM: 500, minSec: 180, minStrokes: 20, maxMps: 8 }; 
 export function openDataProblems(info = {}) {
   const { distance_m: m, sec, moving_s: mv, strokes } = info;
   const bad = [];
-  if ('boat' in info && !BOAT_CODES.includes(info.boat)) bad.push('no boat type');
+  if ('boat' in info && !BOAT_CODES.includes(info.boat)) bad.push('no boat class');
   if (!(m >= OPEN_DATA.minM)) bad.push(Number.isFinite(m) ? 'shorter than 500 m' : 'no GPS distance');
   if (!(sec >= OPEN_DATA.minSec)) bad.push('shorter than 3 minutes');
   if (Number.isFinite(strokes) && strokes < OPEN_DATA.minStrokes) bad.push('fewer than 20 strokes');

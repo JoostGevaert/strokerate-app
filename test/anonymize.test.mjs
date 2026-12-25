@@ -94,6 +94,6 @@ test('open data takes rowing, not jetty taps or car rides', () => {
   // a long rest doesn't hide it: the average counts only the time moving
   assert.deepEqual(openDataProblems({ distance_m: 20000, sec: 7200, moving_s: 2000, strokes: 100 }), ['faster on average than any rowing boat']);
   // the Worker passes the boat; open data needs one
-  assert.deepEqual(openDataProblems({ ...ok, boat: null }), ['no boat type']);
+  assert.deepEqual(openDataProblems({ ...ok, boat: null }), ['no boat class']);
   assert.deepEqual(openDataProblems({ ...ok, boat: '1x' }), []);
 });
