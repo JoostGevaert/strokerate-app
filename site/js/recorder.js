@@ -135,13 +135,27 @@ export async function addAvgSplits() {
 // it converted, so two pages converting at once can't keep two copies.
 // The work runs in a Web Worker (compact-worker.js) where the browser can, so the
 // .parquet writer (seconds on a phone, right after Stop) never freezes the page.
+// Which outings are being converted right now (lists show it), here or in the
+// worker: onConverting(fn) calls fn() whenever that changes.
+export const converting = new Set();
+const watchers = new Set();
+export const onConverting = (fn) => { watchers.add(fn); return () => watchers.delete(fn); };
+let busyHook = null; // the worker reports to the page through this
+export const setBusyHook = (fn) => { busyHook = fn; };
+function setBusy(id, on) {
+  if (on) converting.add(id); else converting.delete(id);
+  if (busyHook) busyHook(id, on);
+  for (const fn of watchers) { try { fn(); } catch (e) {} }
+}
 let worker = null, jobs = 0;
 const waiting = new Map();
 function inWorker(msg) {
   if (worker === null) {
     try {
       worker = new Worker(new URL('./compact-worker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = (e) => { const w = waiting.get(e.data.n); waiting.delete(e.data.n); if (w) e.data.err ? w.rej(new Error(e.data.err)) : w.res(e.data.r); };
+      worker.onmessage = (e) => {
+        if (e.data.busy !== undefined) { setBusy(e.data.busy, e.data.on); return; }
+        const w = waiting.get(e.data.n); waiting.delete(e.data.n); if (w) e.data.err ? w.rej(new Error(e.data.err)) : w.res(e.data.r); };
       worker.onerror = () => { for (const w of waiting.values()) w.rej(new Error('compact worker failed')); waiting.clear(); worker = false; };
     } catch (e) { worker = false; }
   }
@@ -154,11 +168,17 @@ export function compactOuting(outing) {
   return (HAS_WORKER && inWorker({ outing })) || compactHere(outing);
 }
 // One conversion per outing at a time in this page (the lists and View can ask together).
-const converting = new Map();
+const running = new Map();
 export function compactHere(outing) {
   if (!outing || !outing.endedAt) return Promise.resolve(false);
-  if (!converting.has(outing.id)) converting.set(outing.id, convert(outing).finally(() => converting.delete(outing.id)));
-  return converting.get(outing.id);
+  if (!running.has(outing.id)) running.set(outing.id, convert(outing).finally(() => running.delete(outing.id)));
+  return running.get(outing.id);
+}
+// Whether an outing still has its recording pieces (so opening it waits for the conversion).
+export async function needsConverting(outing) {
+  if (!outing || !outing.endedAt) return false;
+  const d = await db();
+  return (await req(d.transaction('chunks').objectStore('chunks').index('outing').count(IDBKeyRange.only(outing.id)))) > 1;
 }
 async function convert(outing) {
   const d = await db();
@@ -168,6 +188,11 @@ async function convert(outing) {
   const chunks = await req(idx().getAll(range));
   if (!chunks.length || keys.length !== chunks.length || chunks.every((c) => c.kind === 'parquet')) return false;
   if (chunks.some((c) => c.kind === 'parquet')) return false; // half-done by an older copy: leave it alone
+  setBusy(outing.id, true);
+  try { return await swapIn(d, outing, range, keys, chunks); }
+  finally { setBusy(outing.id, false); }
+}
+async function swapIn(d, outing, range, keys, chunks) {
   const { outingParquetFile } = await import('./parquet.js');
   const files = await chunkFiles(outing, chunks);
   const file = await outingParquetFile(files);

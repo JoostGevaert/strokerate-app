@@ -3,7 +3,7 @@
 import { fileId, keepFile, listFiles, getFile, forgetFile, getPublished, listPublished, addFileSplits } from './files.js';
 import { csvOutingReader, outingStats, parseMeta, replaySpeed } from './outing.js';
 import { when, totals } from '../js/format.js';
-import { listOutings, outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings, outingParquet } from '../js/recorder.js';
+import { listOutings, outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings, outingParquet, converting, onConverting, needsConverting } from '../js/recorder.js';
 import { refreshStrokes, runStrokes } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
@@ -274,6 +274,9 @@ async function outingsHere() {
   try { kept = await listFiles(); } catch (e) {}
   return { rec, kept };
 }
+// Shown while an ended outing's recording pieces become one .parquet (compactOuting).
+const CONVERTING = 'Converting to .parquet…';
+onConverting(() => { if (!$('empty').hidden) renderHome(); });
 async function openDevice(x, opts = {}) {
   setPlay(false);
   const n = navSeq;
@@ -282,7 +285,9 @@ async function openDevice(x, opts = {}) {
     const where = { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id, rec: true };
     // an ended outing becomes one .parquet (see compactOuting): slow once, then
     // opened like a picked file, the GPS first
+    if (await needsConverting(x).catch(() => false)) { status(CONVERTING); await tick(); }
     try { await compactOuting(x); } catch (e) { console.error(e); }
+    status('Reading…');
     const pq = await outingParquet(x);
     if (n !== navSeq) return;
     if (pq) {
@@ -352,7 +357,7 @@ async function renderHome() {
   };
   for (const x0 of rec) {
     const x = { ...x0, boat: boatOf(x0.id, x0.boat) };
-    row(when(new Date(x.startedAt)), chipLine(x.id, x, outingRest(x), pubOf.has(x.id)), () => openDevice(x), thanksText(pubOf.get(x.id)),
+    row(when(new Date(x.startedAt)), chipLine(x.id, x, outingRest(x), pubOf.has(x.id)), () => openDevice(x), [converting.has(x.id) ? CONVERTING : '', thanksText(pubOf.get(x.id))].filter(Boolean).join(' · '),
       icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: outingLine(x) }, remove: () => deleteOuting(x.id) }));
   }
   for (const x0 of kept) {
