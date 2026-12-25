@@ -9,8 +9,7 @@ import { openFile, renderList, route, showHome } from './outings.js';
 import { jumpStroke, placeClock, seek, setPlay, setWin } from './playback.js';
 import { retune } from './run.js';
 import { loadAppCode, loadFile, setupEditor } from './editor.js';
-import { showOlder } from './plots.js';
-import { $, S, store } from './state.js';
+import { $, S } from './state.js';
 import { buildParams, loadParams, saveParams } from './tuning.js';
 import { width } from '../dash/plot-kit.js';
 import { sdWhat } from '../dash/ui.js';
@@ -18,9 +17,6 @@ import { sdWhat } from '../dash/ui.js';
 // the slider panel
 $('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); });
 setupEditor();
-$('older').checked = S.older;
-$('older').addEventListener('change', () => { S.older = $('older').checked; store('strokerate-sd-older', S.older); showOlder(); });
-document.body.classList.toggle('older', S.older);
 $('raw-toggle').addEventListener('click', () => {
   const show = $('rawplot').hidden;
   $('rawplot').hidden = !show; $('raw-toggle').textContent = show ? 'Hide' : 'Show'; $('raw-toggle').setAttribute('aria-expanded', String(show));

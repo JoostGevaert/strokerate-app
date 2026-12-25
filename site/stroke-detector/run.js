@@ -1,8 +1,8 @@
 // Running the detectors over the open outing: your version (again after every slider
-// change or Run), and the comparison: the app's detector as it is, the older ones, and
-// an offline reference rate to score them against. The app's code runs in background
+// change or Run), and the comparison: the app's detector as it is (Current), and an
+// offline reference rate to score them against. The app's code runs in background
 // threads (dash/pool.js), side by side; edited code runs walled off (sandbox.js).
-import { matchStrokes, score, strokePhases } from '../dash/outing.js';
+import { matchStrokes, strokePhases } from '../dash/outing.js';
 import { detectRun, loadAndRun } from '../dash/pool.js';
 import { keepMoving } from '../js/moving.js';
 import { readParameters } from './params.js';
@@ -68,18 +68,14 @@ export const dist = () => S.speed.dist[S.speed.dist.length - 1];
 
 export async function runComparison() {
   const m = S.outing.motion, outing = S.outing;
-  const [old, peak, app] = await Promise.all([
-    detectRun(m, { kind: 'old' }),
-    detectRun(m, { kind: 'peak', params: PEAK_DEFAULTS, ref: true }),
+  const [peak, app] = await Promise.all([
+    detectRun(m, { kind: 'peak', params: PEAK_DEFAULTS, ref: true }), // only for the reference rate and the catches found afterwards
     detectRun(m, { kind: 'catch', fixes: S.outing.gps }), // as the app counts: only while the boat moves
   ]);
   if (outing !== S.outing) return;
-  S.old = old.run;
   S.ref = peak.ref;
   S.catches = peak.catches;
-  S.base = { ...score(peak.run, S.ref, dist()), atCatch: atCatch(peak.run) };
   S.app = app.run;
-  S.appScore = { ...score(app.run, S.ref, dist()), atCatch: atCatch(app.run) };
   refreshComparison();
   if (S.code !== null) retune(true); // the first run was the app's code
 }

@@ -59,6 +59,17 @@
 
 <div id="sd" hidden>
   <section class="tab">
+    <div class="card c-sum">
+      <h2>Stroke detectors</h2>
+      <div class="sum-wrap"><table class="sum">
+        <thead>
+          <tr><th rowspan="2"></th><th rowspan="2">Strokes</th><th colspan="3" class="grp" title="Metres per stroke while rowing, from the GPS distance between strokes">m/stroke</th><th colspan="3" class="grp" title="The rate the app would show at each stroke">spm</th><th rowspan="2" class="grp" title="Share of the outing where the rate is within 1.5 spm of the reference">±1.5 spm</th><th rowspan="2" title="Share of counted strokes within 0.35 s of the catch, as found afterwards">At catch</th></tr>
+          <tr><th class="grp" title="5th percentile">low</th><th>avg</th><th title="95th percentile">high</th><th class="grp" title="5th percentile">low</th><th>avg</th><th title="95th percentile">high</th></tr>
+        </thead>
+        <tbody id="sum"></tbody>
+      </table></div>
+      <details class="more"><summary>How to read the table, and what the reference is</summary><p class="note"><b>m/stroke</b> and <b>spm</b> are over the strokes while rowing (no more than 6 s apart): low and high are the 5th and 95th percentile, so a single glide or start doesn't set them; joost's SpeedCoach outings row 9.0–10.6 m/stroke. <b>±1.5 spm</b>: every 5 s, is the rate the app would show within 1.5 spm of the reference? The share of the outing where it is. <b>At catch</b>: the share of counted strokes that land on the catch (within 0.35 s of it, as found afterwards); a detector that counts at the same moment each stroke scores near 100%.<br><b>The reference</b> doesn't look for single strokes: for every 20 s of the outing it works out how often the fore-aft acceleration repeats itself (the rowing rhythm, by autocorrelation), afterwards, with the whole window in view. That makes it a yardstick that doesn't depend on how strokes are detected; but it comes from the same phone's data, so it isn't the truth.</p></details>
+    </div>
     <aside>
     <div class="card c-play">
       <div class="player" id="player">
@@ -73,16 +84,6 @@
       <div class="scrub"><input type="range" id="scrub" min="0" max="1000" step="0.1" value="0" aria-label="Playhead"><span id="clock">0:00</span></div>
       <div class="keys mouse" aria-label="Keyboard"><span><kbd>Space</kbd> play · <kbd>[</kbd> <kbd>]</kbd> previous / next stroke</span><span><kbd>←</kbd> <kbd>→</kbd> 1 s · with <kbd>Shift</kbd> 10 s</span></div>
       </div>
-    </div>
-
-    <div class="card c-sum">
-      <h2>Stroke detectors</h2>
-      <table class="sum">
-        <thead><tr><th></th><th>Strokes</th><th>m/stroke</th><th title="Share of 5 s points where the displayed rate is within 1.5 spm of the offline reference">±1.5 spm</th><th title="Share of counted strokes that fall within 0.35 s of the catch, as found afterwards with hindsight">At catch</th></tr></thead>
-        <tbody id="sum"></tbody>
-      </table>
-      <label class="check"><input type="checkbox" id="older"> Show the older detectors (before the app's)</label>
-      <details class="more"><summary>How to read the scores</summary><p class="note">±1.5 spm: share of the outing where the rate is within 1.5 spm of the reference (see the plot). m/stroke uses the GPS distance; joost's SpeedCoach outings run 9.0–10.6 m/stroke. At catch: share of the counted strokes that land on the catch (within 0.35 s of it, as found afterwards). A detector that counts at a consistent moment scores near 100%. The reference comes from the same phone's acceleration, so it is a yardstick, not the truth.</p></details>
     </div>
 
     <div class="card c-tune">
@@ -112,7 +113,7 @@
         <span class="hint"><span class="mouse">Click or drag</span><span class="touch">Tap or drag</span> to move the playhead · tap a legend entry to hide it</span>
       </div>
       <div id="compare"></div>
-      <details class="more"><summary>What the lines are</summary><p class="note">All are stroke rates in spm. <b>Yours</b> is the app's detector with the sliders on the left and the code below. <b>Current</b> is the detector strokerate.app rows with now. <b>Old detector</b> is the app before PR 12. <b>Reference</b> doesn't look for single strokes: for every 20 s it finds how often the fore-aft acceleration repeats itself (autocorrelation), worked out here afterwards. Where the detector follows the reference, it counts the right number of strokes.</p></details>
+      <details class="more"><summary>What the lines are</summary><p class="note">All are stroke rates in spm. <b>Yours</b> is the app's detector with the sliders on the left and the code below. <b>Current</b> is the detector strokerate.app rows with now. <b>Reference</b> is the rowing rhythm, worked out afterwards for every 20 s of the outing (see the table's notes). Where the detector follows the reference, it counts the right number of strokes.</p></details>
     </div>
 
     <div class="card c-detail">
@@ -127,7 +128,6 @@
       <div class="legend-x">
         <span><i class="sw" style="background:var(--fg)"></i>Your stroke (dot), smoothed signal and thresholds (dashed)<span id="lagnote"></span></span>
         <span><i class="sw" style="background:#c77dff"></i>Current stroke (tick at the bottom)</span>
-        <span class="older-only"><i class="sw" style="background:var(--old)"></i>Old detector's stroke (tick above it)</span>
         <span><i class="sw" style="background:#5d6440"></i>Raw fore-aft</span>
         <span><i class="sw" style="background:rgba(60,200,255,.45)"></i>Drive, catch to release (estimated)</span>
       </div>

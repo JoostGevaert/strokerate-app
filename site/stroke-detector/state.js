@@ -28,14 +28,11 @@ export const S = {
   tuned: null, cyc: null,     // its run, and the stroke phases found from it
   codeError: '',              // why the edited code didn't run
   // the comparison
-  app: null, appScore: null,  // the app's detector as it is, and its scores
-  old: null,                  // the old detector's run (before PR 12)
-  base: null,                 // the peak detector (PR 12), scored
+  app: null,                  // Current: the app's detector as it is
   ref: null, catches: null,   // offline reference rate; catches found with hindsight
   // playback and the view
   play: false, pace: 4, at: 0, // playhead, ms from start
   win: stored('strokerate-sd-win', 30), // s shown in the acceleration plots
-  older: stored('strokerate-sd-older', false), // show the detectors from before the app's (old, PR 12 peak)
   plots: {},
 };
 

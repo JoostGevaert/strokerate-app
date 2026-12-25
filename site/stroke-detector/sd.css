@@ -23,8 +23,7 @@ a.btn:hover { border-color: var(--dim); color: var(--fg); }
 
 .home-list h3 { margin: 6px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 
-/* less on screen: the older detectors, notes and the raw plot only when asked for */
-body:not(.older) .older-only { display: none !important; }
+/* less on screen: notes, the raw plot and the code only when asked for */
 details.more { margin-top: 8px; }
 details.more summary { cursor: pointer; color: var(--dim); font-size: 12px; }
 details.more summary:hover { color: var(--text); }
@@ -56,3 +55,11 @@ pre.editor:focus { border-color: var(--fg); }
 #paste-status, #tune-status { color: var(--dim); font-size: 12px; }
 pre#copied { max-height: 220px; overflow: auto; white-space: pre; }
 #to-dash .hl { color: var(--fg); }
+/* the stroke detectors table, across the page */
+#sd .c-sum { grid-column: 1 / -1; order: -1; }
+.sum-wrap { overflow-x: auto; }
+#sd table.sum th, #sd table.sum td { padding: 4px 8px; white-space: nowrap; }
+#sd table.sum .grp { border-left: 1px solid var(--line); }
+#sd table.sum thead tr:first-child th[colspan] { text-align: center; }
+#sd table.sum td.name { font-weight: 600; }
+@media (max-width: 900px) { #sd .c-code { order: 6; grid-column: 1 / -1; } }
