@@ -3,7 +3,7 @@
 Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.
 
 - Plain static site: ES modules and plain CSS, with no build step and no npm dependencies. Run the tests with `node --test test/*.mjs`.
-- Where code lives, the outing file format and publishing: `README.md`.
+- Repo structure, the outing file format and publishing: `README.md`.
 
 ## Pointers
 
