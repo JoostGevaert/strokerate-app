@@ -2,9 +2,16 @@
 
 An offline rowing computer on a phone: it counts **Strokes** from the accelerometer, times the boat with GPS and keeps every **Outing** on the phone.
 
-## Rowing terms
+## Language
 
-Rowers use these words in English whatever language they speak, so they are never translated (see `docs/agents/ui-text.md`).
+Rowers use these words in English whatever language they speak, so none of them is translated (see `docs/agents/ui-text.md`). Add a term here only if it should stay English too.
+
+**Outing**:
+One trip on the water in a boat. In the app: one recording from Start to Stop, with all raw sensor samples.
+_Avoid_: session, workout, activity
+
+**Stroke detector**:
+The code that finds **Catches** in the accelerometer data. Versioned on its own; the app and /dash run the same one.
 
 **Stroke**:
 One cycle of the oars: **Catch**, **Drive**, **Release**, then the recovery back to the next **Catch**.
@@ -30,24 +37,8 @@ _Avoid_: pace
 The **Split** over an **Outing**'s rowing only, leaving out rests.
 
 **Piece**:
-A stretch of continuous rowing between rests.
+One effort rowed without stopping, set by distance or time ("a 2k piece", "3 x 10 minute pieces"), with rests between them.
 _Avoid_: interval, set
 
 **Boat**:
 The boat class of an **Outing**, by its code: 1x, 2x, 2-, 4x, 4x+, 4-, 4+, 8+, C1, C2, C4, Other.
-
-## App terms
-
-**Outing**:
-One recording from Start to Stop, with all raw sensor samples.
-_Avoid_: session, workout, activity
-
-**Stroke detector**:
-The code that finds **Catches** in the accelerometer data. Versioned on its own; the app and /dash run the same one.
-
-**Publish as open data**:
-Put an anonymized **Outing** in the public catalog at data.strokerate.app, under CC BY 4.0.
-_Avoid_: publish to open data, upload
-
-**Share by link**:
-Publish an anonymized **Outing** unlisted, reachable only through its link.
