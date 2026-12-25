@@ -220,8 +220,9 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 .c-play .player { display: flex; flex-direction: column; gap: 10px; }
 .c-play .transport button, .c-play .transport select { padding-inline: 10px; flex: 1 1 auto; }
 .c-play .transport button { white-space: nowrap; }
-.c-play .keys { display: flex; flex-direction: column; gap: 3px; margin-top: -4px; color: var(--dim); font-size: 12px; } /* the playback keys, under the slider (not on touch screens) */
+.c-play .keys { display: block; line-height: 1.9; margin-top: -4px; color: var(--dim); font-size: 12px; } /* the playback keys, under the slider (not on touch screens) */
 .c-play .keys i { font-style: normal; white-space: nowrap; } /* a key never ends a line apart from what it does */
+.c-play .keys > span + span::before { content: " · "; } /* the hints run on as one line, wrapping only between hints */
 .c-play .transport #play { flex: 1.4 1 auto; }
 .c-over { min-width: 0; }
 /* the overview strip under the timeline (strip.js): the whole outing, the box = what the timeline shows */
@@ -297,11 +298,12 @@ aside { display: flex; flex-direction: column; gap: 14px; }
 #follow { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 #follow svg { width: 14px; height: 14px; flex: none; }
 .player { container-type: inline-size; }
-@container (max-width: 459.98px) { /* narrow: two rows, −10 s | Play | +10 s over speed | Follow (joost) */
-  .c-play .transport { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .c-play .transport > * { grid-column: span 2; min-width: 0; width: auto; }
-  .c-play .transport #play { width: auto; }
-  .c-play .transport #pace, .c-play .transport #follow { grid-column: span 3; }
+@container (max-width: 459.98px) { /* narrow (phones, the side panel): one row, Follow as its icon only */
+  .c-play .transport { flex-wrap: nowrap; }
+  .c-play .transport > * { min-width: 0; padding-inline: 6px; }
+  .c-play .transport #follow { flex: 0 0 38px; padding-inline: 0; }
+  .c-play .transport #pace { flex: 0 0 auto; min-width: max-content; } /* never cut "60×": a native menu's arrow can be wide (Windows) */
+  #follow .lbl { display: none; } #follow svg { width: 16px; height: 16px; }
 }
 #follow[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); background: rgba(234, 255, 0, .1); }
 
