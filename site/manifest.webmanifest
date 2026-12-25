@@ -1,6 +1,6 @@
 {
   "name": "strokerate.app",
-  "short_name": "Stroke rate",
+  "short_name": "strokerate.app",
   "description": "Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.",
   "start_url": "./",
   "scope": "./",

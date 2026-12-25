@@ -22,6 +22,8 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="strokerate.app">
+<meta name="application-name" content="strokerate.app">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -687,11 +689,13 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
       ['Tap ', ['share'], ' in the address bar'],
       ['Tap ', ['chev', 'View More'], ' to see all actions'],
       ['Select ', ['add', 'Add to Home Screen']],
+      ['Tap ', ['', 'Add'], ' at the top right'],
     ];
     if (ios) return [
       ['Tap ', ['share'], ' in the address bar, or ', ['more'], ' and then ', ['share', 'Share']],
       ['Tap ', ['chev', 'View More'], ' to see all actions'],
-      ['Select ', ['add', 'Add to Home Screen'], ' and tap Add'],
+      ['Select ', ['add', 'Add to Home Screen']],
+      ['Tap ', ['', 'Add'], ' at the top right'],
     ];
     if (/Android/.test(ua)) return [['Open the browser menu ', ['menu']], ['Select ', ['add', 'Install app'], ' or ', ['add', 'Add to Home screen']]];
     return [['Use Install in the browser menu or the address bar. Not every browser can install web apps.']];
@@ -705,7 +709,7 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
         if (typeof p === 'string') { li.append(p); continue; }
         const [icon, label] = p;
         const k = document.createElement('span'); k.className = 'chip';
-        k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[icon] + '</svg>';
+        if (ICON[icon]) k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[icon] + '</svg>';
         if (label) k.append(label); else k.setAttribute('aria-label', { share: 'Share', more: 'More', menu: 'Menu' }[icon] || icon);
         li.append(k);
       }
