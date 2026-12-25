@@ -16,12 +16,13 @@
 // from IndexedDB and dropped .zip files. No DOM here: it runs in Node tests.
 
 import { outingFileName } from './names.js';
-import { parquetWriteBuffer, parquetReadObjects, parquetMetadata } from '../vendor/hyparquet/hyparquet.js';
+import { parquetWriteBuffer, parquetReadObjects, parquetMetadata, parquetMetadataAsync, parquetRead } from '../vendor/hyparquet/hyparquet.js';
 
 export const FORMAT_VERSION = 1;
 export const MATCH_MS = 100;
 
 const MOTION = ['interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz', 'rot_alpha', 'rot_beta', 'rot_gamma'];
+const DELTA = new Set(['time', 'gps_time', 'gps_fix_time']);
 const GPS = ['accuracy_m', 'altitude_m', 'altitude_accuracy_m', 'speed_mps', 'heading_deg'];
 
 // CSV text -> { name: Float64Array } for the wanted columns (NaN when empty).
@@ -149,7 +150,9 @@ export function outingParquet({ motion, gps, meta } = {}) {
   };
 
   return parquetWriteBuffer({
-    columnData: columns.map(([name, , data]) => ({ name, data })),
+    // times rise by a few ms per row: stored as the steps between them (delta encoding),
+    // they take a third of the space they take written out in full
+    columnData: columns.map(([name, , data]) => ({ name, data, ...(DELTA.has(name) ? { encoding: 'DELTA_BINARY_PACKED' } : {}) })),
     schema: [{ name: 'root', num_children: columns.length }, ...columns.map(([name, el]) => ({ name, ...el }))],
     kvMetadata: [
       { key: 'geo', value: JSON.stringify(geo) },
@@ -179,16 +182,9 @@ export async function outingParquetFile(files) {
   return new File([buf], outingFileName(meta), { type: 'application/vnd.apache.parquet' });
 }
 
-// The other way: a .parquet from outingParquet back to the outing's files
-// (motion.csv, gps.csv, outing.json text), so the dashboard reads it like a zip.
-const MOTION_COLS = ['t_ms', ...MOTION];
-const GPS_COLS = ['t_ms', 'recv_ms', 'lat', 'lon', ...GPS];
-export async function parquetOutingFiles(file) {
-  const buf = await file.arrayBuffer();
-  // The messages are for people: they name what is wrong with the file, not the reader's internals.
-  let md;
-  try { md = parquetMetadata(buf); }
-  catch (e) { throw new Error('This file is not a readable .parquet. It may be damaged, or cut off in the download'); }
+// What the file says about itself: the outing info, and which columns it has.
+// Throws, with a message for people, when it is not an outing .parquet this page can show.
+function outingInfo(md) {
   let info = {};
   for (const kv of md.key_value_metadata || []) {
     if (kv.key === 'strokerate') { try { info = JSON.parse(kv.value); } catch (e) { info = {}; } }
@@ -200,6 +196,118 @@ export async function parquetOutingFiles(file) {
   const have = new Set((md.schema || []).map((c) => c.name));
   const missing = ['time', 'gx', 'gy', 'gz'].filter((c) => !have.has(c));
   if (missing.length) throw new Error('This strokerate outing is missing the ' + missing.join(', ') + ' column' + (missing.length > 1 ? 's' : '') + ', so it cannot be shown');
+  return { info, have };
+}
+
+// Reading an outing .parquet in parts, so the dashboard can show the map before
+// the motion data is in. `file` is an AsyncBuffer ({ byteLength, slice(start, end) }
+// resolving to an ArrayBuffer): blobBuffer() for a file in this browser, urlBuffer()
+// for one on a server, where only the parts asked for are downloaded.
+// Returns { info, meta (outing info), span: { t0, t1 } in ms or null, gps(), motion() }.
+// gps() resolves to the fixes [{ t, lat, lon, accuracy, speed }] and reads only those
+// columns (about 4% of the file); motion() to { n, t, lx, ly, lz, gx, gy, gz } as parseMotion gives.
+const TS = { timestampFromMicroseconds: (us) => Number(us) / 1000, timestampFromMilliseconds: (ms) => Number(ms) };
+export async function parquetOutingReader(file) {
+  let md;
+  try { md = await parquetMetadataAsync(file, { initialFetchSize: file.tail || 64 * 1024 }); } // urlBuffer has that much already
+  catch (e) { throw new Error('This file is not a readable .parquet. It may be damaged, or cut off in the download'); }
+  const { info, have } = outingInfo(md);
+  const read = async (names) => {
+    const cols = Object.fromEntries(names.filter((c) => have.has(c)).map((c) => [c, new Array(Number(md.num_rows))]));
+    try {
+      await parquetRead({ file, metadata: md, columns: Object.keys(cols), parsers: TS, onChunk: ({ columnName, columnData, rowStart }) => {
+        const out = cols[columnName];
+        for (let i = 0; i < columnData.length; i++) out[rowStart + i] = columnData[i];
+      } });
+    } catch (e) { throw new Error('This strokerate outing could not be read. Part of the file may be damaged'); }
+    return cols;
+  };
+  return {
+    info,
+    meta: info.outing || {},
+    span: timeSpan(md),
+    async gps() {
+      const c = await read(['gps_time', 'gps_fix_time', 'lat', 'lon', 'accuracy_m', 'speed_mps']);
+      const fin = (a, i) => (a && Number.isFinite(a[i]) ? a[i] : null);
+      const fixes = [];
+      const n = c.lat ? c.lat.length : 0;
+      for (let i = 0; i < n; i++) {
+        const lat = c.lat[i], lon = c.lon?.[i];
+        if (lat == null || lon == null) continue;
+        const t = fin(c.gps_time, i) ?? fin(c.gps_fix_time, i);
+        if (t === null || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) continue;
+        if (fixes.length && t < fixes[fixes.length - 1].t) continue;
+        fixes.push({ t, lat, lon, accuracy: fin(c.accuracy_m, i), speed: fin(c.speed_mps, i) });
+      }
+      return fixes;
+    },
+    async motion() {
+      const c = await read(['time', 'interval_ms', 'ax', 'ay', 'az', 'gx', 'gy', 'gz']);
+      const n = c.time.length, keep = [];
+      // rows of motion samples (not a GPS fix on a row of its own), with time going forward
+      let last = -Infinity;
+      for (let i = 0; i < n; i++) {
+        if (c.gx[i] == null && c.ax?.[i] == null && c.interval_ms?.[i] == null) continue;
+        const t = c.time[i];
+        if (Number.isFinite(t) && t >= last) { keep.push(i); last = t; }
+      }
+      const pick = (a, T = Float32Array) => (a ? T.from(keep, (i) => (a[i] == null ? NaN : a[i])) : new T(keep.length).fill(NaN));
+      return { n: keep.length, t: pick(c.time, Float64Array), lx: pick(c.ax), ly: pick(c.ay), lz: pick(c.az), gx: pick(c.gx), gy: pick(c.gy), gz: pick(c.gz) };
+    },
+  };
+}
+// First and last `time` from the footer's statistics (ms), or null where it has none.
+function timeSpan(md) {
+  let t0 = Infinity, t1 = -Infinity;
+  const ms = (v) => (v instanceof Date ? v.getTime() : typeof v === 'bigint' ? Number(v) / 1000 : typeof v === 'number' ? v / 1000 : NaN);
+  for (const rg of md.row_groups || []) {
+    const st = rg.columns.find((c) => c.meta_data?.path_in_schema?.[0] === 'time')?.meta_data?.statistics;
+    const a = ms(st?.min_value ?? st?.min), b = ms(st?.max_value ?? st?.max);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+    t0 = Math.min(t0, a); t1 = Math.max(t1, b);
+  }
+  return t1 > t0 ? { t0, t1 } : null;
+}
+
+// A file in this browser as an AsyncBuffer: each read takes only its own bytes.
+export const blobBuffer = (blob) => ({ byteLength: blob.size, slice: (a, b) => blob.slice(a, b).arrayBuffer() });
+
+// A file on a server as an AsyncBuffer, read with HTTP range requests. The first
+// request asks for the end of the file, where the footer is, and learns the size
+// from it. A server (or cache) that ignores ranges sends the whole file at once,
+// which is then read from memory.
+export async function urlBuffer(url, { tail = 64 * 1024, fetch: get = fetch } = {}) {
+  const res = await get(url, { headers: { Range: 'bytes=-' + tail } });
+  if (res.status === 404) throw Object.assign(new Error('not found'), { status: 404 });
+  if (!res.ok) throw Object.assign(new Error('the server said ' + res.status), { status: res.status });
+  const body = await res.arrayBuffer();
+  const total = res.status === 206 ? Number((res.headers.get('Content-Range') || '').split('/')[1]) : NaN;
+  if (res.status !== 206 || !Number.isFinite(total)) { const whole = body; return { byteLength: whole.byteLength, slice: async (a, b) => whole.slice(a, b), whole: async () => whole, url: null }; }
+  const tailStart = total - body.byteLength;
+  const parts = new Map(); // the same range asked twice is fetched once
+  const slice = (a, b = total) => {
+    if (a >= tailStart) return Promise.resolve(body.slice(a - tailStart, b - tailStart));
+    const k = a + '-' + b;
+    if (!parts.has(k)) parts.set(k, get(url, { headers: { Range: `bytes=${a}-${b - 1}` } }).then(async (r) => {
+      if (r.status !== 206) { const all = await r.arrayBuffer(); if (all.byteLength !== total) throw new Error('the file changed on the server'); return all.slice(a, b); }
+      return r.arrayBuffer();
+    }));
+    return parts.get(k);
+  };
+  return { byteLength: total, slice, whole: () => slice(0, total), url: res.url || url, tail: body.byteLength };
+}
+
+// The other way: a .parquet from outingParquet back to the outing's files
+// (motion.csv, gps.csv, outing.json text), so the dashboard reads it like a zip.
+const MOTION_COLS = ['t_ms', ...MOTION];
+const GPS_COLS = ['t_ms', 'recv_ms', 'lat', 'lon', ...GPS];
+export async function parquetOutingFiles(file) {
+  const buf = await file.arrayBuffer();
+  // The messages are for people: they name what is wrong with the file, not the reader's internals.
+  let md;
+  try { md = parquetMetadata(buf); }
+  catch (e) { throw new Error('This file is not a readable .parquet. It may be damaged, or cut off in the download'); }
+  const { info, have } = outingInfo(md);
   let rows;
   try { rows = await parquetReadObjects({
     file: buf,

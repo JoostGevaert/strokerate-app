@@ -19,16 +19,17 @@ export function pieceRows() {
   });
 }
 
-// The rower's numbers: outing summary and every 500 m, from the detector's strokes and the GPS.
-export function renderRower() {
-  const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
+// The totals in the top bar. Distance, time and split need only the GPS, so they show
+// while an outing opens; the stroke totals follow with the strokes.
+export function renderTotals() {
+  const st = outingStats(S.tuned?.strokes || [], S.speed, S.t0, S.t1);
   const tiles = [
     [(st.dist / 1000).toFixed(2), 'km', 'km'],
     [clock(st.sec), 'time', 'time'],
     [split(st.split), 'avg split /500m', '/500m'],
-    [Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm', 'spm'],
-    [st.strokes.toLocaleString('en'), 'strokes', 'strokes'],
-    [Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke', 'm/stroke'],
+    [S.tuned && Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm', 'spm'],
+    [S.tuned ? st.strokes.toLocaleString('en') : '–', 'strokes', 'strokes'],
+    [S.tuned && Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke', 'm/stroke'],
   ];
   // the short labels are for phones, where the six totals take two lines
   const box = $('stats'); box.textContent = '';
@@ -40,6 +41,11 @@ export function renderRower() {
     d.append(b, sp, sh); box.append(d);
   }
   fitHeader();
+}
+
+// The rower's numbers: outing summary and every 500 m, from the detector's strokes and the GPS.
+export function renderRower() {
+  renderTotals();
   const rows = pieceRows();
   const full = rows.filter((r) => r.to - r.from >= 499);
   const best = full.length ? Math.min(...full.map((r) => r.split)) : NaN;
@@ -68,7 +74,7 @@ export function setTable(t, quiet) {
   if (!quiet) store(KEYS.table, t);
   nowRow = null; rawKey = ''; renderTables();
 }
-const tablesShown = () => S.outing && !$('tables-card').hidden && !$('tab-outing').hidden;
+const tablesShown = () => S.tuned && !$('tables-card').hidden && !$('tab-outing').hidden;
 const cell = (t, cls) => { const c = document.createElement('td'); c.textContent = t; if (cls) c.className = cls; return c; };
 const fix = (v, n) => (Number.isFinite(v) ? v.toFixed(n) : '–');
 
@@ -148,6 +154,7 @@ export function renderTables() {
 export const atCatch = (run) => (run.strokes.length ? matchStrokes(run.strokes, S.catches, 350).both / run.strokes.length : NaN);
 
 export function renderSummary() {
+  if (!S.ref) { $('sum').textContent = ''; const tr = document.createElement('tr'); const td = cell('Comparing detectors…'); td.colSpan = 5; tr.append(td); $('sum').append(tr); return; }
   const dist = S.speed.dist[S.speed.dist.length - 1];
   const rows = [
     ['These settings', C.fg, { ...score(S.tuned, S.ref, dist), atCatch: atCatch(S.tuned) }],

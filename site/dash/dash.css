@@ -427,3 +427,8 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 }
 #boat-slot .boat-chip { font-size: 15px; }
 #boat-menu h3 { margin: 6px 10px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
+
+/* Opening an outing: the map shows first (GPS), the plots once the motion data and
+   strokes are in (open.js loadReader). Until then their cards say so. */
+#dash.loading :is(#overview, #cycle, #compare, #detail, #rawplot) { min-height: 60px; display: grid; place-items: center; }
+#dash.loading :is(#overview, #cycle, #compare, #detail, #rawplot)::after { content: 'Reading the strokes…'; color: var(--dim, #9aa080); font-size: 13px; }

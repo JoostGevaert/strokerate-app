@@ -43,7 +43,7 @@ export function setOrient(o) {
 }
 
 export function renderDisplay() {
-  if (!S.outing) return;
+  if (!S.tuned) return; // still opening: no strokes yet
   renderTables();
   ovReadout();
   const t = S.t0 + S.at;

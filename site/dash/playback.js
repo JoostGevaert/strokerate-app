@@ -10,6 +10,7 @@ export function seek(ms, fromClick) {
 }
 
 export function follow(fromClick) {
+  if (!S.plots.detail) return; // still opening: the plots aren't there yet
   followOverview();
   const d = S.plots.detail, r = S.plots.raw;
   const cur = d.scales.x;
@@ -51,6 +52,7 @@ export function setPlay(on) {
 }
 
 export function jumpStroke(dir) {
+  if (!S.tuned) return;
   const st = S.tuned.strokes, t = S.t0 + S.at;
   const i = lastAtOrBefore(st, t - (dir < 0 ? 1 : 0));
   const j = dir < 0 ? i : i + 1;

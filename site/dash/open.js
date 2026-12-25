@@ -1,13 +1,10 @@
 // Opening an outing (a file, the example, or this browser's recordings), the home list,
 // the outings menu under the date, and routing between the home list and an outing.
 import { fileId, keepFile, listFiles, getFile, forgetFile, getPublished, listPublished, addFileSplits } from './files.js';
-import { outingStats, readFiles, runDetector, replaySpeed, referenceRate, score, strokePhases } from './outing.js';
-import { StrokeDetector as OldDetector } from './stroke-v0.js';
-import { PeakDetector, DEFAULTS } from '../js/stroke-peak.js';
-import { StrokeDetector, DEFAULTS as CATCH_DEFAULTS } from '../js/stroke-detector.js';
+import { csvOutingReader, outingStats, parseMeta, replaySpeed } from './outing.js';
 import { when, totals } from '../js/format.js';
 import { listOutings, outingFiles, deleteOuting, addAvgSplits } from '../js/recorder.js';
-import { refreshTuned } from './detect.js';
+import { ensureComparison, refreshTuned, runTuned } from './detect.js';
 import { fitPlots } from './layout.js';
 import { buildMap } from './map.js';
 import { seek, setPlay } from './playback.js';
@@ -15,9 +12,9 @@ import { buildPlots } from './plots.js';
 import { showPublish } from './publish.js';
 import { outingTools } from '../js/outing-tools.js';
 import { boatChip, boatGrid, boatOf, boatText, rememberBoat, rememberedBoat, withBoat } from '../js/boats.js';
-import { fetchPublished, openDataTotals, publishedText, thanksText, totalsText } from '../js/publish.js';
+import { publishedSource, openDataTotals, publishedText, thanksText, totalsText } from '../js/publish.js';
 import { $, K, S } from './state.js';
-import { atCatch } from './tables.js';
+import { renderTotals } from './tables.js';
 
 // #status is a small toast at the bottom of the screen: status() shows work in
 // progress until the next call, toast() a result that fades out by itself.
@@ -35,17 +32,33 @@ export const tick = () => new Promise((r) => setTimeout(r, 30));
 export async function openFile(list, opts = {}) {
   const f = [...list].find((x) => /\.parquet$/i.test(x.name));
   if (!f) { toast('That is not an outing .parquet. Open one downloaded from this dashboard.'); return; }
+  const { blobBuffer } = await import('../js/parquet.js');
+  return openParquet(blobBuffer(f), f.name, opts, f);
+}
+
+// An outing .parquet, in this browser (blobBuffer, with the File) or on a server
+// (urlBuffer). Only the parts on screen are read, the GPS first: see loadReader.
+async function openParquet(buf, name, opts = {}, file = null) {
   try {
     const n = navSeq;
     status('Reading…'); await tick();
-    const { parquetOutingFiles } = await import('../js/parquet.js');
-    const files = await parquetOutingFiles(f);
+    const { parquetOutingReader, parquetOutingFiles } = await import('../js/parquet.js');
+    const reader = await parquetOutingReader(buf);
     if (n !== navSeq) return; // Back while this was read
-    if (opts.example || opts.pub) { await loadFiles(files, opts); return; }
-    const id = fileId(f);
-    if (!(await loadFiles(files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
+    reader.name = name.replace(/\.parquet$/i, '');
+    reader.src = file ? { blob: file } : buf.url ? { url: buf.url } : { blob: new Blob([await buf.whole()]) };
+    // what Save and Publish work from: the outing's files (outing.js readFiles), made
+    // from the whole .parquet only once one of them is asked for
+    const whole = file ? async () => file : async () => new File([await buf.whole()], name);
+    let all = null;
+    const csv = (i, suffix) => ({ name: reader.name + suffix, text: async () => (await (all ||= parquetOutingFiles(await whole())))[i].text() });
+    const json = JSON.stringify(reader.meta);
+    const files = [csv(0, '-motion.csv'), csv(1, '-gps.csv'), { name: reader.name + '-outing.json', text: async () => json }];
+    if (opts.example || opts.pub || !file) { await loadReader(reader, files, opts); return; }
+    const id = fileId(file);
+    if (!(await loadReader(reader, files, { ...opts, key: 'file:' + id, query: '?file=' + encodeURIComponent(id) }))) return;
     const st = outingStats(S.tuned.strokes, S.speed, S.t0, S.t1);
-    keepFile(f, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, split_s: Number.isFinite(st.split) ? Math.round(st.split * 10) / 10 : undefined, strokes: st.strokes, motion: S.outing.motion.n, boat: S.outing.meta.boat })
+    keepFile(file, { startedAt: S.outing.meta.startedAt || new Date(S.t0).toISOString(), distance_m: Math.round(st.dist), sec: st.sec, split_s: Number.isFinite(st.split) ? Math.round(st.split * 10) / 10 : undefined, strokes: st.strokes, motion: S.outing.motion.n, boat: S.outing.meta.boat })
       .catch((e) => console.warn('Could not keep the file in this browser', e));
   } catch (e) {
     console.error(e);
@@ -53,17 +66,23 @@ export async function openFile(list, opts = {}) {
   }
 }
 
-// The outing's tables (from a .parquet, or from this browser's own recordings).
-// opts.query is what the address bar gets (?outing=…, ?file=… or ?example), so a
-// reload opens the same outing, and the browser's Back returns to the list.
-// opts.fromAddress: opened because of the address (a reload, Back), so no new history entry.
+// Opens an outing in two steps, so something shows as soon as it can:
+// 1. the GPS fixes (small, read first): the header, the map and the speed;
+// 2. the motion data and the detector you see: strokes, rate, plots, playback.
+// The detectors compared on the Stroke detection tab run after that, in the background.
+// reader: parquet.js parquetOutingReader or outing.js csvOutingReader. files: what
+// Save and Publish work from. opts.query is what the address bar gets (?outing=…,
+// ?file=… or ?example), so a reload opens the same outing, and the browser's Back
+// returns to the list. opts.fromAddress: opened because of the address (a reload,
+// Back), so no new history entry. Resolves to true once the outing is fully shown.
 let navSeq = 0; // counts openings and returns to the list, so a slow read that was left behind stops
-async function loadFiles(files, opts = {}) {
+async function loadReader(reader, files, opts = {}) {
   const n = ++navSeq;
   try {
     status('Reading…'); await tick();
-    const outing = await readFiles(files);
+    const gps = await reader.gps();
     if (n !== navSeq) return false; // Back (or another outing) while this was read
+    const outing = { meta: parseMeta(JSON.stringify(reader.meta || {})), gps, motion: null, name: reader.name || '' };
     if (opts.example || outing.meta?.source === 'example' || outing.meta?.id === 'example') outing.example = true;
     S.key = opts.key || (outing.example ? 'example' : null);
     // a boat picked for it since (recorded before boats existed, or changed when publishing)
@@ -73,7 +92,13 @@ async function loadFiles(files, opts = {}) {
     S.files = later ? await withBoat(files, later) : files;
     const url = location.pathname + (opts.query || '') + location.hash;
     if (opts.fromAddress) history.replaceState(null, '', url); else history.pushState(null, '', url);
-    await open(outing);
+    showGps(outing, reader.span);
+    status('Reading the strokes…');
+    // read and run in the background (detect.js), so the map draws and moves meanwhile
+    const { motion, run, phases } = await runTuned(reader.src);
+    if (n !== navSeq || S.outing !== outing) return false;
+    outing.motion = motion;
+    showMotion(outing, run, phases);
     return true;
   } catch (e) {
     console.error(e);
@@ -81,14 +106,13 @@ async function loadFiles(files, opts = {}) {
     return false;
   }
 }
-
 // Back to the list of outings: the menu's All outings, or the browser's Back.
 const goHome = () => { history.pushState(null, '', location.pathname); showHome(); };
 function showHome() {
   navSeq++;
   status('');
   setPlay(false);
-  S.outing = null; S.key = null; S.files = null;
+  S.outing = null; S.key = null; S.files = null; S.tuned = null;
   if (S.map) { S.map.remove(); S.map = null; S.mapReady = false; }
   for (const id of ['dash', 'tabs', 'save', 'pick', 'stats']) $(id).hidden = true;
   $('empty').hidden = false;
@@ -106,36 +130,47 @@ async function showTotals() {
   el.replaceChildren(b, '.', document.createElement('br'), 'Publish yours to help make stroke detection more accurate.');
 }
 
-async function open(outing) {
+// Step 1: what the GPS alone can show. span: the outing's first and last motion
+// time where the file says (else the fixes' own); step 2 puts in the exact one.
+function showGps(outing, span) {
+  setPlay(false);
+  for (const p of Object.values(S.plots)) p.destroy();
+  S.plots = {};
   S.outing = outing;
-  const m = outing.motion;
-  S.t0 = m.t[0]; S.t1 = m.t[m.n - 1];
-  S.xs = Float64Array.from(m.t, (t) => (t - S.t0) / 1000);
+  S.tuned = S.cyc = S.old = S.ref = S.base = S.baseCatch = S.catches = null;
+  const g = outing.gps;
+  S.t0 = span ? span.t0 : g.length ? g[0].t : 0;
+  S.t1 = span ? span.t1 : g.length ? g[g.length - 1].t : S.t0 + 1000;
   S.at = 0;
   if (innerWidth < 600 && S.win === 30) { S.win = 10; $('win').value = '10'; }
-  $('scrub').max = (S.t1 - S.t0) / 1000;
-  status('Running stroke detectors…'); await tick();
-  S.old = runDetector(OldDetector, m);
-  S.speed = replaySpeed(outing.gps, S.t0, S.t1);
-  const base = runDetector(PeakDetector, m, DEFAULTS, { linear: true });
-  S.ref = referenceRate(m.t, base.x);
-  S.base = score(base, S.ref, S.speed.dist[S.speed.dist.length - 1]);
-  // catches found afterwards with hindsight: the yardstick for "counts at the catch"
-  S.catches = strokePhases(m, base).phases.map((p) => p.catch);
-  S.base.atCatch = atCatch(base);
-  const bc = runDetector(StrokeDetector, m, CATCH_DEFAULTS, { linear: true });
-  S.baseCatch = { ...score(bc, S.ref, S.speed.dist[S.speed.dist.length - 1]), atCatch: atCatch(bc) };
-  S.tuned = runDetector(K().Det, m, S.params, { linear: S.linear });
-  S.cyc = strokePhases(m, S.tuned);
-  $('empty').hidden = true; $('dash').hidden = false; $('tabs').hidden = false; $('save').hidden = false; $('pick').hidden = false; $('stats').hidden = false;
+  $('scrub').max = (S.t1 - S.t0) / 1000; $('scrub').value = 0;
+  S.speed = replaySpeed(g, S.t0, S.t1);
+  $('empty').hidden = true;
+  for (const id of ['dash', 'tabs', 'save', 'pick', 'stats']) $(id).hidden = false;
+  $('dash').classList.add('loading');
   showMeta();
+  renderTotals();
   showPublish();
-  buildPlots();
   buildMap();
-  refreshTuned();
-  seek(0);
+}
+
+// Step 2: the motion data is in, with the run of the detector you see: everything
+// that shows strokes is drawn. The comparison for the Stroke detection tab follows.
+function showMotion(outing, run, phases) {
+  const m = outing.motion;
+  S.t0 = m.t[0]; S.t1 = m.t[m.n - 1];
+  $('scrub').max = (S.t1 - S.t0) / 1000;
+  S.xs = Float64Array.from(m.t, (t) => (t - S.t0) / 1000);
+  S.tuned = run; S.cyc = phases;
+  S.speed = replaySpeed(outing.gps, S.t0, S.t1);
+  $('dash').classList.remove('loading');
+  showMeta();
+  buildPlots();
+  refreshTuned(); // also puts the strokes and rates on the map
+  seek(S.at);
   status('');
   requestAnimationFrame(fitPlots); // now that the legends are in, fill plots fit their cards
+  ensureComparison(); // only with the Stroke detection tab open
 }
 
 export function showMeta() {
@@ -161,8 +196,8 @@ export function showMeta() {
     slot.append(chip);
   }
   // the technical details stay one hover away
-  const hz = motion.n / sec, phone = (meta.ua || '').match(/Android [\d.]+|iPhone OS [\d_]+/);
-  el.title = [motion.n.toLocaleString('en') + ' motion samples (' + hz.toFixed(0) + ' Hz)', gps.length.toLocaleString('en') + ' GPS fixes', phone ? phone[0].replace(/_/g, '.') : null].filter(Boolean).join(' · ');
+  const hz = motion ? motion.n / sec : 0, phone = (meta.ua || '').match(/Android [\d.]+|iPhone OS [\d_]+/);
+  el.title = [motion ? motion.n.toLocaleString('en') + ' motion samples (' + hz.toFixed(0) + ' Hz)' : null, gps.length.toLocaleString('en') + ' GPS fixes', phone ? phone[0].replace(/_/g, '.') : null].filter(Boolean).join(' · ');
 }
 
 // The boat menu under the boat button: the grid, as at Start.
@@ -241,9 +276,15 @@ async function openDevice(x, opts = {}) {
   setPlay(false);
   const n = navSeq;
   status('Reading…');
-  const files = await outingFiles(x);
-  if (n !== navSeq) return;
-  loadFiles(files, { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id });
+  try {
+    const files = await outingFiles(x);
+    const reader = await csvOutingReader(files);
+    if (n !== navSeq) return;
+    loadReader(reader, files, { ...opts, query: '?outing=' + encodeURIComponent(x.id), key: x.id });
+  } catch (e) {
+    console.error(e);
+    toast('Could not open that: ' + e.message, 8000);
+  }
 }
 async function openKept(id, opts = {}) {
   setPlay(false);
@@ -322,9 +363,10 @@ async function openExample(opts = {}) {
   setPlay(false);
   try {
     status('Fetching the example…'); await tick();
-    const res = await fetch(EXAMPLE_URL);
-    if (!res.ok) throw new Error('the example is not available (' + res.status + ')');
-    await openFile([new File([await res.blob()], 'strokerate-example.parquet')], { ...opts, query: '?example', example: true });
+    const { urlBuffer } = await import('../js/parquet.js');
+    let buf;
+    try { buf = await urlBuffer(EXAMPLE_URL); } catch (e) { throw new Error('the example is not available (' + (e.status || e.message) + ')'); }
+    await openParquet(buf, 'strokerate-example.parquet', { ...opts, query: '?example', example: true });
   } catch (e) {
     console.error(e);
     toast('Could not open the example: ' + e.message, 8000);
@@ -336,7 +378,13 @@ async function openPublished(id, opts = {}) {
   setPlay(false);
   try {
     status('Fetching the outing…'); await tick();
-    await openFile([new File([await fetchPublished(id)], 'strokerate-' + id + '.parquet')], { ...opts, query: '?pub=' + encodeURIComponent(id), key: 'pub:' + id, pub: true });
+    const { urlBuffer, blobBuffer } = await import('../js/parquet.js');
+    const src = await publishedSource(id); // a URL, or a Blob where publishing is only pretend (tests)
+    let buf;
+    if (typeof src === 'string') {
+      try { buf = await urlBuffer(src); } catch (e) { throw new Error(e.status === 404 ? 'it is no longer published' : 'strokerate.app said ' + (e.status || e.message)); }
+    } else buf = Object.assign(blobBuffer(src), { whole: () => src.arrayBuffer() });
+    await openParquet(buf, 'strokerate-' + id + '.parquet', { ...opts, query: '?pub=' + encodeURIComponent(id), key: 'pub:' + id, pub: true });
   } catch (e) {
     console.error(e);
     toast('Could not open that outing: ' + e.message, 8000);
