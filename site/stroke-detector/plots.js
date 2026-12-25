@@ -39,7 +39,7 @@ export function buildPlots() {
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] } },
     series: [
       {},
-      { label: 'Old detector (before PR 12)', stroke: C.old, width: 1, alpha: 0.35 },
+      { label: 'Old detector (before PR 12)', stroke: C.old, width: 1, alpha: 0.35, show: S.older },
       { label: 'Reference (offline, 20 s windows)', stroke: C.ref, width: 1.5, dash: [4, 3] },
       { label: 'Detector with these settings', stroke: C.fg, width: 1.25 },
       { label: 'Your detector', stroke: C.mine, width: 1.25, show: !!S.mine },
@@ -110,6 +110,7 @@ export function buildPlots() {
     hooks: { draw: [playhead] },
   }, [S.xs, nulls(lin ? m.lx : m.gx), nulls(lin ? m.ly : m.gy), nulls(lin ? m.lz : m.gz)], rp);
   hideCursorOnTouch(S.plots.raw); clickToSeek(S.plots.raw, seek);
+  olderLegends();
 }
 
 // The tuned detector ran again: its line, its strokes, its score.
@@ -177,7 +178,7 @@ function drawStrokes(u) {
     for (; i < run.strokes.length && run.strokes[i] <= S.t0 + max * 1000; i++) fn(run.strokes[i], i);
   };
   c.fillStyle = C.old;
-  if (S.old) draw(S.old, (t) => {
+  if (S.old && S.older) draw(S.old, (t) => {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     c.fillRect(x - 1.5 * dpr, bottom - 14 * dpr, 3 * dpr, 14 * dpr);
   });
@@ -211,8 +212,10 @@ export function renderSummary() {
     ['These settings', C.fg, { ...score(S.tuned, S.ref, dist()), atCatch: atCatch(S.tuned) }],
     ...(S.mine?.run ? [['Your detector: ' + S.mine.name, C.mine, { ...score(S.mine.run, S.ref, dist()), atCatch: atCatch(S.mine.run) }]] : []),
     ['At the catch, defaults (the app)', '#b5c900', S.baseCatch],
-    ['At the peak (PR 12)', '#7d8a00', S.base],
-    ['Old detector', C.old, { ...score(S.old, S.ref, dist()), atCatch: atCatch(S.old) }],
+    ...(S.older ? [
+      ['At the peak (PR 12)', '#7d8a00', S.base],
+      ['Old detector', C.old, { ...score(S.old, S.ref, dist()), atCatch: atCatch(S.old) }],
+    ] : []),
   ];
   const tb = $('sum'); tb.textContent = '';
   for (const [name, col, s] of rows) {
@@ -223,10 +226,26 @@ export function renderSummary() {
     tb.append(tr);
   }
   const ph = S.outing.meta;
-  if (ph.strokes !== undefined) {
+  if (S.older && ph.strokes !== undefined) {
     const tr = document.createElement('tr');
     tr.append(cell('On the phone'), cell(ph.strokes.toLocaleString('en')), cell(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), cell(''), cell(''));
     tb.append(tr);
   }
 }
 
+
+// The older detectors shown or hidden (S.older): the rows, the line, the ticks.
+export function showOlder() {
+  document.body.classList.toggle('older', S.older);
+  olderLegends();
+  if (S.plots.compare) S.plots.compare.setSeries(1, { show: S.older });
+  if (S.plots.detail) S.plots.detail.redraw();
+  renderSummary();
+}
+// their entries in the plots' legends, too
+function olderLegends() {
+  for (const [k, i] of [['compare', 1], ['detail', 5]]) {
+    const row = S.plots[k]?.root.querySelectorAll('.u-legend .u-series')[i];
+    if (row) row.style.display = S.older ? '' : 'none';
+  }
+}

@@ -10,8 +10,8 @@ import { openFile, renderList, route, showHome } from './outings.js';
 import { jumpStroke, placeClock, seek, setPlay, setWin } from './playback.js';
 import { retune } from './run.js';
 import { runMine, setupMine } from './mine.js';
-import { refreshMine } from './plots.js';
-import { $, K, S } from './state.js';
+import { refreshMine, showOlder } from './plots.js';
+import { $, flat, K, S, store } from './state.js';
 import { buildParams, loadParams, saveParams } from './tuning.js';
 import { width } from '../dash/plot-kit.js';
 import { sdWhat } from '../dash/ui.js';
@@ -19,6 +19,19 @@ import { sdWhat } from '../dash/ui.js';
 // the slider panel
 $('linear').addEventListener('change', () => { S.linear = $('linear').checked; saveParams(); retune(); runMine(refreshMine); });
 const pickMine = setupMine(refreshMine);
+$('older').checked = S.older;
+$('older').addEventListener('change', () => {
+  S.older = $('older').checked; store('strokerate-sd-older', S.older);
+  // the peak detector is one of the older ones: back to the app's when they go
+  if (!S.older && S.kind !== 'catch') { S.kind = 'catch'; saveParams(); buildParams(); retune(); }
+  showOlder();
+});
+document.body.classList.toggle('older', S.older);
+$('raw-toggle').addEventListener('click', () => {
+  const show = $('rawplot').hidden;
+  $('rawplot').hidden = !show; $('raw-toggle').textContent = show ? 'Hide' : 'Show'; $('raw-toggle').setAttribute('aria-expanded', String(show));
+  const p = S.plots.raw; if (show && p) p.setSize({ width: width($('rawplot')), height: p.height });
+});
 $('reset').addEventListener('click', () => {
   S.saved[S.kind] = { ...K().DEFAULTS }; S.linear = true;
   buildParams(); saveParams(); retune();
@@ -30,7 +43,7 @@ for (const b of document.querySelectorAll('#kind button')) b.addEventListener('c
 });
 $('copy').addEventListener('click', async () => {
   const { PARAMS, DEFAULTS } = K();
-  const changed = PARAMS.filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (default ${DEFAULTS[k]})`);
+  const changed = flat(PARAMS).filter(([k]) => S.params[k] !== DEFAULTS[k]).map(([k]) => `${k}: ${S.params[k]} (default ${DEFAULTS[k]})`);
   const s = S.tuned && S.ref ? score(S.tuned, S.ref, S.speed.dist[S.speed.dist.length - 1]) : null;
   const text = [
     S.kind === 'catch' ? 'Detector: at the catch (stroke-detector.js).' : 'Detector: at the peak (stroke-peak.js, PR 12).',
@@ -112,5 +125,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 loadParams();
+if (!S.older) S.kind = 'catch'; // the peak detector shows only with the older detectors
 buildParams();
 route();
