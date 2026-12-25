@@ -2,20 +2,16 @@
 // slider change), and the comparison: the old detector, both live detectors with their
 // defaults, and an offline reference rate to score them against. The runs go to
 // background threads (dash/pool.js), side by side.
-import { matchStrokes, score, timeIndex } from '../dash/outing.js';
+import { matchStrokes, score } from '../dash/outing.js';
 import { detectRun, loadAndRun } from '../dash/pool.js';
 import { refreshComparison, refreshTuned } from './plots.js';
 import { $, CATCH_DEFAULTS, PEAK_DEFAULTS, S } from './state.js';
 
 const tunedJob = () => ({ kind: S.kind, params: { ...S.params }, linear: S.linear, phases: true });
-const withAt = (r, motion) => { if (r.phases) r.phases.at = timeIndex(motion.t); return r; }; // a function, so it can't come from another thread
 
 // The first run of a newly opened outing: reads its motion data in the background too.
 // Resolves to { motion, run, phases }.
-export async function firstRun(src) {
-  const r = await loadAndRun(src, tunedJob());
-  return withAt(r, r.motion);
-}
+export const firstRun = (src) => loadAndRun(src, tunedJob());
 
 let runTimer = null, tuneSeq = 0;
 export function retune() {
@@ -25,7 +21,7 @@ export function retune() {
   runTimer = setTimeout(async () => {
     const n = ++tuneSeq, outing = S.outing;
     try {
-      const { run, phases } = withAt(await detectRun(outing.motion, tunedJob(), true), outing.motion);
+      const { run, phases } = await detectRun(outing.motion, tunedJob(), true);
       if (n !== tuneSeq || outing !== S.outing) return; // changed again since, or another outing
       S.tuned = run; S.cyc = phases;
       refreshTuned();
