@@ -457,7 +457,7 @@ body {
 <body>
 <!-- body -->
 <div class="app" id="app" data-layout="classic" data-skin="fluo-yellow">
-  <main class="screen" id="screen" aria-label="On-water display">
+  <main class="screen" id="screen" aria-label="On-water display" translate="no">
     <section class="m m-rate">
       <div class="hd"><span class="l"><i class="catch" id="catch"></i>Rate</span><span class="u">spm</span></div>
       <div class="box"><span class="val" id="v-rate">--</span></div>
@@ -492,7 +492,7 @@ body {
   <div class="install-bar" id="install-bar" role="region" aria-label="Install the app" hidden>
     <button class="ib-x" id="install-x" type="button" aria-label="Not now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <img src="icons/icon-192.png" alt="" width="44" height="44">
-    <p id="install-text"><b>strokerate.app</b> Offline rowing computer</p>
+    <p id="install-text"><b translate="no">strokerate.app</b> Offline rowing computer</p>
     <button class="ib-go" id="install-go" type="button">Install</button>
   </div>
   <dialog class="install-how" id="install-how" aria-labelledby="install-h">
@@ -520,12 +520,12 @@ body {
 
     <div>
       <h2>Boat</h2>
-      <div class="boats" id="boats" role="group" aria-label="Boat"></div>
+      <div class="boats" id="boats" role="group" aria-label="Boat" translate="no"></div>
     </div>
 
     <div>
       <h2>Layout</h2>
-      <div class="layouts" id="layouts">
+      <div class="layouts" id="layouts" translate="no">
         <button class="btn" type="button" id="lay-classic" data-layout="classic">
           <span class="thumb" style="grid-template:1.2fr 1.05fr .62fr/1fr 1fr" aria-hidden="true"><i class="big" style="grid-column:1/3"></i><i class="big" style="grid-column:1/3"></i><i></i><i></i></span>Classic</button>
         <button class="btn" type="button" id="lay-split" data-layout="split">
@@ -560,7 +560,7 @@ body {
     <div class="outings-block">
       <h2>Outings</h2>
       <p class="hint open-totals" id="open-totals" hidden></p>
-      <ul class="outings" id="outings"></ul>
+      <ul class="outings" id="outings" translate="no"></ul>
       <p class="hint" id="no-outings">Outings you row are kept on this phone with all their raw sensor data. Tap View to see one on the dashboard. The icons download or publish it, or delete it from this phone.</p>
       <ul class="outings">
         <li><div><b>Example outing</b><div class="meta">1x · 11.88 km · 1:11:10 · 2:35.1 /500m<br>A real outing on the water, to try the dashboard</div></div><div class="actions"><a class="btn" href="dash/?example">View</a></div></li>
@@ -708,7 +708,7 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
       for (const p of parts) {
         if (typeof p === 'string') { li.append(p); continue; }
         const [icon, label] = p;
-        const k = document.createElement('span'); k.className = 'chip';
+        const k = document.createElement('span'); k.className = 'chip'; k.translate = false; // Safari's own words
         if (ICON[icon]) k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[icon] + '</svg>';
         if (label) k.append(label); else k.setAttribute('aria-label', { share: 'Share', more: 'More', menu: 'Menu' }[icon] || icon);
         li.append(k);
