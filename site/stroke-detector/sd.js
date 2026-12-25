@@ -57,7 +57,7 @@ const ro = new ResizeObserver(() => {
 });
 for (const id of ['compare', 'detail', 'rawplot']) ro.observe($(id));
 
-// the menus: strokerate.app / stroke detector, and the outing (date) with the list of outings
+// the menus: strokerate.app / stroke-detector, and the outing (date) with the list of outings
 const menus = { menu: $('menu-btn'), 'open-menu': $('open') };
 function setMenu(id, open) {
   $(id).hidden = !open; menus[id].setAttribute('aria-expanded', String(open));
