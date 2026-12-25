@@ -1,5 +1,5 @@
 # strokerate-app
-Offline, (ad-)free on-water rowing computer for your phone: stroke rate, split and more
+Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.
 
 ## The app
 
