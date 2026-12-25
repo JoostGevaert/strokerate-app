@@ -9,10 +9,9 @@ Open **https://strokerate.app** on your phone and install it from the banner (or
 - **Stroke rate** from the phone's accelerometer, at any mounting angle, counted at each catch. Strokes count only while the boat moves.
 - **Split, average split and distance** from GPS.
 - **Works offline** on the water, with the screen kept on and display colors readable in sunlight.
-- **Every outing stays on the phone** with all raw sensor samples. Download one as a single `.parquet` file.
+- **Data stays on your phone** with all raw sensor samples. Download an outing as a single `.parquet` file.
 - **Dashboard** at [strokerate.app/dash](https://strokerate.app/dash): map, rate and split over time, each stroke, per-stroke and per-500 m tables, and a replay of the display.
 - **Stroke detector workbench** at [strokerate.app/stroke-detector](https://strokerate.app/stroke-detector): compare stroke detectors and tune their settings on any outing.
-- **Publish as open data**, anonymized, to help make stroke detection more accurate. Or get an unlisted share link.
 
 ## Outing file format
 
