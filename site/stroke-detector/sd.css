@@ -56,7 +56,7 @@ pre.editor:focus { border-color: var(--fg); }
 pre#copied { max-height: 220px; overflow: auto; white-space: pre; }
 #to-dash .hl { color: var(--fg); }
 /* the stroke detectors table, across the page */
-#sd .c-sum { grid-column: 1 / -1; order: -1; }
+@media (max-width: 900px) { #sd .c-sum { order: -1; grid-column: 1 / -1; } }
 .sum-wrap { overflow-x: auto; }
 #sd table.sum th, #sd table.sum td { padding: 4px 8px; white-space: nowrap; }
 #sd table.sum .grp { border-left: 1px solid var(--line); }

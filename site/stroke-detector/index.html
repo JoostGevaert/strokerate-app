@@ -59,17 +59,6 @@
 
 <div id="sd" hidden>
   <section class="tab">
-    <div class="card c-sum">
-      <h2>Stroke detectors</h2>
-      <div class="sum-wrap"><table class="sum">
-        <thead>
-          <tr><th rowspan="2"></th><th rowspan="2">Strokes</th><th colspan="3" class="grp" title="Metres per stroke while rowing, from the GPS distance between strokes">m/stroke</th><th colspan="3" class="grp" title="The rate the app would show at each stroke">spm</th><th rowspan="2" class="grp" title="Share of the outing where the rate is within 1.5 spm of the reference">±1.5 spm</th><th rowspan="2" title="Share of counted strokes within 0.35 s of the catch, as found afterwards">At catch</th></tr>
-          <tr><th class="grp" title="5th percentile">low</th><th>avg</th><th title="95th percentile">high</th><th class="grp" title="5th percentile">low</th><th>avg</th><th title="95th percentile">high</th></tr>
-        </thead>
-        <tbody id="sum"></tbody>
-      </table></div>
-      <details class="more"><summary>How to read the table, and what the reference is</summary><p class="note"><b>m/stroke</b> and <b>spm</b> are over the strokes while rowing (no more than 6 s apart): low and high are the 5th and 95th percentile, so a single glide or start doesn't set them; joost's SpeedCoach outings row 9.0–10.6 m/stroke. <b>±1.5 spm</b>: every 5 s, is the rate the app would show within 1.5 spm of the reference? The share of the outing where it is. <b>At catch</b>: the share of counted strokes that land on the catch (within 0.35 s of it, as found afterwards); a detector that counts at the same moment each stroke scores near 100%.<br><b>The reference</b> doesn't look for single strokes: for every 20 s of the outing it works out how often the fore-aft acceleration repeats itself (the rowing rhythm, by autocorrelation), afterwards, with the whole window in view. That makes it a yardstick that doesn't depend on how strokes are detected; but it comes from the same phone's data, so it isn't the truth.</p></details>
-    </div>
     <aside>
     <div class="card c-play">
       <div class="player" id="player">
@@ -106,6 +95,17 @@
     </div>
     </aside>
     <main>
+    <div class="card c-sum">
+      <h2>Stroke detectors</h2>
+      <div class="sum-wrap"><table class="sum">
+        <thead>
+          <tr><th rowspan="2"></th><th rowspan="2">Strokes</th><th colspan="3" class="grp" title="Metres per stroke while rowing, from the GPS distance between strokes">m/stroke</th><th colspan="3" class="grp" title="The rate the app would show at each stroke">spm</th><th rowspan="2" class="grp" title="Share of the outing where the rate is within 1.5 spm of the reference">±1.5 spm</th><th rowspan="2" title="Share of counted strokes within 0.35 s of the catch, as found afterwards">At catch</th></tr>
+          <tr><th class="grp" title="5th percentile">low</th><th>avg</th><th title="95th percentile">high</th><th class="grp" title="5th percentile">low</th><th>avg</th><th title="95th percentile">high</th></tr>
+        </thead>
+        <tbody id="sum"></tbody>
+      </table></div>
+      <details class="more"><summary>How to read the table, and what the reference is</summary><p class="note"><b>m/stroke</b> and <b>spm</b> are over the strokes while rowing (no more than 6 s apart): low and high are the 5th and 95th percentile, so a single glide or start doesn't set them; joost's SpeedCoach outings row 9.0–10.6 m/stroke. <b>±1.5 spm</b>: every 5 s, is the rate the app would show within 1.5 spm of the reference? The share of the outing where it is. <b>At catch</b>: the share of counted strokes that land on the catch (within 0.35 s of it, as found afterwards); a detector that counts at the same moment each stroke scores near 100%.<br><b>The reference</b> doesn't look for single strokes: for every 20 s of the outing it works out how often the fore-aft acceleration repeats itself (the rowing rhythm, by autocorrelation), afterwards, with the whole window in view. That makes it a yardstick that doesn't depend on how strokes are detected; but it comes from the same phone's data, so it isn't the truth.</p></details>
+    </div>
     <div class="card c-cmp">
       <div class="plot-head">
         <h2>Stroke rate: detectors against a reference</h2>
