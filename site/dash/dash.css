@@ -299,6 +299,7 @@ aside { display: flex; flex-direction: column; gap: 14px; }
   .c-play .transport { flex-wrap: nowrap; }
   .c-play .transport > * { min-width: 0; padding-inline: 6px; }
   .c-play .transport #follow { flex: 0 0 38px; padding-inline: 0; }
+  .c-play .transport #pace { flex: 0 0 auto; min-width: max-content; } /* never cut "60×": a native menu's arrow can be wide (Windows) */
   #follow .lbl { display: none; } #follow svg { width: 16px; height: 16px; }
 } /* only the icon where the label would wrap the row */
 #follow[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); background: rgba(234, 255, 0, .1); }
