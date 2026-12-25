@@ -18,7 +18,8 @@ export function saveParams() { store(KEYS.params, { values: S.values, linear: S.
 const fmt = (v) => String(+v.toPrecision(6));
 
 export function buildParams() {
-  const box = $('params'); box.textContent = '';
+  const box = $('params'), lin = $('linear').closest('label');
+  box.textContent = '';
   // one folding section per group; open where a value differs from the code's
   for (const { title, params } of S.groups) {
     const sec = document.createElement('details'); sec.className = 'group';
@@ -50,9 +51,12 @@ export function buildParams() {
       row.classList.toggle('changed', valueOf(p) !== p.value);
       row.append(lab, num, rng); sec.append(row);
     }
-    sec.open = count() > 0;
+    // the phone's own gravity removal goes with the gravity setting
+    if (params.some((p) => p.key === 'TAU_GRAVITY')) sec.insertBefore(lin, sec.children[1]);
+    sec.open = count() > 0 || (!S.linear && sec.contains(lin));
     box.append(sec);
   }
+  if (!lin.isConnected) box.after(lin);
   if (!S.groups.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Your code exports no PARAMETERS, so there is nothing to tune here.'; box.append(p); }
   $('linear').checked = S.linear;
 }

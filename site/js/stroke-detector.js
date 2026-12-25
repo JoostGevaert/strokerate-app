@@ -26,7 +26,7 @@ export const STROKE_DETECTOR = '1.2';
 // { value, and for its slider min, max, step, unit, label, help }.
 export const PARAMETERS = {
   "Clean up the signal": {
-    "TAU_GRAVITY": { "value": 1, "min": 0.2, "max": 5, "step": 0.1, "unit": "s", "label": "Gravity", "help": "Time constant of the gravity estimate." },
+    "TAU_GRAVITY": { "value": 1, "min": 0.2, "max": 5, "step": 0.1, "unit": "s", "label": "Gravity smoothing", "help": "How slowly the detector follows which way is down: a running average over about this long. Also used with the phone's own gravity removal, for the tilt." },
     "TAU_SMOOTH": { "value": 0.15, "min": 0.02, "max": 0.5, "step": 0.01, "unit": "s", "label": "Smoothing", "help": "Each of the two low-pass stages. Higher is calmer, but later." },
     "TAU_BASE": { "value": 3, "min": 0.5, "max": 10, "step": 0.1, "unit": "s", "label": "Baseline", "help": "Slow drift removed from the fore-aft signal." }
   },
