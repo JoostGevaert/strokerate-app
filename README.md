@@ -43,4 +43,4 @@ Pushes to `main` that touch `site/` deploy it via `.github/workflows/pages.yml`.
 
 ## Working with Claude Code
 
-`.claude/settings.json` enables [Matt Pocock's skills](https://github.com/mattpocock/skills) plugin (`mattpocock-skills` from the official Claude plugin marketplace). Claude Code offers to install it when you trust this folder. Run `/setup-matt-pocock-skills` once to tell it which issue tracker and labels to use.
+`.claude/settings.json` enables [Matt Pocock's skills](https://github.com/mattpocock/skills) plugin (`mattpocock-skills` from the official Claude plugin marketplace). Claude Code offers to install it when you trust this folder. `AGENTS.md` is the agents' entry point (Claude Code reads it too); it points to the rules in `docs/agents/`. Issues are tracked in GitHub Issues.
