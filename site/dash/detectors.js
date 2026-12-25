@@ -1,11 +1,12 @@
 // One detector run with what the dashboard draws from it, on whichever thread calls it:
 // detect-worker.js runs it in the background, detect.js here where workers can't start.
-// kind: old | peak | catch. phases: also the stroke phases (strokePhases). ref: also the
+// kind: old | peak | catch. fixes: see detect. phases: also the stroke phases (strokePhases). ref: also the
 // offline reference rate and the catches found with hindsight (from the peak detector).
 import { parseMotion, runDetector, strokePhases, referenceRate } from './outing.js';
 import { StrokeDetector as OldDetector } from '../stroke-detector/stroke-v0.js';
 import { PeakDetector } from '../js/stroke-peak.js';
 import { StrokeDetector } from '../js/stroke-detector.js';
+import { keepMoving } from '../js/moving.js';
 
 const DETECTORS = { old: OldDetector, peak: PeakDetector, catch: StrokeDetector };
 
@@ -20,8 +21,10 @@ export async function loadMotion(src) {
   return m;
 }
 
-export function detect(m, { kind, params = {}, linear = true, phases = false, ref = false }) {
-  const run = runDetector(DETECTORS[kind], m, params, { linear });
+// fixes: the outing's GPS fixes, to count only strokes while the boat moves, as the app does (js/moving.js).
+export function detect(m, { kind, params = {}, linear = true, phases = false, ref = false, fixes = null }) {
+  let run = runDetector(DETECTORS[kind], m, params, { linear });
+  if (fixes) run = keepMoving(run, fixes);
   const out = { run };
   if (phases || ref) { const { at, ...p } = strokePhases(m, run); out.phases = p; } // at is a function, which can't go between threads: detect.js runStrokes puts it back
   if (ref) { out.ref = referenceRate(m.t, run.x); out.catches = out.phases.phases.map((p) => p.catch); }

@@ -124,7 +124,7 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
   const n = m.n;
   const x = new Float32Array(n), raw = new Float32Array(n), thrPos = new Float32Array(n), thrNeg = new Float32Array(n);
   const sign = new Uint8Array(n);
-  const strokes = [], rates = [], lags = [];
+  const strokes = [], rates = [], found = [], lags = [];
   const thr = d.threshold ? (k) => d.threshold(k) : (k) => Math.max(oldMinPeak, d.peak[k] * 0.5);
   const hasLin = linear && Number.isFinite(m.lx[0] + m.lx[Math.floor(n / 2)]);
   for (let i = 0; i < n; i++) {
@@ -135,7 +135,7 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     if (hit !== null) {
       // the catch detector can count several at once (at the start of an outing)
       const hits = d.added && d.added.length ? d.added : [hit];
-      for (const h of hits) { strokes.push(h); rates.push(NaN); }
+      for (const h of hits) { strokes.push(h); rates.push(NaN); found.push(s.t); }
       rates[rates.length - 1] = d.rate(s.t) ?? NaN;
       if (d.dips) lags.push(d.dips[d.dips.length - 1] - hit);
     }
@@ -172,7 +172,7 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
     };
     x.set(shift(x)); thrPos.set(shift(thrPos)); thrNeg.set(shift(thrNeg));
   }
-  return { strokes: Float64Array.from(strokes), rates: Float32Array.from(rates), x, raw, thrPos, thrNeg, sign, lag, atCatch: !!d.swing, maxGap: (d.p && d.p.MAX_GAP) || 6, rateStrokes: (d.p && d.p.RATE_STROKES) || 3 };
+  return { strokes: Float64Array.from(strokes), rates: Float32Array.from(rates), found: Float64Array.from(found), x, raw, thrPos, thrNeg, sign, lag, atCatch: !!d.swing, maxGap: (d.p && d.p.MAX_GAP) || 6, rateStrokes: (d.p && d.p.RATE_STROKES) || 3 };
 }
 
 // The app's speed, split and distance, replayed every stepMs.

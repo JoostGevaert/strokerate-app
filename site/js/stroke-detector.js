@@ -31,9 +31,9 @@
 // lands on the catch instead of switching between the catch and the drive.
 
 // Which detector counted an outing's strokes, saved with its summary (summary.js).
-// Bump it with every change to how strokes are found or rate is averaged (this
-// file or rate.js); test/summary.test.mjs fails until you do.
-export const STROKE_DETECTOR = '1.1';
+// Bump it with every change to how strokes are found, which count or how rate is
+// averaged (this file, rate.js or moving.js); test/summary.test.mjs fails until you do.
+export const STROKE_DETECTOR = '1.2';
 
 export const DEFAULTS = Object.freeze({
   TAU_GRAVITY: 1.0,      // s, gravity estimate

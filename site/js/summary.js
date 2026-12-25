@@ -6,6 +6,7 @@
 // Always the catch detector with its defaults, whatever /dash is tuned to.
 import { readFiles, outingStats, replaySpeed, runDetector } from '../dash/outing.js';
 import { StrokeDetector, DEFAULTS, STROKE_DETECTOR } from './stroke-detector.js';
+import { keepMoving } from './moving.js';
 
 const r = (x, n) => (Number.isFinite(x) ? Math.round(x * 10 ** n) / 10 ** n : null);
 
@@ -16,7 +17,7 @@ export async function outingSummary({ motion, gps }) {
   try { o = await readFiles([file('x-motion.csv', motion), file('x-gps.csv', gps)]); } catch (e) { return null; }
   const m = o.motion, t0 = m.t[0], t1 = m.t[m.n - 1];
   const sp = replaySpeed(o.gps, t0, t1);
-  const st = outingStats(runDetector(StrokeDetector, m, DEFAULTS, { linear: true }).strokes, sp, t0, t1);
+  const st = outingStats(keepMoving(runDetector(StrokeDetector, m, DEFAULTS, { linear: true }), o.gps).strokes, sp, t0, t1);
   return {
     distance_m: r(st.dist, 0), duration_s: r(st.sec, 1), split_s_per_500m: r(st.split, 1),
     strokes: st.strokes, rate_spm: r(st.rate, 1), m_per_stroke: r(st.mPerStroke, 2), stroke_detector: STROKE_DETECTOR,

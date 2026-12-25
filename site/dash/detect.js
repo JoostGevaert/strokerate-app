@@ -13,7 +13,7 @@ import { renderRower } from './tables.js';
 // The app's detector (site/js/stroke-detector.js) with its defaults, and its stroke phases.
 // src: read the motion data in the background first (detectors.js loadMotion), as an
 // outing opens; else the open outing's. Resolves to { motion, run, phases }.
-const strokesJob = () => ({ kind: 'catch', linear: true, phases: true });
+const strokesJob = () => ({ kind: 'catch', linear: true, phases: true, fixes: S.outing.gps });
 export async function runStrokes(src) {
   const r = src ? await loadAndRun(src, strokesJob()) : { motion: S.outing.motion, ...(await detectRun(S.outing.motion, strokesJob(), true)) };
   r.phases.at = timeIndex(r.motion.t); // a function, so it can't come from another thread

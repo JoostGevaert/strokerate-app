@@ -3,6 +3,7 @@
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { StrokeDetector } from './stroke-detector.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
+import { MovingGate } from './moving.js';
 import { clock, split, when, totals } from './format.js';
 import { howToAllow } from './help.js';
 import { Recorder, num, listOutings, deleteOuting, addAvgSplits } from './recorder.js';
@@ -17,7 +18,7 @@ const now = () => ORIGIN + performance.now();
 const HOLD_MS = 1000;
 
 const recorder = new Recorder((e) => toast('Could not save data: ' + e.message + '. Is the phone full?'));
-let detector = null, tracker = null, startedAt = null, watchId = null, wake = null, ticker = null;
+let detector = null, tracker = null, gate = null, startedAt = null, watchId = null, wake = null, ticker = null;
 let strokes = 0, gotMotion = false;
 
 function toast(text, ms = 7000) {
@@ -54,11 +55,15 @@ function onMotion(e) {
   if (g.x === null || g.x === undefined) return;
   const s = { t, ax: g.x, ay: g.y, az: g.z };
   if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
-  if (detector.push(s) !== null) {
-    strokes = detector.count;   // the first strokes of an outing can arrive together
-    setStrokes(strokes);
-    flashCatch();
-  }
+  // the first strokes of an outing can arrive together; they count once the boat moves (moving.js)
+  if (detector.push(s) !== null) for (const at of detector.added) counted(gate.stroke(at, t));
+}
+
+function counted(added) {
+  if (!added.length) return;
+  strokes = gate.count;
+  setStrokes(strokes);
+  flashCatch();
 }
 
 function onGps(p) {
@@ -67,7 +72,9 @@ function onGps(p) {
   // Use our own clock, not p.timestamp: on some phones the GPS time runs
   // minutes off the system clock (16 min ahead on a test phone), which
   // would stop the 5 s dropout rule from ever firing.
-  tracker.push({ t: now(), lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, speed: c.speed });
+  const t = now();
+  tracker.push({ t, lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, speed: c.speed });
+  counted(gate.check(t));
 }
 
 function onGpsErr(err) {
@@ -76,7 +83,7 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  show({ elapsed: (t - startedAt) / 1000, rate: detector.rate(t), speed: strokeSpeed(tracker, detector.rater.times, t, detector.rater.maxGap), dist: tracker.distance, avg: avgSplitSeconds(tracker.rowSec, tracker.rowDist) });
+  show({ elapsed: (t - startedAt) / 1000, rate: gate.rate(t), speed: strokeSpeed(tracker, gate.rater.times, t, gate.rater.maxGap), dist: tracker.distance, avg: avgSplitSeconds(tracker.rowSec, tracker.rowDist) });
 }
 
 // Each number is as wide as the tile allows (see .val in index.html). --w is its
@@ -154,6 +161,7 @@ async function start() {
   }
   detector = new StrokeDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
+  gate = new MovingGate(tracker, { maxGap: detector.p.MAX_GAP, strokes: detector.p.RATE_STROKES });
   strokes = 0; gotMotion = false;
   setStrokes(0);
   startedAt = now();

@@ -66,7 +66,7 @@ async function openReader(reader, src, { key, query, fromAddress, t = 0, file = 
   const url = location.pathname + (query || '');
   if (fromAddress) history.replaceState(null, '', location.pathname + location.search); else history.pushState(null, '', url);
   status('Running the stroke detectors…');
-  const { motion, run, phases } = await firstRun(src);
+  const { motion, run, phases } = await firstRun(src, gps);
   if (n !== navSeq) return;
   for (const p of Object.values(S.plots)) p.destroy();
   S.plots = {};
