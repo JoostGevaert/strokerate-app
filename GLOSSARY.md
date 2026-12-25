@@ -24,7 +24,7 @@ The moment the blades leave the water at the end of the **Drive**.
 
 **Stroke rate**:
 **Strokes** per minute (spm), averaged over the last 3 **Strokes**.
-_Avoid_: cadence
+_Avoid_: cadence, rate on its own
 
 **Split**:
 Time to cover 500 m at the current speed, written m:ss.s /500m.

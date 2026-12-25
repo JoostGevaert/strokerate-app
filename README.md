@@ -12,7 +12,7 @@ Open **https://strokerate.app** on your phone and install it from the banner (or
 - **Data stays on your phone** with all raw sensor samples. Download an outing as a single `.parquet` file.
 - **Share an outing** with an unlisted link, anonymized, with a preview picture of the track and numbers in chat apps.
 - **Help improve stroke detection** by publishing your outings as open data: anonymized, under CC BY 4.0, for anyone to test stroke detectors on.
-- **Dashboard** at [strokerate.app/dash](https://strokerate.app/dash): map, rate and split over time, each stroke, per-stroke and per-500 m tables, and a replay of what the app showed on the water.
+- **Dashboard** at [strokerate.app/dash](https://strokerate.app/dash): look back on an outing with its track on a map, stroke rate and split over time, every stroke, tables per stroke and per 500 m, and a replay of what the app showed on the water.
 - **Stroke detector workbench** at [strokerate.app/stroke-detector](https://strokerate.app/stroke-detector): compare stroke detectors and tune their settings on any outing.
 
 ## Outing file format
@@ -77,7 +77,7 @@ strokerate-app/
 The site is plain static HTML with ES modules and plain CSS: no build step and no npm dependencies. Serve `site/` with any static server.
 
 - Run the tests with `node --test test/*.mjs`. The stroke tests use excerpts of real outings in `test/fixtures/`.
-- `node tools/replay.mjs <outing>.parquet > strokes.csv` shows how the stroke detector does on a saved outing: one row per stroke, with the rate the display would show.
+- `node tools/replay.mjs <outing>.parquet > strokes.csv` shows how the stroke detector does on a saved outing: one row per stroke, with the stroke rate the display would show.
 - Pushes to `main` that touch `site/` deploy it. Installed copies update themselves: the service worker loads the page from the network whenever the phone is online, so nothing needs bumping for a release.
 - The Worker deploys from `main` too (`.github/workflows/worker.yml`).
 
