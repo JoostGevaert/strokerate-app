@@ -20,6 +20,7 @@ const SHELL = [
   'js/speed.js',
   'js/format.js',
   'js/recorder.js',
+  'js/compact-worker.js',
   'js/zip.js',
   'js/parquet.js',
   'js/anonymize.js',

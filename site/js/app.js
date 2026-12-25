@@ -5,7 +5,8 @@ import { StrokeDetector } from './stroke-detector.js';
 import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { clock, split, when, totals, distance, count } from './format.js';
 import { howToAllow } from './help.js';
-import { Recorder, num, listOutings, deleteOuting, addAvgSplits } from './recorder.js';
+import { Recorder, num, listOutings, deleteOuting, addAvgSplits, compactOutings, converting, onConverting } from './recorder.js';
+onConverting(() => renderOutings());
 import { outingTools } from './outing-tools.js';
 import { afterOuting } from './after-outing.js';
 import { BOATS, BOAT_CODES, boatOf, boatText, withBoat } from './boats.js';
@@ -279,6 +280,8 @@ async function renderOutings() {
   try { list = await listOutings(); } catch (e) { return; }
   // older outings: work out their average split while rowing once, then show it
   if (!startedAt && list.some((x) => x.endedAt && !('avg_split_s' in x))) addAvgSplits().then((ch) => ch && renderOutings()).catch(() => {});
+  // ended outings: turn their 2-second recording pieces into one .parquet, so /dash opens them fast
+  if (!startedAt) compactOutings().catch(() => {});
   const lib = await tools.loadPub();
   const on = lib && lib.enabled();
   if (on && !startedAt) showTotals(lib);
@@ -312,7 +315,7 @@ async function renderOutings() {
     // the boat is a button: tap it to change it
     const shown = x.endedAt ? [tools.boat({ key: x.id, code: x.boat, published: Boolean(rec), changed: renderOutings }), ' ' + rest] : (startedAt ? 'recording' : 'interrupted');
     const row = item(when(st), shown,
-      on ? lib.thanksText(rec) : '');
+      [converting.has(x.id) ? 'Converting to .parquet…' : '', on ? lib.thanksText(rec) : ''].filter(Boolean).join(' · '));
     if (startedAt && !x.endedAt) continue;
     // View opens the outing in the dashboard (same site, so it reads the same phone storage)
     row.append(viewLink('dash/?outing=' + encodeURIComponent(x.id)));
