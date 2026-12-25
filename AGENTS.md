@@ -1,6 +1,6 @@
 # strokerate.app
 
-Offline rowing computer for your phone. `README.md` maps the code, the outing file format, publishing and how to run the tests.
+`README.md` says what the app is and maps the code, the outing file format, publishing and how to run the tests.
 
 - Plain static site: ES modules, plain CSS, no build step and no npm dependencies. Vendored libraries live in `site/**/vendor/`.
 - `node --test test/*.mjs` runs every test.

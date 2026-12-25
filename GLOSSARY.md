@@ -1,7 +1,5 @@
 # strokerate.app
 
-An offline rowing computer on a phone: it counts **Strokes** from the accelerometer, times the boat with GPS and keeps every **Outing** on the phone.
-
 ## Language
 
 **Outing**:
