@@ -106,6 +106,7 @@ header.stacked.short #stats .short { display: inline; }
 header.stacked .dd { margin-top: 2px; }
 header.stacked .summary { display: grid; grid-template-columns: max-content 1fr; justify-content: start; align-items: center; gap: 0 8px; }
 header.stacked #open { margin-left: -8px; }
+header.stacked #open-menu { left: -8px; } /* left edge under the button, which pulls itself 8 px left (as the strokerate.app menu) */
 header.stacked .save { justify-self: start; }
 header.stacked #stats { grid-column: 1 / -1; grid-row: 2; border-left: 0; padding-left: 0; gap: 2px 16px; }
 button.icon { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--dim); background: none; border-color: transparent; }
