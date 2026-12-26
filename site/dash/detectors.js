@@ -1,14 +1,13 @@
 // One detector run with what the dashboard draws from it, on whichever thread calls it:
 // detect-worker.js runs it in the background, detect.js here where workers can't start.
-// kind: old | peak | catch. fixes: see detect. phases: also the stroke phases (strokePhases). ref: also the
+// kind: peak | catch. fixes: see detect. phases: also the stroke phases (strokePhases). ref: also the
 // offline reference rate and the catches found with hindsight (from the peak detector).
 import { parseMotion, runDetector, strokePhases, referenceRate } from './outing.js';
-import { StrokeDetector as OldDetector } from '../stroke-detector/stroke-v0.js';
 import { PeakDetector } from '../js/stroke-peak.js';
 import { StrokeDetector } from '../js/stroke-detector.js';
 import { keepMoving } from '../js/moving.js';
 
-const DETECTORS = { old: OldDetector, peak: PeakDetector, catch: StrokeDetector };
+const DETECTORS = { peak: PeakDetector, catch: StrokeDetector };
 
 // An outing's motion data from where it is kept: { blob } (a .parquet in this browser),
 // { url } (a .parquet on a server, read in parts) or { csv } (motion.csv text).

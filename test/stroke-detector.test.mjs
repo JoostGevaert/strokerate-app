@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { StrokeDetector, DEFAULTS } from '../site/js/stroke-detector.js';
+import { StrokeDetector } from '../site/js/stroke-detector.js';
 import { PeakDetector } from '../site/js/stroke-peak.js';
 import { parseMotion, runDetector, strokePhases, matchStrokes } from '../site/dash/outing.js';
 
@@ -17,7 +17,7 @@ for (const name of ['2026-12-16-rate24', '2026-12-16-rate18']) {
   const scored = (run) => [...run.strokes].filter((t) => t / 1000 >= ref.from_s && t / 1000 < ref.to_s);
 
   for (const linear of [true, false]) {
-    const run = runDetector(StrokeDetector, m, DEFAULTS, { linear });
+    const run = runDetector(StrokeDetector, m, {}, { linear });
     const label = linear ? '' : ' (without gravity-free acceleration)';
 
     test(`${name}${label}: catch count within 3% of the strokes rowed`, () => {
@@ -35,7 +35,7 @@ for (const name of ['2026-12-16-rate24', '2026-12-16-rate18']) {
   // The point of this detector: it always counts at the same moment. The
   // offline stroke phases (worked out with hindsight) give the catch.
   test(`${name}: the count lands on the catch, and the forward direction never flips`, () => {
-    const run = runDetector(StrokeDetector, m, DEFAULTS);
+    const run = runDetector(StrokeDetector, m, {});
     const { phases } = strokePhases(m, runDetector(PeakDetector, m));
     const catches = phases.map((p) => p.catch);
     const mine = scored(run);

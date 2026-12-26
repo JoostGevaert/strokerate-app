@@ -1,17 +1,18 @@
 // The plots (rate against the reference, fore-aft acceleration with the strokes and
 // thresholds, raw accelerometer) and the detectors' scores.
-import { lastAtOrBefore, rateAt, score } from '../dash/outing.js';
+import { distAt, lastAtOrBefore, rateAt, score } from '../dash/outing.js';
 import { accVal, axis, clickToSeek, hideCursorOnTouch, mouseOnly, nulls, playheadHook, plotHeight, timeVal, width, xAxis, zeroMid } from '../dash/plot-kit.js';
 import uPlot from '../dash/vendor/uplot/uPlot.esm.js';
 import { follow, seek, setWin, winAround } from './playback.js';
 import { atCatch, dist } from './run.js';
-import { $, C, S } from './state.js';
+import { $, C, changed, S } from './state.js';
 
 const playhead = playheadHook(() => S.at);
 const cell = (t) => { const c = document.createElement('td'); c.textContent = t; return c; };
 
 // Rate the app would show with a run, every second.
 const rateGrid = (run) => Array.from({ length: Math.floor((S.t1 - S.t0) / 1000) + 1 }, (_, i) => rateAt(run, S.t0 + i * 1000));
+const maybeGrid = (run) => (run ? rateGrid(run) : Array.from({ length: Math.floor((S.t1 - S.t0) / 1000) + 1 }, () => null));
 // The reference rate per second of the outing (null where it has none).
 function refGrid(sec) {
   if (!S.ref) return sec.map(() => null);
@@ -38,9 +39,9 @@ export function buildPlots() {
     scales: { x: { time: false, range: () => [0, n - 1] }, y: { range: [10, 45] } },
     series: [
       {},
-      { label: 'Old detector (before PR 12)', stroke: C.old, width: 1, alpha: 0.35 },
-      { label: 'Reference (offline, 20 s windows)', stroke: C.ref, width: 1.5, dash: [4, 3] },
-      { label: 'Detector with these settings', stroke: C.fg, width: 1.25 },
+      { label: 'Reference (rhythm per 20 s, calculated afterwards)', stroke: C.ref, width: 1.5, dash: [4, 3] },
+      { label: 'Yours', stroke: C.fg, width: 1.25 },
+      { label: 'Current', stroke: C.app, width: 1.25 },
     ],
     axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 })],
     hooks: {
@@ -55,12 +56,11 @@ export function buildPlots() {
         playhead(u);
       }],
     },
-  }, [sec, S.old ? rateGrid(S.old) : sec.map(() => null), refs, tunedGrid], cm);
+  }, [sec, refs, tunedGrid, maybeGrid(S.app)], cm);
   hideCursorOnTouch(S.plots.compare); clickToSeek(S.plots.compare, seek, true);
 
   // detail: fore-aft signal, thresholds, strokes
   const det = $('detail');
-  const old = S.old ? nulls(S.old.x) : new Array(S.xs.length).fill(null);
   S.plots.detail = new uPlot({
     width: width(det), height: plotHeight(det, 'detail'),
     cursor: { bind: mouseOnly, sync: { key: 'detail' }, drag: { x: true, y: false } },
@@ -72,7 +72,6 @@ export function buildPlots() {
       { value: accVal, label: 'smoothed', stroke: C.fg, width: 2 },
       { value: accVal, label: 'threshold +', stroke: 'rgba(234,255,0,.55)', width: 1, dash: [5, 4] },
       { value: accVal, label: 'threshold −', stroke: 'rgba(234,255,0,.55)', width: 1, dash: [5, 4] },
-      { value: accVal, label: 'old signal', stroke: C.old, width: 1, show: false },
     ],
     axes: [xAxis(), axis({ label: 'm/s²', labelSize: 18, size: 44 })],
     hooks: {
@@ -87,7 +86,7 @@ export function buildPlots() {
         follow();
       }],
     },
-  }, [S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg), old], det);
+  }, [S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg)], det);
   hideCursorOnTouch(S.plots.detail); clickToSeek(S.plots.detail, seek);
 
   // raw accelerometer
@@ -114,20 +113,22 @@ export function buildPlots() {
 export function refreshTuned() {
   $('lagnote').textContent = S.tuned.lag ? `, drawn ${(S.tuned.lag / 1000).toFixed(1)} s earlier to undo the smoothing's delay` : '';
   const d = S.plots.detail, c = S.plots.compare;
-  d.setData([S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg), d.data[5]], false);
+  d.setData([S.xs, nulls(S.tuned.raw), nulls(S.tuned.x), nulls(S.tuned.thrPos), nulls(S.tuned.thrNeg)], false);
   d.setScale('x', d.scales.x.min !== undefined ? { min: d.scales.x.min, max: d.scales.x.max } : winAround(S.at));
-  c.setData([c.data[0], c.data[1], c.data[2], rateGrid(S.tuned)], false); c.redraw();
+  c.setData([c.data[0], c.data[1], rateGrid(S.tuned), c.data[3]], false); c.redraw();
   renderSummary();
 }
 // The comparison is in: the old detector and the reference in the plots, the scores.
 export function refreshComparison() {
   const c = S.plots.compare, d = S.plots.detail;
-  if (c) { c.setData([c.data[0], rateGrid(S.old), refGrid(c.data[0]), c.data[3]], false); c.redraw(); }
-  if (d) { d.setData([...d.data.slice(0, 5), nulls(S.old.x)], false); d.redraw(); }
+  if (c) { c.setData([c.data[0], refGrid(c.data[0]), c.data[2], rateGrid(S.app)], false); c.redraw(); }
+  if (d) d.redraw();
   renderSummary();
 }
 
-// Tuned strokes as dots on the smoothed signal, old strokes as ticks at the bottom.
+
+// Tuned strokes as dots on the smoothed signal, old strokes as ticks at the bottom,
+// your detector's as ticks at the top.
 // Drive (catch to release) as a band under the lines, with catch and release marked.
 function drawPhases(u) {
   if (!S.cyc) return;
@@ -165,8 +166,9 @@ function drawStrokes(u) {
     let i = Math.max(0, lastAtOrBefore(run.strokes, S.t0 + min * 1000));
     for (; i < run.strokes.length && run.strokes[i] <= S.t0 + max * 1000; i++) fn(run.strokes[i], i);
   };
-  c.fillStyle = C.old;
-  if (S.old) draw(S.old, (t) => {
+  // ticks at the bottom: Current's strokes
+  c.fillStyle = C.app;
+  if (S.app) draw(S.app, (t) => {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     c.fillRect(x - 1.5 * dpr, bottom - 14 * dpr, 3 * dpr, 14 * dpr);
   });
@@ -175,7 +177,7 @@ function drawStrokes(u) {
   draw(S.tuned, (t, i) => {
     const x = u.valToPos((t - S.t0) / 1000, 'x', true);
     const j = lastAtOrBefore(m.t, t);
-    const y = u.valToPos(S.tuned.x[j], 'y', true);
+    const y = u.valToPos(Number.isFinite(S.tuned.x[j]) ? S.tuned.x[j] : 0, 'y', true);
     c.strokeStyle = 'rgba(234,255,0,.25)'; c.lineWidth = dpr;
     c.beginPath(); c.moveTo(x, u.bbox.top); c.lineTo(x, bottom); c.stroke();
     c.fillStyle = C.fg; c.strokeStyle = '#000'; c.lineWidth = 1.5 * dpr;
@@ -189,27 +191,45 @@ function drawStrokes(u) {
   c.restore();
 }
 
+// Yours in the table, with what differs from Current.
+function yours() {
+  const what = [S.code === null ? '' : S.codeName ? S.codeName : 'edited code', changed().length ? `${changed().length} changed` : ''].filter(Boolean);
+  return 'Yours' + (what.length ? ` (${what.join(', ')})` : '');
+}
+
+// 5th percentile, average and 95th percentile of the finite values.
+function spread(vals) {
+  const v = vals.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!v.length) return [NaN, NaN, NaN];
+  const q = (f) => v[Math.min(v.length - 1, Math.floor(f * v.length))];
+  return [q(0.05), v.reduce((a, b) => a + b, 0) / v.length, q(0.95)];
+}
+// A run's numbers for the table: strokes, m/stroke and spm while rowing (strokes at most
+// the rate's maximum gap apart), and the scores.
+function stats(run) {
+  const s = score(run, S.ref, dist());
+  const m = [], spm = [], st = run.strokes, gap = (run.maxGap || 6) * 1000;
+  for (let i = 1; i < st.length; i++) {
+    if (st[i] - st[i - 1] > gap) continue;
+    m.push(distAt(S.speed, st[i]) - distAt(S.speed, st[i - 1]));
+    spm.push(run.rates[i]);
+  }
+  return { strokes: s.strokes, m: spread(m), spm: spread(spm), within: s.within, atCatch: atCatch(run) };
+}
+
 export function renderSummary() {
-  if (!S.ref) { $('sum').textContent = ''; const tr = document.createElement('tr'); const td = cell('Comparing stroke detectors…'); td.colSpan = 5; tr.append(td); $('sum').append(tr); return; }
-  const rows = [
-    ['These settings', C.fg, { ...score(S.tuned, S.ref, dist()), atCatch: atCatch(S.tuned) }],
-    ['At the catch, defaults (the app)', '#b5c900', S.baseCatch],
-    ['At the peak (PR 12)', '#7d8a00', S.base],
-    ['Old detector', C.old, { ...score(S.old, S.ref, dist()), atCatch: atCatch(S.old) }],
-  ];
   const tb = $('sum'); tb.textContent = '';
+  if (!S.ref) { const tr = document.createElement('tr'); const td = cell('Comparing stroke detectors…'); td.colSpan = 10; tr.append(td); tb.append(tr); return; }
+  const rows = [['Current', C.app, S.app && stats(S.app)], [yours(), C.fg, S.codeError ? null : stats(S.tuned)]];
+  const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '–');
+  const pct = (v) => (Number.isFinite(v) ? Math.round(v * 100) + '%' : '–');
   for (const [name, col, s] of rows) {
     const tr = document.createElement('tr');
-    const first = cell(name);
+    const first = cell(name); first.className = 'name';
     const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = col; first.prepend(sw);
-    tr.append(first, cell(s.strokes.toLocaleString('en')), cell(s.mPerStroke.toFixed(1)), cell(Math.round(s.within * 100) + '%'), cell(Math.round(s.atCatch * 100) + '%'));
-    tb.append(tr);
-  }
-  const ph = S.outing.meta;
-  if (ph.strokes !== undefined) {
-    const tr = document.createElement('tr');
-    tr.append(cell('On the phone'), cell(ph.strokes.toLocaleString('en')), cell(ph.distance_m ? (ph.distance_m / ph.strokes).toFixed(1) : '–'), cell(''), cell(''));
+    if (!s) { const td = cell('Stopped: see the code'); td.colSpan = 9; tr.append(first, td); tb.append(tr); continue; }
+    tr.append(first, cell(s.strokes.toLocaleString('en')), ...s.m.map((v, i) => { const c = cell(f1(v)); if (i === 0) c.className = 'grp'; return c; }),
+      ...s.spm.map((v, i) => { const c = cell(f1(v)); if (i === 0) c.className = 'grp'; return c; }), Object.assign(cell(pct(s.within)), { className: 'grp' }), cell(pct(s.atCatch)));
     tb.append(tr);
   }
 }
-

@@ -71,7 +71,7 @@ async function openReader(reader, src, { key, query, fromAddress, t = 0, file = 
   renderSummary();
   seek(Math.min(t * 1000, S.t1 - S.t0));
   status('Comparing stroke detectors…');
-  runComparison().then(() => { if (n === navSeq) status(''); }, (e) => { console.error(e); toast('Comparing detectors failed: ' + e.message, 8000); });
+  runComparison().then(() => { if (n === navSeq) status(''); }, (e) => { console.error(e); toast('Comparing stroke detectors failed: ' + e.message, 8000); });
   if (file) keepOpened(file, S.outing, run, S.speed, S.t0, S.t1); // a picked or dropped file stays listed with the outings here and on /dash
 }
 const failed = (e) => { console.error(e); toast('Could not open that: ' + e.message, 8000); };

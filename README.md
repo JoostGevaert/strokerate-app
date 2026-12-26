@@ -13,7 +13,7 @@ Open **[strokerate.app](https://strokerate.app)** on your phone and install it f
 - **Share an outing** with an unlisted link, anonymized, with a preview picture of the track and numbers in chat apps.
 - **Help improve stroke detection** by publishing your outings as open data: anonymized, under CC BY 4.0, for anyone to test stroke detectors on.
 - **Dashboard** at [strokerate.app/dash](https://strokerate.app/dash): look back on an outing with its track on a map, stroke rate and split over time, each stroke from catch through drive and release to recovery, tables per stroke and per 500 m, and a replay of what the app showed on the water.
-- **Stroke detector workbench** at [strokerate.app/stroke-detector](https://strokerate.app/stroke-detector): compare stroke detectors and tune their settings on any outing.
+- **Stroke detector workbench** at [strokerate.app/stroke-detector](https://strokerate.app/stroke-detector): make your own version of the stroke detector, by tuning its parameters or editing its code, and compare it with the current one on any outing.
 
 ## Outing file format
 
@@ -45,7 +45,7 @@ strokerate-app/
 │   ├── manifest.webmanifest    # install name, icons, share target for .parquet files
 │   ├── js/
 │   │   ├── app.js              # wires the sensors to the display
-│   │   ├── stroke-detector.js  # finds each stroke at the catch (the stroke detector used on the water)
+│   │   ├── stroke-detector.js  # finds each stroke at the catch (the stroke detector used on the water); its PARAMETERS become the workbench's sliders
 │   │   ├── rate.js             # stroke rate from the stroke times (average of the last 3)
 │   │   ├── moving.js           # strokes count only while GPS says the boat moves
 │   │   ├── speed.js            # split, speed and distance from GPS
@@ -54,12 +54,13 @@ strokerate-app/
 │   │   ├── anonymize.js        # anonymizing, and the bar for open data
 │   │   ├── publish.js          # publishing, shared by the app and /dash
 │   │   ├── boats.js            # boat classes and the boat picker
-│   │   ├── summary.js          # an outing's summary numbers
+│   │   ├── summary.js          # an outing's summary statistics
 │   │   └── card.js             # the link preview picture of a published outing
 │   ├── dash/                   # the dashboard (strokerate.app/dash)
 │   │   └── vendor/             # uPlot (MIT) and MapLibre GL JS (BSD-3); map tiles from OpenFreeMap
-│   ├── stroke-detector/        # the stroke detector workbench (strokerate.app/stroke-detector)
+│   ├── stroke-detector/        # the stroke detector workbench (strokerate.app/stroke-detector); edited code runs walled off (sandbox.js)
 │   ├── vendor/hyparquet/       # Parquet reader and writer (MIT), built by tools/vendor-hyparquet.sh
+│   ├── vendor/editor/          # CodeJar and Prism (MIT): the code editor on /stroke-detector, by tools/vendor-editor.sh
 │   ├── public/                 # the example outing
 │   ├── record/                 # a bare raw-data recorder
 │   └── mockup/                 # the early design mock-up (not linked)
