@@ -12,7 +12,7 @@ Open **https://strokerate.app** on your phone and install it from the banner (or
 - **Data stays on your phone** with all raw sensor samples. Download an outing as a single `.parquet` file.
 - **Share an outing** with an unlisted link, anonymized, with a preview picture of the track and numbers in chat apps.
 - **Help improve stroke detection** by publishing your outings as open data: anonymized, under CC BY 4.0, for anyone to test stroke detectors on.
-- **Dashboard** at [strokerate.app/dash](https://strokerate.app/dash): look back on an outing with its track on a map, stroke rate and split over time, every stroke, tables per stroke and per 500 m, and a replay of what the app showed on the water.
+- **Dashboard** at [strokerate.app/dash](https://strokerate.app/dash): look back on an outing with its track on a map, stroke rate and split over time, each stroke from catch through drive and release to recovery, tables per stroke and per 500 m, and a replay of what the app showed on the water.
 - **Stroke detector workbench** at [strokerate.app/stroke-detector](https://strokerate.app/stroke-detector): compare stroke detectors and tune their settings on any outing.
 
 ## Outing file format
