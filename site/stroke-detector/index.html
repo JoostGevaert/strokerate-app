@@ -9,7 +9,7 @@
 <meta name="description" content="Tune or rewrite strokerate.app's stroke detector and compare it with the app's on a recorded rowing outing.">
 <link rel="icon" href="../favicon.ico" sizes="48x48 32x32 16x16">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../dash/vendor/uplot/uPlot.min.css">
+<link rel="stylesheet" href="../vendor/uplot/uPlot.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@500;600;700&display=swap">
@@ -149,7 +149,7 @@
           <span id="code-status" role="status"></span>
         </div>
         <pre id="code" class="editor" aria-label="Your version's code"></pre>
-        <details class="more"><summary>What the code needs, and where it runs</summary><p class="note">An ES module that exports a class <code>StrokeDetector</code>: <code>new StrokeDetector(values)</code>, then <code>push(sample)</code> for every sample <code>{ t, ax, ay, az, lx, ly, lz }</code> (ms, m/s², with and without gravity), returning the catch time (ms) of a stroke it has just found, else null. <code>PARAMETERS</code>, in groups, become the sliders. It may import <code>./rate.js</code>; anything else goes in the one file. Edited code runs walled off: it gets this outing's motion samples and nothing else, not your stored outings, the GPS or the internet. As in the app, strokes only count while the boat moves.</p></details>
+        <details class="more"><summary>What the code needs, and where it runs</summary><p class="note">An ES module that exports a class <code>StrokeDetector</code>: <code>new StrokeDetector(values)</code>, then <code>push(sample)</code> for every sample <code>{ t, ax, ay, az, lx, ly, lz }</code> (ms, m/s², with and without gravity), returning the catch time (ms) of a stroke it has just found, else null. <code>PARAMETERS</code>, in groups, become the sliders. It may import <code>./stroke-rate.js</code>; anything else goes in the one file. Edited code runs walled off: it gets this outing's motion samples and nothing else, not your stored outings, the GPS or the internet. As in the app, strokes only count while the boat moves.</p></details>
       </div>
       <input id="code-file" type="file" accept=".js,.mjs,text/javascript" hidden>
     </div>

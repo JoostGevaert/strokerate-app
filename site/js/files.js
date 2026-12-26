@@ -1,4 +1,4 @@
-// Outing .parquet files opened on the dashboard (dropped or picked), kept in
+// Outing .parquet files opened on /dash or /stroke-detector (dropped or picked), kept in
 // this browser (IndexedDB) so they show up with the recorded outings next time.
 // The file itself is stored as it was, plus a few numbers for the list.
 
@@ -13,8 +13,8 @@ function db() {
     r.onupgradeneeded = () => {
       const names = r.result.objectStoreNames;
       if (!names.contains('files')) r.result.createObjectStore('files', { keyPath: 'id' });
-      // sessions this browser published (publish.js): { key, id, token, listed, url, at },
-      // keyed by the session's key (its recording id, or "file:<id>")
+      // outings this browser published (publish.js): { key, id, token, listed, url, at },
+      // keyed by the outing's key (its recording id, or "file:<id>")
       if (!names.contains('published')) r.result.createObjectStore('published', { keyPath: 'key' });
     };
     r.onsuccess = () => res(r.result);
@@ -56,8 +56,8 @@ export async function listFiles() {
 export async function addFileSplits() {
   const all = (await req((await store('readonly')).getAll())).filter((x) => !('split_s' in x) && x.blob);
   if (!all.length) return false;
-  const { parquetOutingFiles } = await import('../js/parquet.js');
-  const { avgSplitFromGps } = await import('../js/speed.js');
+  const { parquetOutingFiles } = await import('./parquet.js');
+  const { avgSplitFromGps } = await import('./speed.js');
   for (const x of all) {
     let v = null;
     try { v = avgSplitFromGps(await (await parquetOutingFiles(x.blob))[1].text()); } catch (e) {}

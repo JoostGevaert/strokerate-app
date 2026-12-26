@@ -2,9 +2,9 @@
 // /stroke-detector (one site, so one IndexedDB): recorded with strokerate.app on this
 // device (recorder.js), .parquet files opened here before (files.js), and the example.
 import { listFiles } from './files.js';
-import { boatOf, boatText } from '../js/boats.js';
-import { totals, when } from '../js/format.js';
-import { listOutings } from '../js/recorder.js';
+import { boatOf, boatText } from './boats.js';
+import { totals, when } from './format.js';
+import { listOutings } from './recorder.js';
 
 export async function outingsHere() {
   let rec = [], kept = [];

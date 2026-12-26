@@ -1,7 +1,7 @@
 // What fits on one screen: panel sizes and their drag handles, hidden panels,
 // the top bar's steps, the stroke card's steps, the map key and the plots' sizes.
 import { sizeFrame } from './display.js';
-import { plotHeight, width } from './plot-kit.js';
+import { plotHeight, width } from '../js/plot-kit.js';
 import { $, FILL, KEYS, S, store, stored } from './state.js';
 
 // Plots and map follow the size of their cards (window resize, rotation, layout change).

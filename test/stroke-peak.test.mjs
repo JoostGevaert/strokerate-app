@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PeakDetector } from '../site/js/stroke-peak.js';
+import { PeakDetector } from '../site/stroke-detector/stroke-peak.js';
 
 // Seeded random numbers so failures repeat.
 function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }

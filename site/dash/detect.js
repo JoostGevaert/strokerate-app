@@ -1,18 +1,18 @@
 // Running the stroke detector over the outing and refreshing what depends on them.
 // /dash runs one detector: the one the app uses on the water, with its own settings.
 // Other detectors and their settings are compared and tuned on /stroke-detector.
-import { replaySpeed } from './outing.js';
+import { replaySpeed } from '../js/outing.js';
 import { splitSeconds } from '../js/speed.js';
 import { renderDisplay } from './display.js';
 import { drawStrokeDots } from './map.js';
-import { loadAndRun } from './pool.js';
+import { loadAndRun } from '../js/detect-pool.js';
 import { rateGrid, renderCycle } from './plots.js';
 import { S } from './state.js';
 import { renderRower } from './tables.js';
 
 // The app's detector (site/js/stroke-detector.js) with its defaults, and its stroke
 // phases, over an opening outing: its motion data is read in the background too
-// (src: detectors.js loadMotion). Strokes count only while the boat moves, as in the
+// (src: detect-strokes.js loadMotion). Strokes count only while the boat moves, as in the
 // app (js/moving.js), so the outing's GPS fixes go along. Resolves to { motion, run, phases }.
 export const runStrokes = (src) => loadAndRun(src, { kind: 'catch', linear: true, phases: true, fixes: S.outing.gps });
 

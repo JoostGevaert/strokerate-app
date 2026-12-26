@@ -1,11 +1,11 @@
 // The uPlot plots: the timeline (rate and split) and the stroke card; zoom on the timeline.
 // Axes, sizes and click-to-seek are in plot-kit.js, shared with /stroke-detector.
 import { split } from '../js/format.js';
-import { rateAt, rhythm, cycleBand, strokeTrace } from './outing.js';
-import uPlot from './vendor/uplot/uPlot.esm.js';
+import { rateAt, rhythm, cycleBand, strokeTrace } from '../js/outing.js';
+import uPlot from '../vendor/uplot/uPlot.esm.js';
 import { splitGrid, stepAt } from './detect.js';
 import { seek } from './playback.js';
-import { axis, clickToSeek, hideCursorOnTouch, mouseOnly, playheadHook as playhead, plotHeight, width, xAxis } from './plot-kit.js';
+import { axis, clickToSeek, hideCursorOnTouch, mouseOnly, playheadHook as playhead, plotHeight, width, xAxis } from '../js/plot-kit.js';
 import { $, C, S } from './state.js';
 import { drawStrip, stripGestures } from './strip.js';
 

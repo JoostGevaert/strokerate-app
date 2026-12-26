@@ -86,7 +86,7 @@ function render() {
   show({ elapsed: (t - startedAt) / 1000, rate: gate.rate(t), speed: strokeSpeed(tracker, gate.rater.times, t, gate.rater.maxGap), dist: tracker.distance, avg: avgSplitSeconds(tracker.rowSec, tracker.rowDist) });
 }
 
-// Each number is as wide as the tile allows (see .val in index.html). --w is its
+// Each number is as wide as the tile allows (see .val in app.css). --w is its
 // width in em: measured from what it shows, in whatever font the phone has (the
 // condensed web font, or a wider fallback offline), so 1:01:12 or 1188 strokes
 // still fit. Never below the tile's own --w, so short values don't jump in size.

@@ -1,8 +1,8 @@
 // Opening an outing (a file, the example, or this browser's recordings), the home list,
 // the outings menu under the date, and routing between the home list and an outing.
-import { fileId, keepOpened, getFile, forgetFile, getPublished, listPublished, addFileSplits } from './files.js';
-import { csvOutingReader, parseMeta, replaySpeed } from './outing.js';
-import { EXAMPLE_LINE, EXAMPLE_URL, addressKey, exampleThere, keptLine, keptRest, keptTitle, outingsHere, recLine, recRest } from './outing-list.js';
+import { fileId, keepOpened, getFile, forgetFile, getPublished, listPublished, addFileSplits } from '../js/files.js';
+import { csvOutingReader, parseMeta, replaySpeed } from '../js/outing.js';
+import { EXAMPLE_LINE, EXAMPLE_URL, addressKey, exampleThere, keptLine, keptRest, keptTitle, outingsHere, recLine, recRest } from '../js/outing-list.js';
 import { when } from '../js/format.js';
 import { outingFiles, deleteOuting, addAvgSplits, compactOuting, compactOutings, outingParquet, converting, onConverting, needsConverting, CONVERTING } from '../js/recorder.js';
 import { refreshStrokes, runStrokes } from './detect.js';

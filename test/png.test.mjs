@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import { palettePng, quantize, rampPalette } from '../site/js/png.js';
-import { CARD_PALETTE } from '../site/js/card.js';
+import { CARD_PALETTE } from '../site/js/link-preview.js';
 import { cardProblem } from '../worker/src/share.js';
 
 // The chunks of a PNG: [{ type, data }], checking each CRC on the way.

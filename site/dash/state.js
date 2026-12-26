@@ -1,19 +1,8 @@
-// The dashboard's shared state, colors, and what this browser remembers. Every other module builds on this one; it imports none of them.
-export const $ = (id) => document.getElementById(id);
-export const C = { fg: '#eaff00', old: '#ff8a1f', ref: '#f4f7e0', raw: '#5d6440', dim: '#9aa080', grid: '#1b1e0b', speed: '#3cc8ff', x: '#ff40c8', y: '#39ff14', z: '#3cc8ff', app: '#c77dff' };
+// The dashboard's state and the settings it remembers. Every other dashboard module builds on this one.
+import { stored } from '../js/page.js';
+export { $, C, FILL, store, stored } from '../js/page.js';
 
-// Settings this browser remembers. Never throws: where storage is blocked the
-// dashboard still works, it only forgets. Strings are stored as they are.
 export const KEYS = { table: 'strokerate-dash-table', orient: 'strokerate-dash-orient', sizes: 'strokerate-dash-sizes', panels: 'strokerate-dash-panels', cycle: 'strokerate-dash-cycle', follow: 'strokerate-dash-follow' };
-export function stored(key, fallback) {
-  let raw = null;
-  try { raw = localStorage.getItem(key); } catch (e) {}
-  if (raw === null) return fallback;
-  let v = raw;
-  try { v = JSON.parse(raw); } catch (e) {}
-  return v === null || (fallback !== null && typeof v !== typeof fallback) ? fallback : v;
-}
-export function store(key, v) { try { localStorage.setItem(key, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {} }
 
 // All the dashboard's state. Caches and timers stay next to the code that uses
 // them: they only save work, and nothing else reads them.
@@ -39,6 +28,3 @@ export const S = {
   map: null, mapReady: false, fit: null, userMoved: false,
   appReady: false, lastCount: -1, // the embedded app: loaded, and the stroke count it last showed
 };
-// On a desktop-sized window the page doesn't scroll: plots in a [data-fill] card take the height
-// their card has left (less uPlot's legend under the plot). Elsewhere the height follows the width.
-export const FILL = matchMedia('(min-width: 901px) and (min-height: 560px)');

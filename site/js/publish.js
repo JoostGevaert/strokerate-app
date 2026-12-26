@@ -4,14 +4,14 @@
 // the link.
 //
 // Nobody has an account. The Worker answers with the outing's id and a delete
-// token; this browser keeps both (IndexedDB, dash/files.js), keyed by the outing's
+// token; this browser keeps both (IndexedDB, js/files.js), keyed by the outing's
 // key (its recording id, or "file:<id>" for a .parquet opened on /dash). That is
 // what lets a page show "Published", copy the link, add an unlisted outing to
 // open data, and Unpublish, also after the outing itself was deleted here.
 // Clear the site's data and that is gone (the outing stays up).
 import { anonymizedParquetFile, movingSeconds, openDataProblems } from './anonymize.js';
 import { boatChip, boatGrid, filesBoat, lineWithBoat, rememberBoat, withBoat } from './boats.js';
-import { forgetPublished, getPublished, keepPublished, listPublished } from '../dash/files.js';
+import { forgetPublished, getPublished, keepPublished, listPublished } from './files.js';
 
 export { getPublished, listPublished };
 
@@ -149,12 +149,12 @@ export async function publishOuting({ key, files, listed, check, boat, info = {}
   await keepPublished(key, rec);
   return { ...rec, key };
 }
-// The picture link previews show (card.js), from the anonymized file just
+// The picture link previews show (link-preview.js), from the anonymized file just
 // published. Without it the share link still works, with the generic picture.
 async function putCard(out, file) {
   if (demo) return;
   try {
-    const [{ parquetOutingFiles }, { cardPng }] = await Promise.all([import('./parquet.js'), import('./card.js')]);
+    const [{ parquetOutingFiles }, { cardPng }] = await Promise.all([import('./parquet.js'), import('./link-preview.js')]);
     const files = await parquetOutingFiles(file);
     const text = async (re) => { const f = files.find((x) => re.test(x.name)); return f ? f.text() : ''; };
     let meta = {}; try { meta = JSON.parse(await text(/\.json$/)); } catch (e) {}

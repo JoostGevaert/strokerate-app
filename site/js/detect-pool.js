@@ -2,7 +2,7 @@
 // so the page doesn't freeze while they replay the outing, and several runs (the
 // detectors compared on /stroke-detector) go side by side. Each worker is sent the
 // motion data once per outing. Where workers can't start, the runs happen here instead.
-// job: detectors.js detect. Used by /dash and /stroke-detector; no page state here.
+// job: detect-strokes.js detect. Used by /dash and /stroke-detector; no page state here.
 import { timeIndex } from './outing.js';
 
 const POOL = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
@@ -24,7 +24,7 @@ function freeWorker() {
 export function detectRun(m, job, first = false) {
   return new Promise((resolve, reject) => { queue[first ? 'unshift' : 'push']({ m, job, resolve, reject }); pump(); });
 }
-// The same, reading the motion data there first (src: detectors.js loadMotion).
+// The same, reading the motion data there first (src: detect-strokes.js loadMotion).
 // Resolves to { motion, ...the run }.
 export function loadAndRun(src, job) {
   return new Promise((resolve, reject) => { queue.unshift({ src, job, resolve, reject }); pump(); });
@@ -43,9 +43,9 @@ function pump() {
     if (!w) { // on this thread, after a frame so the page can draw first
       setTimeout(async () => {
         try {
-          const { detect, loadMotion } = await import('./detectors.js');
+          const { detect, loadMotion } = await import('./detect-strokes.js');
           const motion = q.src ? await loadMotion(q.src) : q.m;
-          done(q, detect(motion, q.job), motion);
+          done(q, await detect(motion, q.job), motion);
         } catch (e) { q.reject(e); }
       }, 30);
       continue;

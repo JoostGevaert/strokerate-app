@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { anonymize, anonymityProblems, anonymizedParquetFile, openDataProblems } from '../site/js/anonymize.js';
 import { outingParquet, parquetOutingFiles } from '../site/js/parquet.js';
 import { parquetMetadata } from '../site/vendor/hyparquet/hyparquet.js';
-import { readFiles } from '../site/dash/outing.js';
+import { readFiles } from '../site/js/outing.js';
 
 const T0 = Date.parse('2026-12-16T10:00:00Z');
 const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';

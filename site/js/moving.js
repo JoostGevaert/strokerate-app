@@ -7,12 +7,12 @@
 // standstill, so its first strokes wait (at most HOLD) for the boat to get going
 // and then count, and strokes while turning are dropped. Without GPS (none yet,
 // or no fix for a while) strokes count as they come, as the split shows --:--.
-// The stroke rate (rate.js) is worked out from the strokes that count.
+// The stroke rate (stroke-rate.js) is worked out from the strokes that count.
 //
 // The app runs this live (MovingGate); /dash and the outing summary replay the
 // same thing afterwards (keepMoving), so they count the same strokes.
 import { SpeedTracker } from './speed.js';
-import { StrokeRate } from './rate.js';
+import { StrokeRate } from './stroke-rate.js';
 
 export const MIN_SPEED = 1.0; // m/s (8:20 /500m)
 export const HOLD = 5000;     // ms a stroke waits for the boat to reach MIN_SPEED
@@ -59,7 +59,7 @@ export class MovingGate {
   rate(now) { return this.rater.rate(now); }
 }
 
-// The same afterwards, for a whole run of the detector (dash/outing.js runDetector):
+// The same afterwards, for a whole run of the detector (js/outing.js runDetector):
 // run.strokes (catch times) with run.found (when each was found), and the GPS fixes
 // as recorded ({ t, lat, lon, accuracy, speed }, t on the app's clock). Returns the
 // run with only the strokes that count, and the rate the app showed at each.

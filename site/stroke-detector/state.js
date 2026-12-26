@@ -1,9 +1,9 @@
 // /stroke-detector's state and what this browser remembers. Every other module of the page builds on this one.
 import { PARAMETERS } from '../js/stroke-detector.js';
-import { stored } from '../dash/state.js';
+import { stored } from '../js/page.js';
 import { flatParams, readParameters } from './params.js';
-export { DEFAULTS as PEAK_DEFAULTS } from '../js/stroke-peak.js';
-export { $, C, store, stored } from '../dash/state.js';
+export { DEFAULTS as PEAK_DEFAULTS } from './stroke-peak.js';
+export { $, C, store, stored } from '../js/page.js';
 
 // The app's detector and its settings (PARAMETERS in js/stroke-detector.js), as sliders.
 export const APP_GROUPS = readParameters(PARAMETERS);
@@ -16,10 +16,10 @@ export const S = {
   // the open outing
   outing: null,        // { motion, gps, meta, name }
   key: null,           // its id in this browser, "example", "file:<id>", "pub:<id>", or null
-  src: null,           // where the detectors read its motion data (dash/detectors.js loadMotion)
+  src: null,           // where the detectors read its motion data (js/detect-strokes.js loadMotion)
   t0: 0, t1: 0,        // ms
   xs: null,            // motion time in s from start
-  speed: null,         // the GPS distance along the outing (dash/outing.js replaySpeed)
+  speed: null,         // the GPS distance along the outing (js/outing.js replaySpeed)
   // your version: the app's detector, tuned with the sliders, or with its code edited
   code: null, codeName: '',   // its code when edited (else the app's), and the file it came from
   groups: APP_GROUPS,         // its PARAMETERS, as sliders (params.js readParameters)

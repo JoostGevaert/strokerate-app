@@ -7,8 +7,8 @@
 // treated as untrusted. Only numbers are taken from them; nothing from them
 // is ever put into the page as HTML.
 
-import { SpeedTracker, strokeSpeed } from '../js/speed.js';
-import { StrokeRate } from '../js/rate.js';
+import { SpeedTracker, strokeSpeed } from './speed.js';
+import { StrokeRate } from './stroke-rate.js';
 
 export const MAX_ROWS = 2_000_000; // ~9 hours at 60 Hz; more than that is refused
 
@@ -118,7 +118,7 @@ function csvSpan(text) {
 }
 
 // Runs a detector over the motion data and keeps a trace of what it saw.
-// Works with the catch detector (stroke-detector.js), the peak detector (stroke-peak.js) and the old one.
+// Works with the catch detector (stroke-detector.js), the peak detector (stroke-peak.js) and the first one (test/fixtures/stroke-v0.js).
 export function runDetector(Detector, m, options = {}, { linear = true, oldMinPeak = 0.35 } = {}) {
   const d = new Detector(options);
   const n = m.n;

@@ -1,7 +1,7 @@
 // The download menu: the outing as .parquet (full or anonymized), or per stroke and per 500 m as CSV.
 import { download } from '../js/recorder.js';
 import { split } from '../js/format.js';
-import { outingStats, toCsv } from './outing.js';
+import { outingStats, toCsv } from '../js/outing.js';
 import { outingFileName } from '../js/names.js';
 import { status, tick, toast } from './open.js';
 import { $, S } from './state.js';

@@ -3,9 +3,9 @@
 // .parquet, or a published outing by its link. They come from the same IndexedDB as
 // /dash, since both pages are on the same site. The address says what is open
 // (?outing=<id>, ?file=<id>, ?example, ?pub=<id>, as on /dash, plus ?t=<s> for the playhead).
-import { fileId, getFile, keepOpened } from '../dash/files.js';
-import { csvOutingReader, parseMeta, replaySpeed } from '../dash/outing.js';
-import { EXAMPLE_LINE, EXAMPLE_URL, addressKey, exampleThere, keptLine, keptTitle, outingsHere, recLine } from '../dash/outing-list.js';
+import { fileId, getFile, keepOpened } from '../js/files.js';
+import { csvOutingReader, parseMeta, replaySpeed } from '../js/outing.js';
+import { EXAMPLE_LINE, EXAMPLE_URL, addressKey, exampleThere, keptLine, keptTitle, outingsHere, recLine } from '../js/outing-list.js';
 import { boatOf, boatText } from '../js/boats.js';
 import { when } from '../js/format.js';
 import { publishedSource } from '../js/publish.js';
@@ -44,7 +44,7 @@ export async function renderList(box, onPick = () => {}) {
   if (exampleOk) { head('Example'); item('Example outing', EXAMPLE_LINE, 'example', openExample); }
 }
 
-// Opening. Each source gives a reader (dash/outing.js csvOutingReader or js/parquet.js
+// Opening. Each source gives a reader (js/outing.js csvOutingReader or js/parquet.js
 // parquetOutingReader) and where the background threads read the motion data (src).
 let navSeq = 0; // a newer opening (or Back) stops a slow one
 async function openReader(reader, src, { key, query, fromAddress, t = 0, file = null }) {

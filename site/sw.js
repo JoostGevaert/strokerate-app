@@ -18,10 +18,13 @@ const NETWORK_TIMEOUT = 2500;
 const SHELL = [
   './',
   'index.html',
-  'record/',
+  'app.css',
+  'js/look.js',
+  'js/install.js',
   'js/app.js',
   'js/stroke-detector.js',
-  'js/rate.js',
+  'js/stroke-rate.js',
+  'js/moving.js',
   'js/speed.js',
   'js/format.js',
   'js/recorder.js',
@@ -35,7 +38,8 @@ const SHELL = [
   'js/summary.js',
   'js/outing-tools.js',
   'js/after-outing.js',
-  'dash/files.js',
+  'js/files.js',
+  'js/outing.js',
   'vendor/hyparquet/hyparquet.js',
   'js/help.js',
   'manifest.webmanifest',
@@ -91,6 +95,11 @@ async function receiveShare(req) {
   return Response.redirect(new URL('dash/?shared', location).href, 303);
 }
 
+// Pages that came from the cache because the network was off or slow. Their scripts and
+// stylesheets come from the cache too, at once: waiting NETWORK_TIMEOUT for each round of
+// them would keep the display black for many seconds on weak reception.
+const fromCachePages = new Set();
+
 const APP_PAGES = [new URL('./', location).pathname, new URL('index.html', location).pathname];
 const isAppPage = (req) => req.mode === 'navigate' && APP_PAGES.includes(new URL(req.url).pathname);
 
@@ -105,6 +114,12 @@ self.addEventListener('fetch', (e) => {
   // Scripts and stylesheets go with the page: a new page with last deploy's
   // dash.css showed The stroke's numbers in the old 2 x 2 grid.
   const isCode = new URL(req.url).origin === location.origin && (req.destination === 'script' || req.destination === 'style');
+  if (isCode && fromCachePages.has(e.clientId)) {
+    const network = fetchAndCache(req, true).catch(() => undefined);
+    e.waitUntil(network);
+    e.respondWith((async () => (await fromCache(req)) || (await network) || Response.error())());
+    return;
+  }
   if (req.mode === 'navigate' || isCode) {
     // The page: network first, cache after a failure or NETWORK_TIMEOUT. A slow
     // fetch carries on in the background and still refreshes the cache.
@@ -118,7 +133,8 @@ self.addEventListener('fetch', (e) => {
       // as a failure used to show the app instead of the dashboard.
       if (res && (res.ok || res.type === 'opaqueredirect')) return res;
       // Offline: this page's own cached copy. Only the app's own page falls back
-      // to the app, so /dash or /record never turn into the rowing screen.
+      // to the app, so /dash or /stroke-detector never turn into the rowing screen.
+      fromCachePages.add(e.resultingClientId || e.clientId);
       return (await fromCache(req)) || (isAppPage(req) ? await fromCache('./') : undefined) || (await network) || Response.error();
     })());
     return;

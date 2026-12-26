@@ -4,7 +4,7 @@ import { WHY, addToOpenData as addToOpen, askPublish, filesBoat, openDataCheck, 
 import { showMeta, status, toast } from './open.js';
 import { withBoat } from '../js/boats.js';
 import { $, S } from './state.js';
-import { outingStats } from './outing.js';
+import { outingStats } from '../js/outing.js';
 import { totals } from '../js/format.js';
 
 const menu = $('publish-menu'), btn = $('publish');

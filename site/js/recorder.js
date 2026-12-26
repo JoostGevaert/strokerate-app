@@ -1,8 +1,6 @@
 // Keeps every raw sample of an outing on the phone (IndexedDB), and exports an
-// outing as one .parquet file (or a zip of CSV files). Shares its database with the /record page, so outings
-// from either show up in both.
+// outing as one .parquet file.
 
-import { zip } from './zip.js';
 
 const DB_NAME = 'strokerate-recorder';
 const FLUSH_MS = 2000;
@@ -282,26 +280,6 @@ async function chunkFiles(outing, chunks) {
 }
 
 export const outingStamp = (outing) => outing.id.replace(/:/g, '-').replace(/\..*$/, '');
-
-// Saves one outing as a single tidy GeoParquet file (see parquet.js) to the
-// phone's Downloads. The Parquet writer loads only when this runs. Returns the
-// file name.
-export async function saveOuting(outing) {
-  const { outingParquetFile } = await import('./parquet.js');
-  const file = await outingParquetFile(await outingFiles(outing));
-  download([file]);
-  return file.name;
-}
-
-// The same outing as a compressed .zip of motion.csv, gps.csv and
-// outing.json, for spreadsheets and text editors.
-export async function saveOutingZip(outing) {
-  const files = await outingFiles(outing);
-  const blob = await zip(files);
-  const name = `strokerate-${outingStamp(outing)}.zip`;
-  download([new File([blob], name, { type: 'application/zip' })]);
-  return name;
-}
 
 export function download(files) {
   files.forEach((file, i) => setTimeout(() => {

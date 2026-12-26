@@ -1,0 +1,155 @@
+// The picture a link preview shows for a published outing (WhatsApp, Signal,
+// Slack…): 1200×630, the track's shape and the outing's summary numbers.
+// Drawn in the browser when an outing is published, from the anonymized track
+// (only its shape is drawn, so where it was rowed doesn't matter), and stored
+// next to the outing by the publish Worker, which serves the share page.
+import { duration, split } from './format.js';
+import { BOATS, boatText } from './boats.js';
+import { palettePng, quantize, rampPalette } from './png.js';
+
+export const CARD_W = 1200, CARD_H = 630;
+const YELLOW = '#eaff00', WHITE = '#f3ece5', DIM = '#8f9a3a', GREY = '#7d7d72';
+const NUM = '"Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
+const UI = '"Barlow", system-ui, sans-serif';
+
+// gps: CSV text with lat, lon -> [{ x, y }] in metres from the first fix.
+export function trackPoints(gps) {
+  const lines = (gps || '').trim().split('\n');
+  const h = (lines[0] || '').split(','), li = h.indexOf('lat'), lo = h.indexOf('lon');
+  if (li < 0 || lo < 0) return [];
+  const raw = [];
+  for (const line of lines.slice(1)) {
+    const r = line.split(','), lat = parseFloat(r[li]), lon = parseFloat(r[lo]);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) raw.push([lat, lon]);
+  }
+  if (!raw.length) return [];
+  const k = Math.cos((raw[0][0] * Math.PI) / 180), M = 111320;
+  return raw.map(([lat, lon]) => ({ x: (lon - raw[0][1]) * k * M, y: (lat - raw[0][0]) * M }));
+}
+
+// Fewer points for drawing: one every `step` metres.
+function thin(pts, step) {
+  const out = [];
+  for (const p of pts) {
+    const q = out[out.length - 1];
+    if (!q || Math.hypot(p.x - q.x, p.y - q.y) >= step) out.push(p);
+  }
+  return out;
+}
+
+// The six numbers, formatted. s: outing.summary; sec/distance fall back to the outing's own.
+export function cardNumbers({ summary: s = {}, distance_m, sec } = {}) {
+  const dist = Number.isFinite(s.distance_m) ? s.distance_m : distance_m;
+  const dur = Number.isFinite(s.duration_s) ? s.duration_s : sec;
+  const sp = Number.isFinite(s.split_s_per_500m) ? s.split_s_per_500m : dist > 0 && dur > 0 ? dur / (dist / 500) : NaN;
+  const f = (x, fn) => (Number.isFinite(x) ? fn(x) : '–');
+  return {
+    distance: f(dist, (m) => (m / 1000).toFixed(m < 10000 ? 2 : 1)), distanceUnit: 'km',
+    time: f(dur, (x) => duration(x).value), timeUnit: Number.isFinite(dur) ? duration(dur).unit : '',
+    split: f(sp, (x) => split(x).replace(/\.\d$/, '')), splitUnit: '/500m',
+    rate: f(s.rate_spm, (x) => x.toFixed(1)), rateUnit: 'spm',
+    strokes: f(s.strokes, (x) => x.toLocaleString('en-US')),
+    perStroke: f(s.m_per_stroke, (x) => x.toFixed(1)), perStrokeUnit: 'm',
+  };
+}
+
+// The strokerate.app mark: a scull with crossed oars (site/icons/icon.svg, simplified).
+function logo(ctx, x, y, size) {
+  const s = size / 100;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(s, s);
+  ctx.strokeStyle = YELLOW; ctx.fillStyle = YELLOW; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(50, 50, 3.2, 46, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 3.4;
+  for (const d of [1, -1]) {
+    ctx.beginPath(); ctx.moveTo(50 - d * 30, 88); ctx.lineTo(50 + d * 36, 14); ctx.stroke();
+    ctx.save(); ctx.translate(50 + d * 38, 12); ctx.rotate(d * 0.66); ctx.fillRect(-4.5, -9, 9, 18); ctx.restore();
+  }
+  ctx.restore();
+}
+
+function brand(ctx, x, y, size) {
+  logo(ctx, x, y - size * 0.82, size);
+  ctx.font = `600 ${size * 0.8}px ${NUM}`; ctx.fillStyle = YELLOW; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('strokerate.app', x + size * 1.05, y - size * 0.1);
+}
+
+// Draws the track, glowing, to fit the box.
+function drawTrack(ctx, pts, box, width) {
+  if (pts.length < 2) return;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sc = Math.min(box.w / Math.max(1, x1 - x0), box.h / Math.max(1, y1 - y0));
+  const ox = box.x + (box.w - (x1 - x0) * sc) / 2, oy = box.y + (box.h - (y1 - y0) * sc) / 2;
+  const P = (p) => [ox + (p.x - x0) * sc, oy + (y1 - p.y) * sc];
+  const line = thin(pts, Math.max(1, 1.5 / sc));
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = width;
+  ctx.shadowColor = YELLOW; ctx.shadowBlur = 18; ctx.strokeStyle = YELLOW;
+  ctx.beginPath(); line.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...P(p))); ctx.stroke();
+  ctx.shadowBlur = 0;
+  // start: a ring
+  const [sx, sy] = P(line[0]);
+  ctx.lineWidth = width * 0.7; ctx.strokeStyle = WHITE; ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(sx, sy, width * 1.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+// A number with a small unit after it, and a label above.
+function stat(ctx, x, y, { label, value, unit }) {
+  const size = 92;
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `500 26px ${UI}`; ctx.fillStyle = GREY;
+  ctx.fillText(label, x, y - size * 0.82);
+  ctx.font = `600 ${size}px ${NUM}`; ctx.fillStyle = YELLOW;
+  ctx.fillText(value, x, y);
+  if (unit) {
+    const w = ctx.measureText(value).width;
+    ctx.font = `500 ${size * 0.34}px ${UI}`; ctx.fillStyle = DIM;
+    ctx.fillText(unit, x + w + 8, y);
+  }
+}
+
+// The boat above the numbers: a small "Boat" label, then "1x Skiff" (or just the code).
+function drawBoat(ctx, code) {
+  const text = boatText(code);
+  if (!text) return;
+  const name = code === 'other' ? '' : BOATS.find((x) => x[0] === code)?.[1];
+  const t = name ? `${text} ${name}` : text;
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `500 26px ${UI}`; ctx.fillStyle = GREY; ctx.fillText('Boat', 600, 58);
+  let size = 64; // smaller for a long name
+  do ctx.font = `600 ${size}px ${NUM}`; while (ctx.measureText(t).width > 540 && --size > 20);
+  ctx.fillStyle = YELLOW; ctx.fillText(t, 600, 114);
+}
+
+// Draws the card on a 1200×630 canvas (HTMLCanvasElement or OffscreenCanvas): the logo
+// and the track on the left, the boat and six numbers on the right.
+// outing: { gps (CSV text), summary, distance_m, sec, boat }.
+export function drawCard(canvas, outing) {
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CARD_W, CARD_H);
+  drawTrack(ctx, trackPoints(outing.gps), { x: 60, y: 170, w: 470, h: 400 }, 7);
+  brand(ctx, 60, 104, 52);
+  drawBoat(ctx, outing.boat);
+  const n = cardNumbers(outing), cols = [600, 880], rows = [262, 412, 562];
+  [
+    { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time, unit: n.timeUnit },
+    { label: 'Avg split', value: n.split, unit: n.splitUnit }, { label: 'Avg stroke rate', value: n.rate, unit: n.rateUnit },
+    { label: 'Strokes', value: n.strokes }, { label: 'Per stroke', value: n.perStroke, unit: n.perStrokeUnit },
+  ].forEach((s, i) => stat(ctx, cols[i % 2], rows[Math.floor(i / 2)], s));
+}
+
+// The colors a card can hold: shades from black to each color it draws with.
+export const CARD_PALETTE = rampPalette([YELLOW, WHITE, DIM, GREY], 12);
+
+// The card as a PNG Blob, once the fonts it uses have loaded: a palette PNG of
+// ~20 KB rather than the canvas's own ~100 KB (png.js), so link previews load
+// in time on a phone with poor signal.
+export async function cardPng(outing) {
+  try { await Promise.all([`600 96px ${NUM}`, `500 26px ${UI}`].map((f) => document.fonts.load(f))); } catch (e) {}
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(CARD_W, CARD_H) : Object.assign(document.createElement('canvas'), { width: CARD_W, height: CARD_H });
+  drawCard(c, outing);
+  const { data } = c.getContext('2d').getImageData(0, 0, CARD_W, CARD_H);
+  return new Blob([await palettePng(CARD_W, CARD_H, quantize(data, CARD_PALETTE), CARD_PALETTE)], { type: 'image/png' });
+}

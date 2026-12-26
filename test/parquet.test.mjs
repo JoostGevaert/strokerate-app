@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tidyRows, outingParquet, outingParquetFile, parquetOutingFiles, MATCH_MS } from '../site/js/parquet.js';
-import { readFiles } from '../site/dash/outing.js';
+import { readFiles } from '../site/js/outing.js';
 
 const T0 = Date.parse('2026-12-16T10:00:00Z');
 const MOTION_HEAD = 't_ms,interval_ms,ax,ay,az,gx,gy,gz,rot_alpha,rot_beta,rot_gamma';
@@ -133,7 +133,7 @@ test('a .parquet on a server is read with range requests, only the parts asked f
 });
 
 test('a recording in this browser reads GPS first too, with its span from the first and last line', async () => {
-  const { csvOutingReader } = await import('../site/dash/outing.js');
+  const { csvOutingReader } = await import('../site/js/outing.js');
   const r = await csvOutingReader([{ name: 'a-motion.csv', text: async () => motion(100) }, { name: 'a-gps.csv', text: async () => GPS_HEAD + '\n' + fix(T0 + 500) + '\n' }, { name: 'a-outing.json', text: async () => '{"strokes":4}' }]);
   assert.equal(r.meta.strokes, 4);
   assert.deepEqual(r.span, { t0: T0, t1: +(T0 + 99 * 16.7).toFixed(1) });

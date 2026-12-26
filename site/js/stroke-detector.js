@@ -14,10 +14,10 @@
 //    the direction only flips on a strong majority.
 // 4. A dip followed within MAX_DRIVE by a push at least MIN_STROKE higher is
 //    one stroke, counted at the catch (the smoothed dip less CATCH_DELAY).
-// The rate is worked out from the strokes by StrokeRate (rate.js).
+// The rate is worked out from the strokes by StrokeRate (stroke-rate.js).
 
 // Saved with each outing's summary. Bump it with every change to how strokes
-// are found or counted, or how the rate is averaged (this file, rate.js or
+// are found or counted, or how the rate is averaged (this file, stroke-rate.js or
 // moving.js); test/summary.test.mjs fails until you do.
 export const STROKE_DETECTOR = '1.2';
 
@@ -63,7 +63,7 @@ Object.freeze(PARAMETERS);
 export const parameterValues = (groups) => Object.fromEntries(Object.values(groups).flatMap((g) => Object.entries(g).map(([k, p]) => [k, typeof p === 'number' ? p : p.value])));
 const VALUES = Object.freeze(parameterValues(PARAMETERS));
 
-import { StrokeRate } from './rate.js';
+import { StrokeRate } from './stroke-rate.js';
 
 const ema = (prev, x, dt, tau) => prev + (x - prev) * (dt / (tau + dt));
 
@@ -258,7 +258,7 @@ export class StrokeDetector {
     this.axis = v;
   }
 
-  // Strokes per minute, or null (rate.js). Fed the smoothed dips, which are
+  // Strokes per minute, or null (stroke-rate.js). Fed the smoothed dips, which are
   // steadier than the catch times.
   rate(now) { return this.rater.rate(now); }
 }
