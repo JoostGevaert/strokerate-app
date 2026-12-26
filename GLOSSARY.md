@@ -27,7 +27,7 @@ The moment the blades leave the water at the end of the **Drive**.
 _Avoid_: cadence, rate on its own
 
 **Split**:
-Time to cover 500 m at the current speed, written m:ss.s /500m.
+Time to cover 500 m at the current speed, written m:ss.s /500m. Shown from an **Outing**'s first **Stroke**.
 _Avoid_: pace
 
 **Avg split**:

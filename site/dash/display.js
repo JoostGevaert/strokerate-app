@@ -55,7 +55,7 @@ export function renderDisplay() {
   if (S.appReady) {
     appWin().postMessage({
       type: 'strokerate-replay', elapsed: S.at / 1000, rate: rateAt(S.run, t), speed: v,
-      avg: (() => { const r = rowingTime(S.speed, S.t0, t); return r.dist >= 10 ? r.sec * 500 / r.dist : null; })(),
+      avg: (() => { if (!count && S.run.strokes.length) return null; const r = rowingTime(S.speed, S.t0, t); return r.dist >= 10 ? r.sec * 500 / r.dist : null; })(),
       dist: S.speed.dist[k], strokes: count, catch: S.play && count === S.lastCount + 1, boat: S.outing?.meta?.boat,
     }, '*');
   }

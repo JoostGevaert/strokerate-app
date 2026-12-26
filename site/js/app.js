@@ -2,7 +2,7 @@
 // stops on a one-second hold. During an outing every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { StrokeDetector } from './stroke-detector.js';
-import { SpeedTracker, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
+import { SpeedTracker, splitSeconds, avgSplitSeconds } from './speed.js';
 import { MovingGate } from './moving.js';
 import { clock, split, when, totals, distance, count } from './format.js';
 import { howToAllow } from './help.js';
@@ -50,9 +50,9 @@ $('toast').addEventListener('click', (e) => {
 function onMotion(e) {
   const t = ORIGIN + e.timeStamp;
   const a = e.acceleration || {}, g = e.accelerationIncludingGravity || {}, r = e.rotationRate || {};
-  gotMotion = true;
   recorder.motion([num(t, 1), num(e.interval, 2), num(a.x, 4), num(a.y, 4), num(a.z, 4), num(g.x, 4), num(g.y, 4), num(g.z, 4), num(r.alpha, 3), num(r.beta, 3), num(r.gamma, 3)].join(','));
   if (g.x === null || g.x === undefined) return;
+  gotMotion = true;
   const s = { t, ax: g.x, ay: g.y, az: g.z };
   if (a.x !== null && a.x !== undefined) Object.assign(s, { lx: a.x, ly: a.y, lz: a.z });
   // the first strokes of an outing can arrive together; they count once the boat moves (moving.js)
@@ -83,7 +83,7 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  show({ elapsed: (t - startedAt) / 1000, rate: gate.rate(t), speed: strokeSpeed(tracker, gate.rater.times, t, gate.rater.maxGap), dist: tracker.distance, avg: avgSplitSeconds(tracker.rowSec, tracker.rowDist) });
+  show({ elapsed: (t - startedAt) / 1000, rate: gate.rate(t), dist: tracker.distance, ...gate.shown(t, gotMotion) });
 }
 
 // Each number is as wide as the tile allows (see .val in app.css). --w is its
