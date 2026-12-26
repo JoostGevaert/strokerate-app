@@ -36,7 +36,7 @@ export const SHARE = 'https://share.strokerate.app';
 export const shareLink = (id) => (API === 'https://publish.strokerate.app'
   ? SHARE + '/' + encodeURIComponent(id)
   : new URL('../dash/?pub=' + encodeURIComponent(id), import.meta.url).href);
-export const publishedText = (p) => (p ? (p.listed ? 'Published as open data' : 'Shared by link') : '');
+export const publishedText = (p) => (p ? (p.listed ? 'Published as open data' : 'Shared with an unlisted link') : '');
 // Why open data matters, said wherever people choose to publish.
 export const WHY = 'Helps make stroke detection more accurate';
 // The line under an outing that is in open data: what it gives back.
@@ -130,7 +130,7 @@ export async function openDataCheck(files) {
   return openDataProblems({ distance_m: m.distance_m, sec: (Date.parse(m.endedAt) - Date.parse(m.startedAt)) / 1000, moving_s, strokes: m.strokes });
 }
 export { filesBoat };
-export const openDataText = (bad) => 'This outing can\'t be published as open data: ' + bad.join(', ') + '. Share by link still works.';
+export const openDataText = (bad) => 'This outing can\'t be published as open data: ' + bad.join(', ') + '. An unlisted share link still works.';
 
 // Publishes the outing's files (motion.csv, gps.csv, outing.json). key: where the
 // record is kept; info: { startedAt, line } for the list once the outing is gone.
@@ -233,7 +233,7 @@ function dialog() {
 }
 export function askPublish(listed, { boat = null } = {}) {
   const d = dialog(), go = d.querySelector('.pub-go');
-  d.querySelector('h2').textContent = listed ? 'Publish as open data' : 'Share by link';
+  d.querySelector('h2').textContent = listed ? 'Publish as open data' : 'Get unlisted share link';
   d.querySelector('.pub-why').textContent = listed
     ? 'Thank you! Your outing helps make stroke detection more accurate.'
     : '';

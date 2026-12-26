@@ -27,7 +27,7 @@ export function renderTotals() {
     [(st.dist / 1000).toFixed(2), 'km', 'km'],
     [clock(st.sec), 'time', 'time'],
     [split(st.split), 'avg split /500m', '/500m'],
-    [S.run && Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg rate spm', 'spm'],
+    [S.run && Number.isFinite(st.rate) ? st.rate.toFixed(1) : '–', 'avg spm', 'spm'],
     [S.run ? st.strokes.toLocaleString('en') : '–', 'strokes', 'strokes'],
     [S.run && Number.isFinite(st.mPerStroke) ? st.mPerStroke.toFixed(1) : '–', 'avg m/stroke', 'm/stroke'],
   ];
