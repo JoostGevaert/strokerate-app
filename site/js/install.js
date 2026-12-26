@@ -35,15 +35,14 @@
   // The browsers' own button names, so a chip reads exactly like the button on a phone set
   // to that language; the rest of the steps stays English. iOS words from Apple's iPhone
   // User Guide ("Add a website icon to your Home Screen"), Chrome's from Google's "Use web
-  // apps" help (Android). Apple's guide skips iOS 26's "View More": Dutch from SeniorWeb,
-  // German from iosapps.de; French and Spanish unconfirmed, so those get the chevron alone.
-  // English is the fallback.
+  // apps" help (Android). Apple's guide skips iOS 26's "View More", so that one comes
+  // from guides written for each language. English is the fallback.
   const WORDS = {
     en: { share: 'Share', viewMore: 'View More', addHome: 'Add to Home Screen', add: 'Add', safari: 'Open in Safari', chromeInstall: 'Install and create shortcut', androidHome: 'Add to Home screen' },
     nl: { share: 'Deel', viewMore: 'Toon meer', addHome: 'Zet op beginscherm', add: 'Voeg toe', safari: 'Open in Safari', chromeInstall: 'Installeren en snelkoppeling maken', androidHome: 'Toevoegen aan startscherm' },
     de: { share: 'Teilen', viewMore: 'Mehr anzeigen', addHome: 'Zu Home-Bildschirm hinzufügen', add: 'Hinzufügen', safari: 'In Safari öffnen', chromeInstall: 'Installieren und Verknüpfung erstellen', androidHome: 'Zum Startbildschirm hinzufügen' },
-    fr: { share: 'Partager', addHome: 'Sur l’écran d’accueil', add: 'Ajouter', safari: 'Ouvrir dans Safari', chromeInstall: 'Installer et créer un raccourci', androidHome: 'Ajouter à l’écran d’accueil' },
-    es: { share: 'Compartir', addHome: 'Añadir a pantalla de inicio', add: 'Añadir', safari: 'Abrir en Safari', chromeInstall: 'Instalar y crear acceso directo', androidHome: 'Añadir a pantalla de inicio' },
+    fr: { share: 'Partager', viewMore: 'En voir plus', addHome: 'Sur l’écran d’accueil', add: 'Ajouter', safari: 'Ouvrir dans Safari', chromeInstall: 'Installer et créer un raccourci', androidHome: 'Ajouter à l’écran d’accueil' },
+    es: { share: 'Compartir', viewMore: 'Ver más', addHome: 'Añadir a pantalla de inicio', add: 'Añadir', safari: 'Abrir en Safari', chromeInstall: 'Instalar y crear acceso directo', androidHome: 'Añadir a pantalla de inicio' },
   };
   const lang = (navigator.languages?.[0] || navigator.language || 'en').slice(0, 2).toLowerCase();
   const W = WORDS[lang] || WORDS.en;
