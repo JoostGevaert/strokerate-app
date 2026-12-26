@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeedTracker, LiveSpeed, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
+import { SpeedTracker, LiveSpeed, SLOWEST, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
 import { split, clock } from '../site/js/format.js';
 import { replaySpeed } from '../site/js/outing.js';
+import { MIN_SPEED } from '../site/js/moving.js';
 
 const at = (m) => ({ lat: 52 + m / 111195, lon: 4.9 });  // m metres north
 
@@ -139,4 +140,13 @@ test('/dash replays the split as the app shows it', () => {
   const r = replaySpeed(track(30, () => 3), 0, 30000, 1000, [10000, 12500]);
   assert.ok(Number.isNaN(r.speed[9]));
   assert.equal(r.speed[10], 3);
+});
+
+test('no live split below the speed from which strokes count, also without motion data', () => {
+  assert.equal(SLOWEST, MIN_SPEED);
+  const at0 = (v, motion) => { const tr = new SpeedTracker(); for (const f of track(10, () => v)) tr.push(f); return new LiveSpeed(tr).at(motion ? [9000] : [], 10000, 6000, motion); };
+  assert.equal(at0(0.9, true), null);
+  assert.equal(at0(1.25, true), 1.25);
+  assert.equal(at0(0.9, false), null);
+  assert.equal(at0(1.25, false), 1.25);
 });

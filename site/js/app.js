@@ -2,7 +2,7 @@
 // stops on a one-second hold. During an outing every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { StrokeDetector } from './stroke-detector.js';
-import { SpeedTracker, LiveSpeed, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
+import { SpeedTracker, LiveSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { MovingGate } from './moving.js';
 import { clock, split, when, totals, distance, count } from './format.js';
 import { howToAllow } from './help.js';
@@ -84,8 +84,7 @@ function onGpsErr(err) {
 function render() {
   const t = now();
   const { times, maxGap } = gate.rater;
-  // without motion data no stroke can count, so the splits come from GPS alone
-  const speed = gotMotion ? live.at(times, t, maxGap) : strokeSpeed(tracker, times, t, maxGap);
+  const speed = live.at(times, t, maxGap, gotMotion);
   const avg = strokes || !gotMotion ? avgSplitSeconds(tracker.rowSec, tracker.rowDist) : null;
   show({ elapsed: (t - startedAt) / 1000, rate: gate.rate(t), speed, dist: tracker.distance, avg });
 }
