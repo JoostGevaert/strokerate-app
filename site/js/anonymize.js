@@ -21,7 +21,7 @@ import { outingFileName } from './names.js';
 
 export const ANON_ID = 'anonymized';
 
-// The bar for open data (listed outings; Share by link has none). Kept low at
+// The bar for open data (listed outings; unlisted share links have none). Kept low at
 // first (joost, 2026-12-18): enough to keep out taps on the jetty and car rides.
 export const OPEN_DATA = { minM: 500, minSec: 180, minStrokes: 20, maxMps: 8 }; // an eight's world best is ~6.3 m/s; current and wind add a bit
 // info: { distance_m, sec, moving_s, strokes, boat }. Returns what is wrong, for people.
@@ -30,7 +30,7 @@ export const OPEN_DATA = { minM: 500, minSec: 180, minStrokes: 20, maxMps: 8 }; 
 export function openDataProblems(info = {}) {
   const { distance_m: m, sec, moving_s: mv, strokes } = info;
   const bad = [];
-  if ('boat' in info && !BOAT_CODES.includes(info.boat)) bad.push('no boat type');
+  if ('boat' in info && !BOAT_CODES.includes(info.boat)) bad.push('no boat class');
   if (!(m >= OPEN_DATA.minM)) bad.push(Number.isFinite(m) ? 'shorter than 500 m' : 'no GPS distance');
   if (!(sec >= OPEN_DATA.minSec)) bad.push('shorter than 3 minutes');
   if (Number.isFinite(strokes) && strokes < OPEN_DATA.minStrokes) bad.push('fewer than 20 strokes');

@@ -90,7 +90,7 @@ export function outingTools({ toast, cls = 'btn icon' }) {
       e.stopPropagation();
       if (!rec) return pop(b, [
         ['Publish as open data', [lib.WHY, 'Anonymized, public and listed in the open data catalog'], () => publishIt(true)],
-        ['Share by link', 'Anonymized and public, but only for people with the link', () => publishIt(false)],
+        ['Get unlisted share link', 'Anonymized and public, but only for people with the link', () => publishIt(false)],
       ]);
       let sure = false;
       const items = () => [lib.publishedText(rec), ...(rec.listed ? [{ thanks: 'Thank you: this outing helps tune stroke detection.' }] : []),

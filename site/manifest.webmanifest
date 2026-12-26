@@ -1,6 +1,6 @@
 {
   "name": "strokerate.app",
-  "short_name": "Stroke rate",
+  "short_name": "strokerate.app",
   "description": "Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.",
   "start_url": "./",
   "scope": "./",
@@ -29,5 +29,23 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "dash/?share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "outing",
+          "accept": [
+            ".parquet",
+            "application/vnd.apache.parquet",
+            "application/x-parquet",
+            "application/octet-stream"
+          ]
+        }
+      ]
+    }
+  }
 }

@@ -117,7 +117,7 @@ test('two publishes at the same moment both end up in collection.json', async ()
   assert.deepEqual((await listed(e)).sort(), outs.map((o) => o.id).sort());
 });
 
-test('open data refuses outings below the bar and the same outing twice; Share by link takes them', async () => {
+test('open data refuses outings below the bar and the same outing twice; an unlisted share link takes them', async () => {
   const e = env();
   const short = outingParquet(anonymize({ motion, gps, meta: { ...meta, distance_m: 120 } }));
   const r = await handle(req('POST', '/outings?listed=1', short), e);
@@ -130,7 +130,7 @@ test('open data refuses outings below the bar and the same outing twice; Share b
   const noBoat = outingParquet(anonymize({ motion, gps, meta: { ...meta, boat: undefined } }));
   const nb = await handle(req('POST', '/outings?listed=1', noBoat), e);
   assert.equal(nb.status, 422);
-  assert.match((await nb.json()).error, /no boat type/);
+  assert.match((await nb.json()).error, /no boat class/);
   const un = await (await handle(req('POST', '/outings?listed=0', anon()), e)).json();
   assert.equal((await handle(req('POST', '/outings/' + un.id + '/list', null, { Authorization: 'Bearer ' + un.token }), e)).status, 409);
 });

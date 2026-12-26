@@ -1,46 +1,90 @@
-# strokerate-app
+# strokerate.app
+
 Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.
 
-## The app
+Open **[strokerate.app](https://strokerate.app)** on your phone and install it from the banner (or the browser menu). Mount the phone firmly in the boat at any angle, pick your boat and tap Start. Hold the button for a second to stop.
 
-`site/` is the app, served at https://strokerate.app. Mount the phone firmly in the boat at any angle and tap Start: stroke rate comes from the accelerometer, split, average split and distance from GPS. Hold the button for a second to stop. Every outing keeps all raw sensor samples on the phone; save one as a single `.parquet` file from the settings panel.
+## Features
 
-- `site/js/stroke-detector.js`: the app's stroke detection. Smooths out hull vibration, finds the boat's fore-aft axis, decides which way is forward from the stroke's timing, and counts a stroke at each catch (the boat's sharp braking dip) that is followed by a drive. Ignores the phone being handled.
-- `site/js/rate.js`: stroke rate from the stroke times: the average over the last 3 strokes, starting afresh after a pause of more than 6 s.
-- `site/js/stroke-peak.js`: the earlier detector (one peak per stroke, catch or drive), kept for comparison in /dash.
-- `site/js/speed.js`: GPS speed averaged over 5 s, distance, and the 5 s dropout rule.
-- `site/js/recorder.js`: raw samples to IndexedDB, export as one `.parquet` (or a zip of CSV files).
-- `site/js/app.js`: wires them to the display.
-- `site/mockup/`: the early design mock-up with simulated numbers (no longer linked from the app).
-- `site/record/`: a bare raw-data recorder.
-- `site/dash/`: outing dashboard (strokerate.app/dash). Drop an outing `.parquet` from the app's Save button, or open one recorded in the same browser. It shows the GPS track, rate and split, the stroke, and a replay of the app's display, all with the stroke detector the app uses on the water (`site/js/stroke-detector.js`, its own settings). uPlot and MapLibre GL JS are vendored in `site/dash/vendor/` (MIT and BSD-3). The map uses OpenFreeMap vector tiles (no account or key).
-- `site/stroke-detector/`: stroke detector workbench (strokerate.app/stroke-detector). The same outings as the dashboard (same browser storage), or a dropped `.parquet`. Compares the detectors (at the catch as in the app, at the peak from PR 12, the old one) against an offline reference rate, with the fore-aft and raw acceleration, and sliders that try other settings live. Settings there change only that page: a better detector reaches the app and the dashboard by pull request. `/dash` links to it at the playhead (`?outing=…&t=<s>`).
-- `site/js/parquet.js`: one outing as a single tidy GeoParquet file. hyparquet-writer and the hyparquet reader (MIT) are vendored as one plain ES module in `site/vendor/hyparquet/`, rebuilt with `tools/vendor-hyparquet.sh`.
+- **Stroke rate** from the phone's accelerometer, at any mounting angle, counted at each catch. Strokes count only while the boat moves.
+- **Split, average split and distance** from GPS.
+- **Works offline** on the water, with the screen kept on and display colors readable in sunlight.
+- **Data stays on your phone** with all raw sensor samples. Download an outing as a single `.parquet` file.
+- **Share an outing** with an unlisted link, anonymized, with a preview picture of the track and numbers in chat apps.
+- **Help improve stroke detection** by publishing your outings as open data: anonymized, under CC BY 4.0, for anyone to test stroke detectors on.
+- **Dashboard** at [strokerate.app/dash](https://strokerate.app/dash): look back on an outing with its track on a map, stroke rate and split over time, each stroke from catch through drive and release to recovery, tables per stroke and per 500 m, and a replay of what the app showed on the water.
+- **Stroke detector workbench** at [strokerate.app/stroke-detector](https://strokerate.app/stroke-detector): compare stroke detectors and tune their settings on any outing.
 
-### Outing Parquet file
+## Outing file format
 
-`strokerate-<start>.parquet` holds a whole outing in one table: one row per motion sample, in time order (`time`, UTC). The GPS columns (`gps_time`, `gps_fix_time`, `lat`, `lon`, `accuracy_m`, `altitude_m`, `altitude_accuracy_m`, `speed_mps`, `heading_deg`, `geometry`) are filled on the sample where a fix arrived and empty on the rest; a fix with no motion sample within 100 ms gets a row of its own. `geometry` is a point (lon/lat, WGS 84) with both the native Parquet GEOMETRY type and GeoParquet 1.1 `geo` metadata, so DuckDB, QGIS/GDAL and GeoPandas read it as geometry. Outing info (start, end, phone, strokes, distance) is in the file's key-value metadata under `strokerate`:
+An outing `.parquet` (for example `2026-12-16T10-18_1x_11.9km_1h11m_2m59split_outing.parquet`) holds the whole outing in one table: one row per motion sample, in time order (`time`, UTC). The GPS columns (`gps_time`, `gps_fix_time`, `lat`, `lon`, `accuracy_m`, `altitude_m`, `altitude_accuracy_m`, `speed_mps`, `heading_deg`, `geometry`) are filled on the sample where a fix arrived and empty on the rest. A fix with no motion sample within 100 ms gets a row of its own. `geometry` is a point (lon/lat, WGS 84) with both the native Parquet GEOMETRY type and GeoParquet 1.1 `geo` metadata, so DuckDB, QGIS/GDAL and GeoPandas read it as geometry. Outing info (start, end, phone, boat, summary) is in the file's key-value metadata under `strokerate`:
 
 ```sql
-select * from 'strokerate-2026-12-16T10-00-00.parquet' where geometry is not null;  -- the GPS track
-select decode(value)::json from parquet_kv_metadata('strokerate-2026-12-16T10-00-00.parquet') where decode(key) = 'strokerate';
+select * from 'outing.parquet' where geometry is not null;  -- the GPS track
+select decode(value)::json from parquet_kv_metadata('outing.parquet') where decode(key) = 'strokerate';
 ```
 
-### Publishing outings (open data)
+## Sharing and publishing outings
 
-/dash's Publish button (cloud icon) puts an anonymized copy of an outing in a public bucket, `https://data.strokerate.app`, under CC BY 4.0 (credit "strokerate.app contributors"). *Publish as open data* adds it to the bucket's [Portolan](https://github.com/portolan-sdi/portolan-spec) catalog (STAC 1.1), `https://data.strokerate.app/catalog.json`; *Share by link* leaves it unlisted, for anyone with its `strokerate.app/dash/?pub=<id>` link. The browser that published it can copy the link, publish it as open data too, or Unpublish. The same anonymized file is in the Download menu as *Anonymized .parquet*.
+Publishing puts an anonymized copy of an outing in a public bucket, `https://data.strokerate.app`, under CC BY 4.0 (credit "strokerate.app contributors"). *Publish as open data* adds it to the bucket's [Portolan](https://github.com/portolan-sdi/portolan-spec) catalog (STAC 1.1), `https://data.strokerate.app/catalog.json`. *Get unlisted share link* leaves it out of the catalog, for anyone with its link. The browser that published it can copy the link, publish it as open data too, or unpublish it. The same anonymized file is in /dash's Download menu.
 
-`site/js/anonymize.js` does the anonymizing before anything leaves the phone: the track moves to start at 0° N 0° E ([Null Island](https://en.wikipedia.org/wiki/Null_Island)) with its shape and length kept, times start at 1970-01-01 00:00 UTC (the [Unix epoch](https://en.wikipedia.org/wiki/Unix_time)), altitude is dropped and the session info keeps only start, end, strokes, distance and Android/iOS. The motion data stays as recorded. The publish service in `worker/` (a Cloudflare Worker, see `worker/README.md`) checks that again from the file's column statistics, then stores it.
+Anonymizing happens before anything leaves the phone: the track moves to start at 0° N 0° E ([Null Island](https://en.wikipedia.org/wiki/Null_Island)) with its shape and length kept, times start at 1970-01-01 00:00 UTC (the [Unix epoch](https://en.wikipedia.org/wiki/Unix_time)), altitude is dropped, and the phone is reduced to Android or iOS. The motion data stays as recorded. The publish service checks that again from the file's column statistics, then stores it.
 
 ```sql
 select unnest(links, recursive := true) from read_json('https://data.strokerate.app/outings/collection.json');  -- the listed outings (rel = 'item')
 select * from 'https://data.strokerate.app/outings/<id>/<id>.parquet' limit 10;                                  -- one outing
 ```
 
-Run the tests with `node --test test/*.mjs`. `test/stroke-real.test.mjs` and `test/stroke-detector.test.mjs` check stroke detection on excerpts of a real outing (`test/fixtures/`). To see how the detector does on an outing you saved, run `node tools/replay.mjs strokerate-<start>.parquet > strokes.csv`: one row per stroke with the rate the display would show.
+## Repo structure
 
-Pushes to `main` that touch `site/` deploy it via `.github/workflows/pages.yml`. Installed copies update themselves: the service worker (`site/sw.js`) loads the page and its scripts from the network whenever the phone is online, and falls back to its cached copy when offline. Nothing needs bumping for a release.
+```
+strokerate-app/
+├── site/                       # the app, served at strokerate.app (GitHub Pages)
+│   ├── index.html              # the app: display, settings panel, outing list, install banner
+│   ├── sw.js                   # service worker: network first, cached copy offline
+│   ├── manifest.webmanifest    # install name, icons, share target for .parquet files
+│   ├── js/
+│   │   ├── app.js              # wires the sensors to the display
+│   │   ├── stroke-detector.js  # finds each stroke at the catch (the stroke detector used on the water)
+│   │   ├── rate.js             # stroke rate from the stroke times (average of the last 3)
+│   │   ├── moving.js           # strokes count only while GPS says the boat moves
+│   │   ├── speed.js            # split, speed and distance from GPS
+│   │   ├── recorder.js         # keeps every raw sample on the phone (IndexedDB)
+│   │   ├── parquet.js          # an outing as one GeoParquet file
+│   │   ├── anonymize.js        # anonymizing, and the bar for open data
+│   │   ├── publish.js          # publishing, shared by the app and /dash
+│   │   ├── boats.js            # boat classes and the boat picker
+│   │   ├── summary.js          # an outing's summary numbers
+│   │   └── card.js             # the link preview picture of a published outing
+│   ├── dash/                   # the dashboard (strokerate.app/dash)
+│   │   └── vendor/             # uPlot (MIT) and MapLibre GL JS (BSD-3); map tiles from OpenFreeMap
+│   ├── stroke-detector/        # the stroke detector workbench (strokerate.app/stroke-detector)
+│   ├── vendor/hyparquet/       # Parquet reader and writer (MIT), built by tools/vendor-hyparquet.sh
+│   ├── public/                 # the example outing
+│   ├── record/                 # a bare raw-data recorder
+│   └── mockup/                 # the early design mock-up (not linked)
+├── worker/                     # publish service (Cloudflare Worker, R2 bucket), see worker/README.md
+├── test/                       # node --test, with excerpts of real outings in fixtures/
+├── tools/                      # replay an outing, make the example, vendor libraries
+├── docs/agents/                # rules for coding agents, reached from AGENTS.md
+├── .github/workflows/          # tests, Pages deploy, Worker deploy
+├── AGENTS.md                   # entry point for coding agents
+└── GLOSSARY.md                 # the project's words
+```
 
-## Working with Claude Code
+## Development
 
-`.claude/settings.json` enables [Matt Pocock's skills](https://github.com/mattpocock/skills) plugin (`mattpocock-skills` from the official Claude plugin marketplace). Claude Code offers to install it when you trust this folder. Run `/setup-matt-pocock-skills` once to tell it which issue tracker and labels to use.
+The site is plain static HTML with ES modules and plain CSS: no build step and no npm dependencies. Serve `site/` with any static server.
+
+- Run the tests with `node --test test/*.mjs`. The stroke tests use excerpts of real outings in `test/fixtures/`.
+- `node tools/replay.mjs <outing>.parquet > strokes.csv` shows how the stroke detector does on a saved outing: one row per stroke, with the stroke rate the display would show.
+- Pushes to `main` that touch `site/` deploy it. Installed copies update themselves: the service worker loads the page from the network whenever the phone is online, so nothing needs bumping for a release.
+- The Worker deploys from `main` too (`.github/workflows/worker.yml`).
+
+## Working with agents
+
+`AGENTS.md` is the entry point for coding agents (Claude Code reads it too) and points to the rules in `docs/agents/` and the words in `GLOSSARY.md`. `.claude/settings.json` enables [Matt Pocock's skills](https://github.com/mattpocock/skills) (`mattpocock-skills` from the official Claude plugin marketplace). Issues are tracked in GitHub Issues.
+
+## License
+
+Code: [Apache 2.0](LICENSE). Published outings: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

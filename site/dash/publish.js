@@ -22,7 +22,7 @@ export async function showPublish() {
 }
 function mark() {
   btn.classList.toggle('on', Boolean(pub));
-  const t = pub ? (pub.listed ? 'Published as open data' : 'Shared by link') : 'Publish this outing';
+  const t = pub ? (pub.listed ? 'Published as open data' : 'Shared with an unlisted link') : 'Publish this outing';
   btn.title = t; btn.setAttribute('aria-label', t);
 }
 
@@ -46,10 +46,10 @@ function fillMenu() {
   if (!pub) {
     armed = false;
     item('Publish as open data', [WHY, 'Anonymized, public and listed in the open data catalog'], () => { setPublishMenu(false); confirmPublish(true); });
-    item('Share by link', 'Anonymized and public, but only for people with the link', () => { setPublishMenu(false); confirmPublish(false); });
+    item('Get unlisted share link', 'Anonymized and public, but only for people with the link', () => { setPublishMenu(false); confirmPublish(false); });
     return;
   }
-  const h = document.createElement('h3'); h.textContent = pub.listed ? 'Published as open data' : 'Shared by link'; menu.append(h);
+  const h = document.createElement('h3'); h.textContent = pub.listed ? 'Published as open data' : 'Shared with an unlisted link'; menu.append(h);
   if (pub.listed) { const p = document.createElement('p'); p.className = 'thanks'; p.textContent = 'Thank you: this outing helps tune stroke detection.'; menu.append(p); }
   item('Copy link', 'Opens this outing on strokerate.app/dash', () => { setPublishMenu(false); copy(shareLink(pub.id), 'Link copied'); });
   if (!pub.listed) item('Also publish as open data', [WHY, 'Lists it in the open data catalog too'], () => { setPublishMenu(false); addToOpenData(); });

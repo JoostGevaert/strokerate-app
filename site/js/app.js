@@ -300,7 +300,6 @@ async function renderOutings() {
   const gone = pubs.filter((p) => !ids.has(p.key) && !p.key.startsWith('file:')).sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
   tools.closePop();
   const ul = $('outings'); ul.textContent = '';
-  $('no-outings').hidden = list.length + gone.length > 0;
   const item = (title, line, status) => {
     const li = document.createElement('li');
     const head = document.createElement('div');
