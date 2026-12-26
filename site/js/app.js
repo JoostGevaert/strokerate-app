@@ -2,7 +2,7 @@
 // stops on a one-second hold. During an outing every raw sample is recorded,
 // strokes are detected from the accelerometer and speed comes from GPS.
 import { StrokeDetector } from './stroke-detector.js';
-import { SpeedTracker, splitSeconds, avgSplitSeconds } from './speed.js';
+import { SpeedTracker, LiveSpeed, strokeSpeed, splitSeconds, avgSplitSeconds } from './speed.js';
 import { MovingGate } from './moving.js';
 import { clock, split, when, totals, distance, count } from './format.js';
 import { howToAllow } from './help.js';
@@ -18,7 +18,7 @@ const now = () => ORIGIN + performance.now();
 const HOLD_MS = 1000;
 
 const recorder = new Recorder((e) => toast('Could not save data: ' + e.message + '. Is the phone full?'));
-let detector = null, tracker = null, gate = null, startedAt = null, watchId = null, wake = null, ticker = null;
+let detector = null, tracker = null, live = null, gate = null, startedAt = null, watchId = null, wake = null, ticker = null;
 let strokes = 0, gotMotion = false;
 
 function toast(text, ms = 7000) {
@@ -83,7 +83,11 @@ function onGpsErr(err) {
 
 function render() {
   const t = now();
-  show({ elapsed: (t - startedAt) / 1000, rate: gate.rate(t), dist: tracker.distance, ...gate.shown(t, gotMotion) });
+  const { times, maxGap } = gate.rater;
+  // without motion data no stroke can count, so the splits come from GPS alone
+  const speed = gotMotion ? live.at(times, t, maxGap) : strokeSpeed(tracker, times, t, maxGap);
+  const avg = strokes || !gotMotion ? avgSplitSeconds(tracker.rowSec, tracker.rowDist) : null;
+  show({ elapsed: (t - startedAt) / 1000, rate: gate.rate(t), speed, dist: tracker.distance, avg });
 }
 
 // Each number is as wide as the tile allows (see .val in app.css). --w is its
@@ -164,6 +168,7 @@ async function start() {
   }
   detector = new StrokeDetector();
   tracker = new SpeedTracker(); tracker.counting = true;
+  live = new LiveSpeed(tracker);
   gate = new MovingGate(tracker, { maxGap: detector.p.MAX_GAP, strokes: detector.p.RATE_STROKES });
   strokes = 0; gotMotion = false;
   setStrokes(0);

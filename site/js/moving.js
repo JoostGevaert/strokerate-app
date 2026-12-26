@@ -11,7 +11,7 @@
 //
 // The app runs this live (MovingGate); /dash and the outing summary replay the
 // same thing afterwards (keepMoving), so they count the same strokes.
-import { SpeedTracker, strokeSpeed, avgSplitSeconds } from './speed.js';
+import { SpeedTracker } from './speed.js';
 import { StrokeRate } from './stroke-rate.js';
 
 export const MIN_SPEED = 1.0; // m/s (8:20 /500m)
@@ -57,16 +57,6 @@ export class MovingGate {
   }
 
   rate(now) { return this.rater.rate(now); }
-
-  // The speed (m/s) and average split (s) to show at now: null until the first stroke
-  // counts. While a phone lies still its first GPS fixes can jump around, which looks
-  // like 1 to 2 m/s. motion: false when the phone gives no motion data; no stroke can
-  // count then, so GPS alone decides.
-  shown(now, motion = true) {
-    if (motion && !this.count) return { speed: null, avg: null };
-    const { tracker, rater } = this;
-    return { speed: strokeSpeed(tracker, rater.times, now, rater.maxGap), avg: avgSplitSeconds(tracker.rowSec, tracker.rowDist) };
-  }
 }
 
 // The same afterwards, for a whole run of the detector (js/outing.js runDetector):

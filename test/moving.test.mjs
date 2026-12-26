@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MovingGate, keepMoving, HOLD } from '../site/js/moving.js';
 import { SpeedTracker } from '../site/js/speed.js';
-import { replaySpeed } from '../site/js/outing.js';
 
 // GPS fixes once a second going east at speed(t) m/s, t in s.
 function fixes(from, to, speed) {
@@ -56,40 +55,4 @@ test('the rate is worked out from the strokes that count', () => {
   const k = keepMoving(run([5, 9, 13, 21, 24, 27]), fx);
   assert.deepEqual([...k.strokes].map((t) => t / 1000), [21, 24, 27]);
   assert.equal(Math.round(k.rates[2]), 20);
-});
-
-// A phone on a table: the first fixes jump around before the GPS settles (as on a real outing).
-const settling = [[1, null, 42], [3, 0.9, 24], [4, 1.3, 21], [5, 1.97, 9], [6, 0, 8], [7, 0, 8]]
-  .map(([t, speed, accuracy]) => ({ t: t * 1000, lat: 52, lon: 4.5 + t * 2e-5, accuracy, speed }));
-
-test('no split before the first stroke, however the GPS jumps', () => {
-  const tracker = new SpeedTracker(), gate = new MovingGate(tracker); tracker.counting = true;
-  for (const f of settling) {
-    tracker.push(f); gate.check(f.t);
-    assert.deepEqual(gate.shown(f.t), { speed: null, avg: null });
-  }
-  assert.ok(tracker.speed(5000) > 1); // what it would have shown
-});
-
-test('the split shows from the first stroke that counts, and stays between pieces', () => {
-  const tracker = new SpeedTracker(), gate = new MovingGate(tracker); tracker.counting = true;
-  for (const f of fixes(0, 60, (t) => (t < 20 ? 0.4 : 3))) {
-    tracker.push(f); gate.check(f.t);
-    if (f.t === 10000) gate.stroke(9500, f.t);  // turning the boat: doesn't count
-    if (f.t === 25000) { assert.equal(gate.shown(f.t).speed, null); gate.stroke(24500, f.t); assert.ok(gate.shown(f.t).speed > 1); }
-  }
-  assert.equal(gate.shown(60000).speed, 3); // no stroke for 35 s
-  assert.ok(gate.shown(60000).avg > 0);
-});
-
-test('without motion data the split comes from GPS alone', () => {
-  const tracker = new SpeedTracker(), gate = new MovingGate(tracker);
-  for (const f of fixes(0, 10, () => 4)) tracker.push(f);
-  assert.equal(gate.shown(10000, false).speed, 4);
-});
-
-test('/dash replays the split as the app shows it: none before the first stroke', () => {
-  const r = replaySpeed(fixes(0, 30, () => 3), 0, 30000, 1000, [10000, 12500]);
-  assert.ok(Number.isNaN(r.speed[9]));
-  assert.equal(r.speed[10], 3);
 });

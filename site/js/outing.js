@@ -7,7 +7,7 @@
 // treated as untrusted. Only numbers are taken from them; nothing from them
 // is ever put into the page as HTML.
 
-import { SpeedTracker, strokeSpeed } from './speed.js';
+import { SpeedTracker, LiveSpeed, strokeSpeed } from './speed.js';
 import { StrokeRate } from './stroke-rate.js';
 
 export const MAX_ROWS = 2_000_000; // ~9 hours at 60 Hz; more than that is refused
@@ -177,20 +177,19 @@ export function runDetector(Detector, m, options = {}, { linear = true, oldMinPe
 
 // The app's speed, split and distance, replayed every stepMs.
 // catches: stroke times (ms, ascending); the speed then follows the strokes as
-// the app's does (strokeSpeed), and is unknown before the first one (MovingGate.shown).
-// Without them it is the plain time average.
+// the app's does (LiveSpeed). Without them it is the plain time average.
 // rate: { maxGap (s), strokes }, the detector's own MAX_GAP and RATE_STROKES.
 export function replaySpeed(fixes, t0, t1, stepMs = 250, catches = [], rate = {}) {
   const n = Math.max(1, Math.ceil((t1 - t0) / stepMs) + 1);
   const speed = new Float32Array(n), dist = new Float32Array(n), rowSec = new Float32Array(n), rowDist = new Float32Array(n);
   const tr = new SpeedTracker(); tr.counting = true;
-  const rater = new StrokeRate(rate);
+  const rater = new StrokeRate(rate), live = new LiveSpeed(tr);
   let j = 0, c = 0;
   for (let i = 0; i < n; i++) {
     const t = t0 + i * stepMs;
     while (j < fixes.length && fixes[j].t <= t) tr.push(fixes[j++]);
     while (c < catches.length && catches[c] <= t) rater.stroke(catches[c++]);
-    const v = catches.length && !c ? null : strokeSpeed(tr, rater.times, t, rater.maxGap);
+    const v = catches.length ? live.at(rater.times, t, rater.maxGap) : strokeSpeed(tr, rater.times, t, rater.maxGap);
     speed[i] = v === null ? NaN : v;
     dist[i] = tr.distance; rowSec[i] = tr.rowSec; rowDist[i] = tr.rowDist;
   }

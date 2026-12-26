@@ -17,6 +17,7 @@
 export const WINDOW = 10000;
 export const STALE = 5000;
 export const MOVING = 1.5;
+const SLOWEST = 500 / 600; // m/s; a split of 10:00 or slower shows as -:--.- (format.js split)
 const KEEP = 30000;      // ms of fixes kept: must cover RATE_STROKES strokes at MAX_GAP apart (3 × 6 s = 18 s today)
 const MAX_ACCURACY = 25;  // m; worse fixes are ignored for distance and speed
 
@@ -83,6 +84,21 @@ export function strokeSpeed(tracker, catches, now, maxGap = 6000) {
     if (v !== null || tracker.speed(now) === null) return v;
   }
   return tracker.speed(now);
+}
+
+// The speed to show live, called at every refresh. Once the split has gone to
+// -:--.- (at Start, at rest, no GPS) it only comes back when you row: with a counted
+// stroke in the last maxGap ms. A phone lying still can report 1 to 2 m/s while its GPS settles.
+export class LiveSpeed {
+  constructor(tracker) { this.tracker = tracker; this.on = false; }
+
+  // catches, now, maxGap: as strokeSpeed. Returns m/s, or null to show -:--.-.
+  at(catches, now, maxGap = 6000) {
+    const v = strokeSpeed(this.tracker, catches, now, maxGap);
+    const rowing = catches.length > 0 && now - catches[catches.length - 1] <= maxGap;
+    this.on = v !== null && v > SLOWEST && (this.on || rowing);
+    return this.on ? v : null;
+  }
 }
 
 // 500 m split in seconds, or null when not moving.
