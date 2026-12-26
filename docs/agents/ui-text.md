@@ -4,7 +4,7 @@ Rules for any words the user sees: the app, /dash, /stroke-detector, file names,
 
 ## Glossary terms stay in English
 
-Every term in `GLOSSARY.md` stays English, with its units (spm, /500m) and short forms on screen (Rate).
+Every term in `GLOSSARY.md` stays English, with its units (spm, /500m) and its short form on screen (avg spm).
 
 Mark them with `translate="no"` so browser auto-translate (Chrome, Google Translate) leaves them alone. Put it on the smallest container that holds them: the on-water display (`#screen`), the layout and boat pickers, outing lists and summaries, the outing views on /dash and /stroke-detector, and chips that copy another app's button names (the iPhone install steps quote Safari's own wording). Menus, help text and messages stay translatable. Set it from JS with `el.translate = false`.
 
