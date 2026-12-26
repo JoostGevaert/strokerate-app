@@ -23,6 +23,9 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .gutter { display: none; }
+/* No page zoom on touch screens: pinch and double-tap are off, scrolling still works.
+   The map (touch-action: none) and the plots (pan-y) keep their own pinch zoom. */
+html { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 var(--ui); }
 a { color: var(--fg); }
 button, select, input { font: inherit; color: inherit; }
