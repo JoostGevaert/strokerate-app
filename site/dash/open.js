@@ -347,7 +347,7 @@ async function renderHome() {
   };
   for (const x0 of rec) {
     const x = { ...x0, boat: boatOf(x0.id, x0.boat) };
-    row(when(new Date(x.startedAt)), chipLine(x.id, x, recRest(x), pubOf.has(x.id)), () => openDevice(x), [converting.has(x.id) ? CONVERTING : '', thanksText(pubOf.get(x.id))].filter(Boolean).join(' · '),
+    row(when(new Date(x.startedAt)), chipLine(x.id, x, recRest(x), pubOf.has(x.id)), () => openDevice(x), [converting.has(x.id) ? CONVERTING : x.convert_error ? 'Could not convert to .parquet: ' + x.convert_error : '', thanksText(pubOf.get(x.id))].filter(Boolean).join(' · '),
       icons({ key: x.id, files: () => outingFiles(x), info: { startedAt: x.startedAt, line: recLine(x) }, remove: () => deleteOuting(x.id) }));
   }
   for (const x0 of kept) {

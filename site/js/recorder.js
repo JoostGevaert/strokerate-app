@@ -167,11 +167,27 @@ export function compactOuting(outing) {
   return (HAS_WORKER && inWorker({ outing })) || compactHere(outing);
 }
 // One conversion per outing at a time in this page (the lists and View can ask together).
-const running = new Map();
+// An outing that could not be converted is tried once per page, never in a loop:
+// the lists redraw when a conversion ends, and asked again each time.
+const running = new Map(), failed = new Set();
 export function compactHere(outing) {
   if (!outing || !outing.endedAt) return Promise.resolve(false);
-  if (!running.has(outing.id)) running.set(outing.id, convert(outing).finally(() => running.delete(outing.id)));
+  if (failed.has(outing.id)) return Promise.resolve(false);
+  if (!running.has(outing.id)) running.set(outing.id, convert(outing).catch(async (e) => {
+    failed.add(outing.id);
+    await noteFailure(outing.id, e).catch(() => {});
+    throw e;
+  }).finally(() => running.delete(outing.id)));
   return running.get(outing.id);
+}
+// Kept on the outing, so the background doesn't try again on every visit; a new
+// CONVERT version (a fix) tries again. The outing still opens from its pieces.
+const CONVERT = 2;
+async function noteFailure(id, e) {
+  const d = await db();
+  const tx = d.transaction('outings', 'readwrite'), store = tx.objectStore('outings');
+  store.get(id).onsuccess = (ev) => { const x = ev.target.result; if (x) store.put({ ...x, convert_failed: CONVERT, convert_error: String((e && e.message) || e).slice(0, 300) }); };
+  await done(tx);
 }
 // How many chunks an outing has: 1 once converted, more while it is in pieces.
 const chunkCount = async (d, id) => req(d.transaction('chunks').objectStore('chunks').index('outing').count(IDBKeyRange.only(id)));
@@ -198,23 +214,35 @@ async function swapIn(d, outing, range, keys, chunks) {
   // Check before the pieces go: the .parquet reads back with every motion sample
   // and GPS fix. If not, or if saving fails (storage full, app closed), the
   // pieces stay: the swap below is one transaction, all or nothing.
-  const lines = async (f) => { const t = await f.text(); let n = 0; for (let i = t.indexOf('\n'); i >= 0; i = t.indexOf('\n', i + 1)) if (i + 1 < t.length && t[i + 1] !== '\n') n++; return n; };
+  // "Every" as the pieces read: the same samples and fixes the CSV reader finds in them.
   const { parquetOutingReader, blobBuffer } = await import('./parquet.js');
+  const { parseMotion, parseGps } = await import('./outing.js');
   const back = await parquetOutingReader(blobBuffer(file));
   const [m, g] = await Promise.all([back.motion(), back.gps()]);
-  const [mWant, gWant] = await Promise.all([lines(files[0]), lines(files[1])]);
-  if (m.n !== mWant || g.length !== gWant) throw new Error(`the converted outing did not read back whole (${m.n}/${mWant} samples, ${g.length}/${gWant} fixes)`);
+  const pm = parseMotion(await files[0].text());
+  let mWant = 0; for (let i = 0; i < pm.n; i++) if (Number.isFinite(pm.gx[i]) || Number.isFinite(pm.lx[i])) mWant++;
+  let gWant = 0; try { gWant = parseGps(await files[1].text()).length; } catch (e) {} // no GPS at all: fine
+  if (m.n < mWant || g.length < gWant) throw new Error(`the converted outing did not read back whole (${m.n}/${mWant} samples, ${g.length}/${gWant} fixes)`);
+  // stored as plain bytes, not a Blob: Safari has refused Blobs in IndexedDB in some versions
+  const bytes = await file.arrayBuffer();
   const tx = d.transaction('chunks', 'readwrite'), store = tx.objectStore('chunks');
   let swapped = false;
   store.index('outing').getAllKeys(range).onsuccess = (e) => {
     const now = e.target.result;
     if (now.length !== keys.length || now.some((k, i) => k !== keys[i])) return; // changed meanwhile: leave it
     for (const k of keys) store.delete(k);
-    store.add({ outing: outing.id, kind: 'parquet', blob: file });
+    store.add({ outing: outing.id, kind: 'parquet', name: file.name, bytes });
     swapped = true;
   };
   await done(tx);
+  if (swapped && outing.convert_failed) await clearFailure(outing.id).catch(() => {});
   return swapped;
+}
+async function clearFailure(id) {
+  const d = await db();
+  const tx = d.transaction('outings', 'readwrite'), store = tx.objectStore('outings');
+  store.get(id).onsuccess = (ev) => { const x = ev.target.result; if (x) { const { convert_failed, convert_error, ...rest } = x; store.put(rest); } };
+  await done(tx);
 }
 // Converts every ended outing that still has its recording pieces (in the
 // background, from the outing lists). Returns whether any changed.
@@ -230,17 +258,20 @@ async function compactAll() {
   const d = await db();
   let any = false;
   for (const x of await listOutings()) {
-    if (!x.endedAt) continue;
-    if ((await chunkCount(d, x.id)) > 1 && await compactHere(x)) any = true;
+    if (!x.endedAt || x.convert_failed === CONVERT) continue;
+    try { if ((await chunkCount(d, x.id)) > 1 && await compactHere(x)) any = true; }
+    catch (e) { console.warn('Could not convert outing', x.id, e); }
   }
   return any;
 }
 // The outing's .parquet once it has been converted (a File, read from disk only
 // in the parts asked for), else null.
+// The File of a 'parquet' chunk (bytes since the Safari fix, a Blob before).
+const parquetOf = (c) => c.blob || new File([c.bytes], c.name || 'outing.parquet', { type: 'application/vnd.apache.parquet' });
 export async function outingParquet(outing) {
   const d = await db();
   const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(outing.id)));
-  return chunks.length === 1 && chunks[0].kind === 'parquet' ? chunks[0].blob : null;
+  return chunks.length === 1 && chunks[0].kind === 'parquet' ? parquetOf(chunks[0]) : null;
 }
 
 export async function deleteOuting(id) {
@@ -260,7 +291,7 @@ export async function outingFiles(outing) {
   const d = await db();
   const chunks = await req(d.transaction('chunks').objectStore('chunks').index('outing').getAll(IDBKeyRange.only(outing.id)));
   const pq = chunks.find((c) => c.kind === 'parquet');
-  if (pq) return (await import('./parquet.js')).parquetOutingFiles(pq.blob);
+  if (pq) return (await import('./parquet.js')).parquetOutingFiles(parquetOf(pq));
   return chunkFiles(outing, chunks);
 }
 async function chunkFiles(outing, chunks) {
