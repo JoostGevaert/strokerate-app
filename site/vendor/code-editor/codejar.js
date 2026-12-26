@@ -1,4 +1,4 @@
-// CodeJar 5.0.0 (MIT, (c) Anton Medvedev), from npm. Do not edit by hand: tools/vendor-editor.sh.
+// CodeJar 5.0.0 (MIT, (c) Anton Medvedev), from npm. Do not edit by hand: tools/vendor-code-editor.sh.
 // src/codejar.ts
 function CodeJar(editor, highlight, opt = {}) {
 	const options = {

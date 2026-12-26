@@ -63,7 +63,7 @@ strokerate-app/
 │       ├── hyparquet/          # Parquet reader and writer (MIT), built by tools/vendor-hyparquet.sh
 │       ├── uplot/              # plots on /dash and /stroke-detector (MIT)
 │       ├── maplibre/           # the map on /dash (MapLibre GL JS, BSD-3)
-│       └── editor/             # CodeJar and Prism (MIT): the code editor on /stroke-detector, by tools/vendor-editor.sh
+│       └── code-editor/        # CodeJar and Prism (MIT): the code editor on /stroke-detector, by tools/vendor-code-editor.sh
 ├── worker/                     # publish service (Cloudflare Worker, R2 bucket), see worker/README.md
 ├── test/                       # node --test, with excerpts of real outings in fixtures/
 ├── tools/                      # replay an outing, make the example, vendor libraries

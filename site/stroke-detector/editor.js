@@ -1,7 +1,7 @@
 // Your version's code: an editor holding a copy of the app's detector to change, a
 // .js file to load into it, and moving slider values between the sliders and the code.
-import { CodeJar } from '../vendor/editor/codejar.js';
-import Prism from '../vendor/editor/prism.js';
+import { CodeJar } from '../vendor/code-editor/codejar.js';
+import Prism from '../vendor/code-editor/prism.js';
 import { flatParams, formatParameters, parsePasted, putIntoCode } from './params.js';
 import { retune, whenGroups } from './run.js';
 import { renderSummary } from './plots.js';
