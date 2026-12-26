@@ -188,7 +188,7 @@ const LAYOUTS = {
     const cols = [600, 880], rows = [262, 412, 562];
     const s = [
       { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time, unit: n.timeUnit },
-      { label: 'Avg split', value: n.split, unit: n.splitUnit }, { label: 'Avg rate', value: n.rate, unit: n.rateUnit },
+      { label: 'Avg split', value: n.split, unit: n.splitUnit }, { label: 'Avg spm', value: n.rate },
       { label: 'Strokes', value: n.strokes }, { label: 'Per stroke', value: n.perStroke, unit: n.perStrokeUnit },
     ];
     s.forEach((st, i) => stat(ctx, cols[i % 2], rows[Math.floor(i / 2)], { size: 92, ...st }));
@@ -198,7 +198,7 @@ const LAYOUTS = {
     brand(ctx, 60, 100, 48);
     if (boat) { ctx.font = `600 52px ${NUM}`; ctx.fillStyle = WHITE; ctx.textAlign = 'right'; ctx.fillText(boat, 1140, 96); ctx.textAlign = 'left'; }
     stat(ctx, 60, 360, { label: 'Avg split /500m', value: n.split, size: 200, labelSize: 30 });
-    stat(ctx, 640, 360, { label: 'Avg rate', value: n.rate, unit: n.rateUnit, size: 200, labelSize: 30 });
+    stat(ctx, 640, 360, { label: 'Avg spm', value: n.rate, size: 200, labelSize: 30 });
     ctx.fillStyle = '#1d1f0c'; ctx.fillRect(0, 440, CARD_W, 190);
     const s = [
       { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time, unit: n.timeUnit },
@@ -214,7 +214,7 @@ const LAYOUTS = {
     if (boat) { ctx.font = `600 48px ${NUM}`; ctx.fillStyle = WHITE; ctx.textAlign = 'right'; ctx.fillText(boat, 1160, 70); ctx.textAlign = 'left'; }
     const s = [
       { label: 'Distance', value: n.distance, unit: n.distanceUnit }, { label: 'Time', value: n.time, unit: n.timeUnit },
-      { label: 'Avg split', value: n.split, unit: n.splitUnit }, { label: 'Avg rate', value: n.rate, unit: n.rateUnit },
+      { label: 'Avg split', value: n.split, unit: n.splitUnit }, { label: 'Avg spm', value: n.rate },
     ];
     const xs = [40, 330, 590, 920];
     s.forEach((st, i) => stat(ctx, xs[i], 560, { size: 100, ...st }));
