@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Outing dashboard · strokerate.app</title>
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex">
@@ -150,6 +150,13 @@
   </section>
 </div>
 
+<script>
+// iOS Safari ignores user-scalable=no, so stop its page pinch here.
+// The map and the plots handle their own pinch from touch and pointer events.
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+}
+</script>
 <script type="module" src="dash.js"></script>
 </body>
 </html>
