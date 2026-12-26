@@ -85,7 +85,7 @@ export function followOverview() {
   if (t < v[0] || t > v[1]) setOvView([t - w * 0.1, t + w * 0.9], S.plots.overview.data[0].length - 1);
 }
 
-// Stroke rate and split under the timeline, by their axes: at the mouse while it is over
+// Stroke rate and split above the timeline, by their axes: at the mouse while it is over
 // the plot, else at the playhead.
 export function ovReadout() {
   const u = S.plots.overview; if (!u) return;
@@ -111,7 +111,7 @@ export function buildPlots() {
   const ov = $('overview');
   S.plots.overview = new uPlot({
     width: width(ov), height: plotHeight(ov, 'overview'),
-    legend: { show: false }, // the readout under the plot names the lines (ovReadout)
+    legend: { show: false }, // the readout above the plot names the lines (ovReadout)
     cursor: { bind: mouseOnly, drag: { x: false, y: false }, points: { size: 8 } }, // dots on the lines under the mouse
     scales: { x: { time: false, range: () => S.ovView || [0, n - 1] }, y: { range: [10, 45] }, split: { range: [90, 210], dir: -1 } },
     series: [
