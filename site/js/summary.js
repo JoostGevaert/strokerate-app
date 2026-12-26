@@ -4,7 +4,7 @@
 //   strokes, rate_spm, m_per_stroke            from the stroke detector, so
 //   stroke_detector names which one counted them (stroke-detector.js STROKE_DETECTOR).
 // Always the catch detector with its defaults, whatever /dash is tuned to.
-import { readFiles, outingStats, replaySpeed, runDetector } from '../dash/outing.js';
+import { readFiles, outingStats, replaySpeed, runDetector } from './outing.js';
 import { StrokeDetector, STROKE_DETECTOR } from './stroke-detector.js';
 import { keepMoving } from './moving.js';
 

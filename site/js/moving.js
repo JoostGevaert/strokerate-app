@@ -59,7 +59,7 @@ export class MovingGate {
   rate(now) { return this.rater.rate(now); }
 }
 
-// The same afterwards, for a whole run of the detector (dash/outing.js runDetector):
+// The same afterwards, for a whole run of the detector (js/outing.js runDetector):
 // run.strokes (catch times) with run.found (when each was found), and the GPS fixes
 // as recorded ({ t, lat, lon, accuracy, speed }, t on the app's clock). Returns the
 // run with only the strokes that count, and the rate the app showed at each.

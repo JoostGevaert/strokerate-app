@@ -1,8 +1,8 @@
 // What every uPlot plot on /dash and /stroke-detector shares: axes on black, time ticks,
 // legend values that don't jump, mouse-only hover, sizes, the playhead line and
 // click-to-seek. No page state here: the playhead comes in as functions.
-import { clock } from '../js/format.js';
-import { C, FILL } from './state.js';
+import { clock } from './format.js';
+import { C, FILL } from './page.js';
 
 export const nulls = (a) => Array.from(a, (v) => (Number.isFinite(v) ? v : null));
 const fmtT = (s) => (s === null || s === undefined ? '' : clock(s));

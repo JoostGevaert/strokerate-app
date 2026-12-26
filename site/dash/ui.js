@@ -1,4 +1,5 @@
 // Small pieces of page UI: the menu under strokerate.app / dash and the (i) explanations.
+import { sdWhat } from '../js/page.js';
 import { $, S } from './state.js';
 
 // the menu under strokerate.app / dash: the stroke detector and the way back to the app
@@ -8,8 +9,6 @@ export function setMenu(open) {
   menu.style.minWidth = menuBtn.offsetWidth + 'px';
   if (open) { $('sd-link').href = strokeDetectorLink(); $('sd-what').textContent = sdWhat(Boolean(S.outing)); }
 }
-// what the menu says /stroke-detector is for: "this outing" only while one is open
-export const sdWhat = (open) => 'Tune stroke detection on ' + (open ? 'this outing' : 'any outing');
 // /stroke-detector with the outing that is open here, at the playhead (s)
 export function strokeDetectorLink() {
   const q = new URLSearchParams(location.search);

@@ -1,9 +1,9 @@
 // Running the detectors over the open outing: your version (again after every slider
 // change or Run), and the comparison: the app's detector as it is (Current), and an
 // reference rate, worked out afterwards, to score them against. The app's code runs in background
-// threads (dash/pool.js), side by side; edited code runs walled off (sandbox.js).
-import { matchStrokes, strokePhases } from '../dash/outing.js';
-import { detectRun, loadAndRun } from '../dash/pool.js';
+// threads (js/detect-pool.js), side by side; edited code runs walled off (sandbox.js).
+import { matchStrokes, strokePhases } from '../js/outing.js';
+import { detectRun, loadAndRun } from '../js/detect-pool.js';
 import { keepMoving } from '../js/moving.js';
 import { readParameters } from './params.js';
 import { refreshComparison, refreshTuned } from './plots.js';

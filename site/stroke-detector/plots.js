@@ -1,7 +1,7 @@
 // The plots (rate against the reference, fore-aft acceleration with the strokes and
 // thresholds, raw accelerometer) and the detectors' scores.
-import { distAt, lastAtOrBefore, rateAt, score } from '../dash/outing.js';
-import { accVal, axis, clickToSeek, hideCursorOnTouch, mouseOnly, nulls, playheadHook, plotHeight, timeVal, width, xAxis, zeroMid } from '../dash/plot-kit.js';
+import { distAt, lastAtOrBefore, rateAt, score } from '../js/outing.js';
+import { accVal, axis, clickToSeek, hideCursorOnTouch, mouseOnly, nulls, playheadHook, plotHeight, timeVal, width, xAxis, zeroMid } from '../js/plot-kit.js';
 import uPlot from '../vendor/uplot/uPlot.esm.js';
 import { follow, seek, setWin, winAround } from './playback.js';
 import { atCatch, dist } from './run.js';

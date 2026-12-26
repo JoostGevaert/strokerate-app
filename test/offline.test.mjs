@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 // SHELL list needs every module the app imports, also the ones it loads later.
 const site = new URL('../site/', import.meta.url);
 // Only needed right after publishing, which needs the network anyway.
-const ONLINE_ONLY = ['js/card.js', 'js/png.js'];
+const ONLINE_ONLY = ['js/link-preview.js', 'js/png.js'];
 
 function imports(file, seen = new Set()) {
   if (seen.has(file)) return seen;
@@ -21,8 +21,11 @@ function imports(file, seen = new Set()) {
 const list = readFileSync(new URL('sw.js', site), 'utf8').match(/const SHELL = \[([\s\S]*?)\];/)[1];
 const shell = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
-test('the offline file list has every module the app imports', () => {
-  const missing = [...imports('js/app.js')].filter((f) => !shell.includes(f) && !ONLINE_ONLY.includes(f));
+test('the offline file list has every script and stylesheet the app needs', () => {
+  const html = readFileSync(new URL('index.html', site), 'utf8');
+  const tags = [...html.matchAll(/(?:<script[^>]* src|<link rel="stylesheet" href)="(?!https:)([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(tags.includes('js/app.js') && tags.includes('app.css'));
+  const missing = [...new Set(tags.flatMap((f) => (f.endsWith('.js') ? [...imports(f)] : [f])))].filter((f) => !shell.includes(f) && !ONLINE_ONLY.includes(f));
   assert.deepEqual(missing, []);
 });
 

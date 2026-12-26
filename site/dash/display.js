@@ -1,6 +1,6 @@
 // The real app, embedded in a phone frame and fed this outing's numbers.
 import { clock } from '../js/format.js';
-import { lastAtOrBefore, rateAt, rowingTime } from './outing.js';
+import { lastAtOrBefore, rateAt, rowingTime } from '../js/outing.js';
 import { stepAt } from './detect.js';
 import { headData } from './map.js';
 import { placeClock } from './playback.js';

@@ -1,7 +1,7 @@
 // The map: MapLibre, the track colored by split or rate, the playhead and the strokes.
 import { split } from '../js/format.js';
 import { Map as MLMap, NavigationControl, AttributionControl } from '../vendor/maplibre/maplibre-gl.js';
-import { rateAt, lastAtOrBefore } from './outing.js';
+import { rateAt, lastAtOrBefore } from '../js/outing.js';
 import { stepAt } from './detect.js';
 import { renderDisplay } from './display.js';
 import { fitKey } from './layout.js';

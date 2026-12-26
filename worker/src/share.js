@@ -11,7 +11,7 @@
 //   GET  /<id>/card.png        the card picture (the generic one if it has none)
 //   POST /outings/<id>/card    header Authorization: Bearer <token>, body: a 1200×630 PNG
 //
-// The picture is drawn in the publisher's browser (site/js/card.js) from the
+// The picture is drawn in the publisher's browser (site/js/link-preview.js) from the
 // anonymized track and summary, and only checked here (size, PNG header), so
 // the Worker needs no image library and stays well inside its CPU time.
 import { duration, split } from '../../site/js/format.js';

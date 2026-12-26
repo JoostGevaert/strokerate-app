@@ -43,7 +43,7 @@ the outing's own Open Graph tags: a title like `1x · 11.9 km in 1:11:10`, the n
 as description, and a 1200×630 picture. People who open the link go straight on to
 `strokerate.app/dash/?pub=<id>` (those links keep working, with the generic card).
 
-The picture is drawn in the publisher's browser right after publishing (`site/js/card.js`,
+The picture is drawn in the publisher's browser right after publishing (`site/js/link-preview.js`,
 from the anonymized file) and sent with `POST /outings/<id>/card` and the delete token.
 The Worker only checks it is a 1200×630 PNG under 512 KB, and keeps it at `.cards/<id>.png`
 in the bucket; Unpublish deletes it. Outings without one get `strokerate.app/share.png`.

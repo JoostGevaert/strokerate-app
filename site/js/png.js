@@ -1,5 +1,5 @@
 // A small PNG encoder for pictures with few colors, such as the link preview
-// card (card.js): black with yellow, white and grey text and lines.
+// card (link-preview.js): black with yellow, white and grey text and lines.
 //
 // The browser's own canvas PNG keeps every shade the anti-aliasing and glow
 // make, in full RGBA, so a card is ~100 KB. Mapping each pixel to the nearest

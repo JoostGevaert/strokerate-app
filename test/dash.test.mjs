@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { parseMotion, parseGps, parseMeta, runDetector, replaySpeed, referenceRate, rateAt, score } from '../site/dash/outing.js';
-import { PeakDetector, DEFAULTS } from '../site/js/stroke-peak.js';
-import { StrokeDetector as OldDetector } from '../site/stroke-detector/stroke-v0.js';
+import { parseMotion, parseGps, parseMeta, runDetector, replaySpeed, referenceRate, rateAt, score } from '../site/js/outing.js';
+import { PeakDetector, DEFAULTS } from '../site/stroke-detector/stroke-peak.js';
+import { StrokeDetector as OldDetector } from './fixtures/stroke-v0.js';
 
 const csv = gunzipSync(readFileSync(new URL('./fixtures/2026-12-16-rate18.csv.gz', import.meta.url))).toString();
 
@@ -57,7 +57,7 @@ test('untrusted CSV: junk rows and columns are ignored, not trusted', () => {
 });
 
 test('rower numbers: summary and 500 m pieces', async () => {
-  const { outingStats, pieces, distAt } = await import('../site/dash/outing.js');
+  const { outingStats, pieces, distAt } = await import('../site/js/outing.js');
   // 4 m/s for 300 s, a stroke every 3 s (20 spm)
   const stepMs = 250, n = 300000 / stepMs + 1;
   const sp = { t0: 0, stepMs, speed: new Float32Array(n).fill(4), dist: Float32Array.from({ length: n }, (_, i) => i * stepMs / 1000 * 4) };
@@ -90,7 +90,7 @@ test('rower numbers: summary and 500 m pieces', async () => {
 });
 
 test('stroke cycle: catch, drive, release, recovery on real data', async () => {
-  const { strokePhases, rhythm } = await import('../site/dash/outing.js');
+  const { strokePhases, rhythm } = await import('../site/js/outing.js');
   for (const [name, lo, hi] of [['2026-12-16-rate18', 1.4, 2.2], ['2026-12-16-rate24', 1.0, 1.6]]) {
     const m = parseMotion(gunzipSync(readFileSync(new URL('./fixtures/' + name + '.csv.gz', import.meta.url))).toString());
     const run = runDetector(PeakDetector, m);
@@ -103,7 +103,7 @@ test('stroke cycle: catch, drive, release, recovery on real data', async () => {
 });
 
 test('summary CSV: numbers with a dot, unknowns empty, text quoted', async () => {
-  const { toCsv } = await import('../site/dash/outing.js');
+  const { toCsv } = await import('../site/js/outing.js');
   const out = toCsv([['n', (r) => r.n], ['rate_spm', (r) => r.rate, 1], ['note', (r) => r.note]],
     [{ n: 1, rate: 18.25, note: 'ok' }, { n: 2, rate: NaN, note: 'a, "b"' }, { n: 3, rate: null, note: null }]);
   assert.equal(out, 'n,rate_spm,note\n1,18.3,ok\n2,,"a, ""b"""\n3,,\n');

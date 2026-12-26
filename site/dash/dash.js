@@ -5,7 +5,7 @@
 // recordings when the page runs on the same site as the app.
 // This file wires the page up: event handlers and start-up, in page order. The work is in
 // state.js (shared state and settings), open.js (opening outings, the home list), save.js,
-// detect.js and pool.js (the detector run), tables.js, plots.js and plot-kit.js, map.js, playback.js,
+// detect.js and detect-pool.js (the detector run), tables.js, plots.js and plot-kit.js, map.js, playback.js,
 // display.js (the embedded app), layout.js (panel sizes and what fits) and ui.js.
 import { setWorkerUrl } from '../vendor/maplibre/maplibre-gl.js';
 import { PHONE, appWin, onAppLoad, setOrient, sizeFrame } from './display.js';

@@ -1,5 +1,5 @@
 // The playhead: seeking, playing, the acceleration plots' window around it, jumping a stroke.
-import { lastAtOrBefore } from '../dash/outing.js';
+import { lastAtOrBefore } from '../js/outing.js';
 import { clock } from '../js/format.js';
 import { $, S, store } from './state.js';
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { PeakDetector } from '../site/js/stroke-peak.js';
+import { PeakDetector } from '../site/stroke-detector/stroke-peak.js';
 
 const dir = new URL('./fixtures/', import.meta.url);
 

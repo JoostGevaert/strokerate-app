@@ -1,5 +1,5 @@
 // The playhead: seeking, playing, following it in the plots, jumping a stroke.
-import { lastAtOrBefore } from './outing.js';
+import { lastAtOrBefore } from '../js/outing.js';
 import { renderDisplay } from './display.js';
 import { followOverview, renderCycle } from './plots.js';
 import { $, KEYS, S, store } from './state.js';

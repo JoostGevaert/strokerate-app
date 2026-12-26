@@ -6,12 +6,12 @@
 // browser, the publish keys or the network (its Content Security Policy allows no
 // connections), and an endless loop doesn't freeze the page: removing the frame
 // stops it. It is handed only the motion samples, and hands back its PARAMETERS and
-// what runDetector (dash/outing.js) records of a run.
+// what runDetector (js/outing.js) records of a run.
 //
 // The code: an ES module exporting a class (StrokeDetector, the default export, or any
 // class with a push method), as site/js/stroke-detector.js. It may import ./stroke-rate.js (or ./rate.js, its old name);
 // anything else must be in the one file.
-import { runDetector } from '../dash/outing.js';
+import { runDetector } from '../js/outing.js';
 
 const LIMIT = 180000; // ms the code may take on an outing
 let frame = null, helpers = null, cancel = null;

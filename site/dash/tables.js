@@ -1,5 +1,5 @@
 // The tables: per stroke, per 500 m, raw sensor data.
-import { pieces, rhythm, outingStats, rateAt, lastAtOrBefore } from './outing.js';
+import { pieces, rhythm, outingStats, rateAt, lastAtOrBefore } from '../js/outing.js';
 import { clock, split } from '../js/format.js';
 import { splitSeconds } from '../js/speed.js';
 import { stepAt } from './detect.js';

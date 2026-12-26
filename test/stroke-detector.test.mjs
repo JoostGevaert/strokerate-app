@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { StrokeDetector } from '../site/js/stroke-detector.js';
-import { PeakDetector } from '../site/js/stroke-peak.js';
-import { parseMotion, runDetector, strokePhases, matchStrokes } from '../site/dash/outing.js';
+import { PeakDetector } from '../site/stroke-detector/stroke-peak.js';
+import { parseMotion, runDetector, strokePhases, matchStrokes } from '../site/js/outing.js';
 
 const dir = new URL('./fixtures/', import.meta.url);
 const refRate = (ref, t) => ref.rate.reduce((best, r) => (Math.abs(r[0] - t) < Math.abs(best[0] - t) ? r : best))[1];

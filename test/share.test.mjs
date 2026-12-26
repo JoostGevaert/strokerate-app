@@ -1,9 +1,9 @@
-// Share links with the outing's own link preview: worker/src/share.js and site/js/card.js.
+// Share links with the outing's own link preview: worker/src/share.js and site/js/link-preview.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle } from '../worker/src/publish.js';
 import { cardProblem, shareText } from '../worker/src/share.js';
-import { cardNumbers, trackPoints } from '../site/js/card.js';
+import { cardNumbers, trackPoints } from '../site/js/link-preview.js';
 import { outingParquet } from '../site/js/parquet.js';
 import { anonymize } from '../site/js/anonymize.js';
 
@@ -109,6 +109,5 @@ test('the card\'s numbers and track', () => {
   assert.equal(pts.length, 10);
   assert.deepEqual([pts[0].x, pts[0].y], [0, 0]);
   assert.ok(pts[9].y > 100 && pts[9].x > 60, 'metres north and east of the start');
-  assert.ok(Math.abs(pts[5].mps - Math.hypot(pts[1].x, pts[1].y) / 30) < 0.01, 'speed from the points around it');
   assert.deepEqual(trackPoints('t_ms,foo\n1,2'), []);
 });

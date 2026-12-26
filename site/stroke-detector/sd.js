@@ -4,15 +4,15 @@
 // This file wires the page up. The work is in state.js, outings.js (which outing, opening
 // it), run.js (detector runs), sandbox.js (edited code, walled off), plots.js, playback.js,
 // tuning.js (the sliders), params.js (PARAMETERS) and editor.js (the code). Plot basics and the detector runs' background threads are
-// shared with /dash (dash/plot-kit.js, dash/pool.js, dash/detectors.js).
+// shared with /dash (js/plot-kit.js, js/detect-pool.js, js/detect-strokes.js).
 import { openFile, renderList, route, showHome } from './outings.js';
 import { jumpStroke, placeClock, seek, setPlay, setWin } from './playback.js';
 import { retune } from './run.js';
 import { loadAppCode, loadFile, setupEditor } from './editor.js';
 import { $, S } from './state.js';
 import { buildParams, loadParams, saveParams } from './tuning.js';
-import { width } from '../dash/plot-kit.js';
-import { sdWhat } from '../dash/ui.js';
+import { width } from '../js/plot-kit.js';
+import { sdWhat } from '../js/page.js';
 
 // the slider panel
 $('linear').addEventListener('change', () => { S.linear = !$('linear').checked; saveParams(); retune(); });
