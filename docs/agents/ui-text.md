@@ -8,6 +8,10 @@ Every term in `GLOSSARY.md` stays English, with its units (spm, /500m) and its s
 
 Mark them with `translate="no"` so browser auto-translate (Chrome, Google Translate) leaves them alone. Put it on the smallest container that holds them: the on-water display (`#screen`), the layout and boat pickers, outing lists and summaries, the outing views on /dash and /stroke-detector, and chips that copy another app's button names (the iPhone install steps quote Safari's own wording). Menus, help text and messages stay translatable. Set it from JS with `el.translate = false`.
 
+## The one translated part
+
+The app is English. Only the install steps' chips are translated: they quote the browser's own button names (`WORDS` in `site/js/install.js`, picked from the phone's language, English otherwise). Take new wording from Apple's or Google's own help pages in that language, never from a guess.
+
 ## Words
 
 - Use the terms in `GLOSSARY.md`, in UI, code, paths and file names.

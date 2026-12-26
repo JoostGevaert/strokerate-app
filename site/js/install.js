@@ -32,25 +32,41 @@
     chev: '<path d="m6 9 6 6 6-6"/>',
     safari: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   };
+  // The browsers' own button names, so a chip reads exactly like the button on a phone set
+  // to that language; the rest of the steps stays English. iOS words from Apple's iPhone
+  // User Guide ("Add a website icon to your Home Screen"), Chrome's from Google's "Use web
+  // apps" help (Android). "View More" has no official translation: those languages get
+  // the chevron alone. English is the fallback.
+  const WORDS = {
+    en: { share: 'Share', viewMore: 'View More', addHome: 'Add to Home Screen', add: 'Add', safari: 'Open in Safari', chromeInstall: 'Install and create shortcut', androidHome: 'Add to Home screen' },
+    nl: { share: 'Deel', addHome: 'Zet op beginscherm', add: 'Voeg toe', safari: 'Open in Safari', chromeInstall: 'Installeren en snelkoppeling maken', androidHome: 'Toevoegen aan startscherm' },
+    de: { share: 'Teilen', addHome: 'Zu Home-Bildschirm hinzufügen', add: 'Hinzufügen', safari: 'In Safari öffnen', chromeInstall: 'Installieren und Verknüpfung erstellen', androidHome: 'Zum Startbildschirm hinzufügen' },
+    fr: { share: 'Partager', addHome: 'Sur l’écran d’accueil', add: 'Ajouter', safari: 'Ouvrir dans Safari', chromeInstall: 'Installer et créer un raccourci', androidHome: 'Ajouter à l’écran d’accueil' },
+    es: { share: 'Compartir', addHome: 'Añadir a pantalla de inicio', add: 'Añadir', safari: 'Abrir en Safari', chromeInstall: 'Instalar y crear acceso directo', androidHome: 'Añadir a pantalla de inicio' },
+  };
+  const lang = (navigator.languages?.[0] || navigator.language || 'en').slice(0, 2).toLowerCase();
+  const W = WORDS[lang] || WORDS.en;
+  const w = (k) => (k in W ? W[k] : WORDS.en[k]);
+  const viewMore = W === WORDS.en ? ['chev', w('viewMore')] : ['chev'];
   // Each step: text, and [icon, label] for a button drawn as it looks in the browser.
   function steps() {
     const ua = navigator.userAgent;
     const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
     if (ios && /FBAN|FBAV|Instagram|LinkedInApp|Line\/|Snapchat|TikTok|GSA\//.test(ua)) // an app's own browser can't install
-      return [['This app\'s browser can\'t install apps. Tap ', ['more'], ' and pick'], [['safari', 'Open in Safari']], ['Then tap Install again.']];
+      return [['This app\'s browser can\'t install apps. Tap ', ['more'], ' and pick'], [['safari', w('safari')]], ['Then tap Install again.']];
     if (ios && /CriOS|FxiOS|EdgiOS/.test(ua)) return [
       ['Tap ', ['share'], ' in the address bar'],
-      ['Tap ', ['chev', 'View More'], ' to see all actions'],
-      ['Select ', ['add', 'Add to Home Screen']],
-      ['Tap ', ['', 'Add'], ' at the top right'],
+      ['Tap ', viewMore, ' to see all actions'],
+      ['Select ', ['add', w('addHome')]],
+      ['Tap ', ['', w('add')], ' at the top right'],
     ];
     if (ios) return [
-      ['Tap ', ['share'], ' in the address bar, or ', ['more'], ' and then ', ['share', 'Share']],
-      ['Tap ', ['chev', 'View More'], ' to see all actions'],
-      ['Select ', ['add', 'Add to Home Screen']],
-      ['Tap ', ['', 'Add'], ' at the top right'],
+      ['Tap (', ['more'], ' and then) ', ['share', w('share')], ' in the address bar'],
+      ['Tap ', viewMore, ' to see all actions'],
+      ['Select ', ['add', w('addHome')]],
+      ['Tap ', ['', w('add')], ' at the top right'],
     ];
-    if (/Android/.test(ua)) return [['Open the browser menu ', ['menu']], ['Select ', ['add', 'Install app'], ' or ', ['add', 'Add to Home screen']]];
+    if (/Android/.test(ua)) return [['Open the browser menu ', ['menu']], ['Select ', ['add', w('chromeInstall')], ' or ', ['add', w('androidHome')]]];
     return [['Use Install in the browser menu or the address bar. Not every browser can install web apps.']];
   }
   // The steps as a list, with the buttons drawn in.
@@ -61,9 +77,9 @@
       for (const p of parts) {
         if (typeof p === 'string') { li.append(p); continue; }
         const [icon, label] = p;
-        const k = document.createElement('span'); k.className = 'chip'; k.translate = false; // Safari's own words
+        const k = document.createElement('span'); k.className = 'chip'; k.translate = false; // the browser's own words
         if (ICON[icon]) k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[icon] + '</svg>';
-        if (label) k.append(label); else k.setAttribute('aria-label', { share: 'Share', more: 'More', menu: 'Menu' }[icon] || icon);
+        if (label) k.append(label); else k.setAttribute('aria-label', { share: w('share'), more: 'More', menu: 'Menu', chev: w('viewMore') }[icon] || icon);
         li.append(k);
       }
       ol.append(li);
