@@ -61,7 +61,7 @@
       ['Tap ', ['', w('add')], ' at the top right'],
     ];
     if (ios) return [
-      ['Tap ', ['share'], ' in the address bar, or ', ['more'], ' and then ', ['share', w('share')]],
+      ['Tap (', ['more'], ' and then) ', ['share', w('share')], ' in the address bar'],
       ['Tap ', viewMore, ' to see all actions'],
       ['Select ', ['add', w('addHome')]],
       ['Tap ', ['', w('add')], ' at the top right'],
