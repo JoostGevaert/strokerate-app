@@ -4,7 +4,7 @@
 // The timeline itself keeps tap and drag for the playhead, and pinch for zoom.
 import { $, C, S } from './state.js';
 
-const EDGE = 14; // px either side of a box end that grabs the end (a finger is ~40 px wide)
+const EDGE = 16; // px either side of a box end that grabs the end (a finger is ~40 px wide)
 const strip = () => $('ov-strip');
 let line = null, lineKey = ''; // the whole outing's rate line, drawn once per size and data
 
@@ -27,9 +27,11 @@ export function drawStrip(u) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const [a, b] = S.ovView || [0, g.end], xa = g.x(a), xb = g.x(b);
   c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(g.left, 0, xa - g.left, H); c.fillRect(xb, 0, g.left + g.w - xb, H);
-  c.strokeStyle = C.fg; c.lineWidth = 1.5; c.strokeRect(xa + 0.75, 0.75, Math.max(4, xb - xa - 1.5), H - 1.5);
+  // the box, drawn at least 12 px wide (around its middle) so a tiny box still looks grabbable
+  const bw = Math.max(12, xb - xa), ba = (xa + xb) / 2 - bw / 2;
+  c.strokeStyle = C.fg; c.lineWidth = 1.5; c.strokeRect(ba + 0.75, 0.75, bw - 1.5, H - 1.5);
   // grips at the box's ends: they zoom
-  c.fillStyle = C.fg; for (const x of [xa, xb]) c.fillRect(x - 1.5, H / 2 - 7, 3, 14);
+  c.fillStyle = C.fg; for (const x of [ba, ba + bw]) c.fillRect(x - 1.5, H / 2 - H / 5, 3, H * 2 / 5);
   const xp = g.x(S.at / 1000);
   c.fillStyle = '#fff'; c.fillRect(xp - 0.75, 0, 1.5, H);
 }
@@ -53,14 +55,14 @@ function drawLine(u, g, W, H, dpr) {
 }
 
 // Which part of the strip x is on: an end of the box (zooms), the box (scrolls) or outside it.
-// The middle of the box always scrolls (at least 16 px of it, even when the box is narrower:
+// The middle of the box always scrolls (at least 24 px of it, even when the box is narrower:
 // joost found a small box could only be resized); its ends zoom, reaching out past the box.
 function partAt(x, xa, xb) {
   const inner = Math.min(EDGE, (xb - xa) / 4), mid = (xa + xb) / 2;
-  if (Math.abs(x - mid) <= Math.max((xb - xa) / 2 - inner, 8)) return 'box'; // at least 16 px to grab, for a finger
+  if (Math.abs(x - mid) <= Math.max((xb - xa) / 2 - inner, 12)) return 'box'; // at least 24 px to grab, for a finger
   const da = Math.abs(x - xa), db = Math.abs(x - xb);
-  if (da <= EDGE + 8 && x < mid) return 'from';
-  if (db <= EDGE + 8 && x > mid) return 'to';
+  if (da <= EDGE + 12 && x < mid) return 'from';
+  if (db <= EDGE + 12 && x > mid) return 'to';
   return x > xa && x < xb ? 'box' : 'out';
 }
 
