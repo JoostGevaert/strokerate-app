@@ -54,7 +54,7 @@ strokerate-app/
 │   │   ├── anonymize.js        # anonymizing, and the bar for open data
 │   │   ├── publish.js          # publishing, shared by the app and /dash
 │   │   ├── boats.js            # boat classes and the boat picker
-│   │   ├── summary.js          # an outing's summary numbers
+│   │   ├── summary.js          # an outing's summary statistics
 │   │   └── card.js             # the link preview picture of a published outing
 │   ├── dash/                   # the dashboard (strokerate.app/dash)
 │   │   └── vendor/             # uPlot (MIT) and MapLibre GL JS (BSD-3); map tiles from OpenFreeMap
