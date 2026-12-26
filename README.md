@@ -2,7 +2,7 @@
 
 Offline rowing computer for your phone: stroke rate, split and more. Free, open source, no ads.
 
-Open **https://strokerate.app** on your phone and install it from the banner (or the browser menu). Mount the phone firmly in the boat at any angle, pick your boat and tap Start. Hold the button for a second to stop.
+Open **[strokerate.app](https://strokerate.app)** on your phone and install it from the banner (or the browser menu). Mount the phone firmly in the boat at any angle, pick your boat and tap Start. Hold the button for a second to stop.
 
 ## Features
 
