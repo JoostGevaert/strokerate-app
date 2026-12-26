@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeedTracker, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
+import { SpeedTracker, LiveSpeed, SLOWEST, haversine, splitSeconds, avgSplitSeconds } from '../site/js/speed.js';
 import { split, clock } from '../site/js/format.js';
+import { replaySpeed } from '../site/js/outing.js';
+import { MIN_SPEED } from '../site/js/moving.js';
 
 const at = (m) => ({ lat: 52 + m / 111195, lon: 4.9 });  // m metres north
 
@@ -92,4 +94,59 @@ test('average split while rowing from a recorded gps.csv', async () => {
   assert.equal(split(avgSplitFromGps(await g.text())), '2:35.1', 'the same as /dash shows for it');
   assert.equal(avgSplitFromGps('t_ms,lat,lon\n'), null);
   assert.equal(avgSplitFromGps(''), null);
+});
+
+// Fixes once a second going north at speed(t) m/s, t in s; null: no fix.
+function track(to, speed) {
+  const out = []; let y = 0;
+  for (let t = 0; t <= to; t++) { const v = speed(t); if (v === null) continue; y += v; out.push({ t: t * 1000, ...at(y), accuracy: 5, speed: v }); }
+  return out;
+}
+// Whether the live split shows, per second, with strokes caught at these seconds.
+function showing(fixes, strokes, to) {
+  const tr = new SpeedTracker(), live = new LiveSpeed(tr), out = [];
+  for (let t = 0; t <= to; t++) {
+    for (const f of fixes) if (f.t === t * 1000) tr.push(f);
+    out.push(live.at(strokes.filter((s) => s <= t).slice(-4).map((s) => s * 1000), t * 1000) !== null);
+  }
+  return out;
+}
+const seconds = (shown) => shown.flatMap((on, t) => (on ? [t] : []));
+
+test('no split before the first stroke, however the GPS jumps', () => {
+  const fx = track(20, (t) => [0, 0.9, 1.3, 1.97, 1.4][t] ?? 0); // a phone on a table while its GPS settles
+  assert.deepEqual(seconds(showing(fx, [], 20)), []);
+});
+
+test('the split stays while the boat glides, and after a rest comes back with the next stroke', () => {
+  const fx = track(100, (t) => (t < 30 ? 3 : t < 50 ? 0.1 : t < 60 ? 1.5 : t < 70 ? 0.1 : 3));
+  const on = showing(fx, [5, 8, 11, 14, 17, 20, 75, 78, 81], 100);
+  assert.equal(on.indexOf(true), 5);
+  assert.ok(on.slice(5, 30).every(Boolean), 'no stroke for 10 s, still going 3 m/s');
+  assert.ok(!on.slice(45, 75).some(Boolean), 'drifting at 1.5 m/s without strokes');
+  assert.ok(on.slice(75).every(Boolean));
+});
+
+test('after GPS was lost the split comes back at once while rowing, else with the next stroke', () => {
+  const fx = track(60, (t) => (t > 20 && t < 40 ? null : 3));
+  const rowing = Array.from({ length: 20 }, (_, i) => 2 + i * 3);
+  assert.equal(showing(fx, rowing, 60)[30], false);
+  assert.equal(showing(fx, rowing, 60)[40], true);
+  const drifting = showing(fx, [2, 5, 8, 11, 14, 50, 53], 60);
+  assert.deepEqual([drifting[40], drifting[49], drifting[50]], [false, false, true]);
+});
+
+test('/dash replays the split as the app shows it', () => {
+  const r = replaySpeed(track(30, () => 3), 0, 30000, 1000, [10000, 12500]);
+  assert.ok(Number.isNaN(r.speed[9]));
+  assert.equal(r.speed[10], 3);
+});
+
+test('no live split below the speed from which strokes count, also without motion data', () => {
+  assert.equal(SLOWEST, MIN_SPEED);
+  const at0 = (v, motion) => { const tr = new SpeedTracker(); for (const f of track(10, () => v)) tr.push(f); return new LiveSpeed(tr).at(motion ? [9000] : [], 10000, 6000, motion); };
+  assert.equal(at0(0.9, true), null);
+  assert.equal(at0(1.25, true), 1.25);
+  assert.equal(at0(0.9, false), null);
+  assert.equal(at0(1.25, false), 1.25);
 });
