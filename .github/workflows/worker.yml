@@ -8,10 +8,10 @@ name: Publish Worker
 # (worker/README.md). TURNSTILE_SECRET stays on Cloudflare: deploys keep it.
 on:
   pull_request:
-    paths: ["worker/**", "site/js/**", "site/vendor/**", ".github/workflows/worker.yml"]
+    paths: ["worker/**", "site/js/**", "site/vendor/hyparquet/**", ".github/workflows/worker.yml"]
   push:
     branches: [main]
-    paths: ["worker/**", "site/js/**", "site/vendor/**", ".github/workflows/worker.yml"]
+    paths: ["worker/**", "site/js/**", "site/vendor/hyparquet/**", ".github/workflows/worker.yml"]
   workflow_dispatch:
 
 permissions:

@@ -18,10 +18,9 @@ const NETWORK_TIMEOUT = 2500;
 const SHELL = [
   './',
   'index.html',
-  'record/',
   'js/app.js',
   'js/stroke-detector.js',
-  'js/rate.js',
+  'js/stroke-rate.js',
   'js/speed.js',
   'js/format.js',
   'js/recorder.js',
@@ -118,7 +117,7 @@ self.addEventListener('fetch', (e) => {
       // as a failure used to show the app instead of the dashboard.
       if (res && (res.ok || res.type === 'opaqueredirect')) return res;
       // Offline: this page's own cached copy. Only the app's own page falls back
-      // to the app, so /dash or /record never turn into the rowing screen.
+      // to the app, so /dash or /stroke-detector never turn into the rowing screen.
       return (await fromCache(req)) || (isAppPage(req) ? await fromCache('./') : undefined) || (await network) || Response.error();
     })());
     return;

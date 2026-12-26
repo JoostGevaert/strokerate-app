@@ -9,7 +9,7 @@
 // what runDetector (dash/outing.js) records of a run.
 //
 // The code: an ES module exporting a class (StrokeDetector, the default export, or any
-// class with a push method), as site/js/stroke-detector.js. It may import ./rate.js;
+// class with a push method), as site/js/stroke-detector.js. It may import ./stroke-rate.js (or ./rate.js, its old name);
 // anything else must be in the one file.
 import { runDetector } from '../dash/outing.js';
 
@@ -22,8 +22,8 @@ const blob = (text) => URL.createObjectURL(new Blob([text], { type: 'text/javasc
 ${runDetector.toString()}
 onmessage = async ({ data }) => {
   try {
-    const rate = blob(data.helpers['rate.js']);
-    const code = data.code.replace(/(from\\s*|import\\s*\\(\\s*)(['"])(?:\\.\\.?\\/)+(?:js\\/)?rate\\.js\\2/g, (m, a, q) => a + q + rate + q);
+    const rate = blob(data.helpers['stroke-rate.js']);
+    const code = data.code.replace(/(from\\s*|import\\s*\\(\\s*)(['"])(?:\\.\\.?\\/)+(?:js\\/)?(?:stroke-)?rate\\.js\\2/g, (m, a, q) => a + q + rate + q);
     const mod = await import(blob(code));
     let parameters = null;
     try { parameters = JSON.parse(JSON.stringify(mod.PARAMETERS ?? mod.DEFAULTS ?? null)); } catch (e) {}
@@ -83,7 +83,7 @@ function checkRun(r, n) {
 export function runSandboxed(code, motion, { linear = true, values = {}, onParameters = () => {} } = {}) {
   stopSandbox();
   return new Promise(async (resolve, reject) => {
-    helpers ||= { 'rate.js': await (await fetch('../js/rate.js')).text() };
+    helpers ||= { 'stroke-rate.js': await (await fetch('../js/stroke-rate.js')).text() };
     const f = frame = document.createElement('iframe');
     f.sandbox = 'allow-scripts';
     f.hidden = true;

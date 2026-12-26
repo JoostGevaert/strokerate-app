@@ -8,7 +8,7 @@
 // is ever put into the page as HTML.
 
 import { SpeedTracker, strokeSpeed } from '../js/speed.js';
-import { StrokeRate } from '../js/rate.js';
+import { StrokeRate } from '../js/stroke-rate.js';
 
 export const MAX_ROWS = 2_000_000; // ~9 hours at 60 Hz; more than that is refused
 

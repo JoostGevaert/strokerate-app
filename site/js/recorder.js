@@ -1,6 +1,5 @@
 // Keeps every raw sample of an outing on the phone (IndexedDB), and exports an
-// outing as one .parquet file (or a zip of CSV files). Shares its database with the /record page, so outings
-// from either show up in both.
+// outing as one .parquet file (or a zip of CSV files).
 
 import { zip } from './zip.js';
 

@@ -70,7 +70,7 @@ in the bucket; Unpublish deletes it. Outings without one get `strokerate.app/sha
    npx wrangler secret put TURNSTILE_SECRET # paste the Turnstile secret key
    ```
 4. **Deploys from GitHub** (`.github/workflows/worker.yml`): every push to main that
-   touches `worker/`, `site/js/` or `site/vendor/` runs the tests and deploys. Pull
+   touches `worker/`, `site/js/` or `site/vendor/hyparquet/` runs the tests and deploys. Pull
    requests run the tests and a dry-run bundle, without any secret.
    - Cloudflare → Manage Account → Account API Tokens → Create Token → Custom token,
      as narrow as it can be: Account · Workers · Editor (updates existing Workers; can't

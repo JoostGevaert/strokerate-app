@@ -6,7 +6,7 @@ import { STROKE_DETECTOR } from '../site/js/stroke-detector.js';
 import { outingSummary } from '../site/js/summary.js';
 import { parquetOutingFiles } from '../site/js/parquet.js';
 
-// Every change to the stroke detector (stroke-detector.js, rate.js or moving.js) needs a new STROKE_DETECTOR version, so stroke
+// Every change to the stroke detector (stroke-detector.js, stroke-rate.js or moving.js) needs a new STROKE_DETECTOR version, so stroke
 // counts saved in files can be traced back to the detector that made them.
 // When this fails: bump STROKE_DETECTOR in site/js/stroke-detector.js, then put the new
 // version and the fingerprint the failure shows here.
@@ -15,13 +15,13 @@ import { parquetOutingFiles } from '../site/js/parquet.js';
 const KNOWN = {
   '1.0': ['24357a5b19f17299', '039b8ccfa790420e' /* about 4x faster, same results */],
   '1.1': ['e724f411c144b6cc'], // axis kept through rests, short tilts at a piece's start count
-  '1.2': ['664a11766b08a41a', 'a8fc3e79feb885b4' /* shorter comments */, 'b741964e908d828f' /* settings as PARAMETERS */, 'ba0e32e38c488938' /* help text */, 'e28513abd6c23ccb' /* help text */, '8e090996c2298998' /* help text */, '6e548017cf3cd85a' /* help text */], // strokes count only while the boat moves (moving.js)
+  '1.2': ['664a11766b08a41a', 'a8fc3e79feb885b4' /* shorter comments */, 'b741964e908d828f' /* settings as PARAMETERS */, 'ba0e32e38c488938' /* help text */, 'e28513abd6c23ccb' /* help text */, '8e090996c2298998' /* help text */, '6e548017cf3cd85a' /* help text */, 'ee456067d6897472' /* rate.js renamed stroke-rate.js */], // strokes count only while the boat moves (moving.js)
 };
 test('the stroke detector has a version for its current code', () => {
-  // rate.js and moving.js are part of the stroke detector: they decide which catches count and the spm in the files.
-  const src = ['stroke-detector.js', 'rate.js', 'moving.js'].map((f) => readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8')).join('\n');
+  // stroke-rate.js and moving.js are part of the stroke detector: they decide which catches count and the spm in the files.
+  const src = ['stroke-detector.js', 'stroke-rate.js', 'moving.js'].map((f) => readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8')).join('\n');
   const print = createHash('sha256').update(src.split('\n').filter((l) => !l.startsWith('export const STROKE_DETECTOR = ')).join('\n')).digest('hex').slice(0, 16);
-  assert.ok(KNOWN[STROKE_DETECTOR]?.includes(print), 'stroke-detector.js or rate.js changed: bump STROKE_DETECTOR (now ' + STROKE_DETECTOR + ') and record ' + print + ', or, with exactly the same results, add it to the list');
+  assert.ok(KNOWN[STROKE_DETECTOR]?.includes(print), 'stroke-detector.js or stroke-rate.js changed: bump STROKE_DETECTOR (now ' + STROKE_DETECTOR + ') and record ' + print + ', or, with exactly the same results, add it to the list');
 });
 
 test('the example outing summary is what /dash shows', async () => {

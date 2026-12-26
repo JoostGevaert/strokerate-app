@@ -46,7 +46,7 @@ strokerate-app/
 │   ├── js/
 │   │   ├── app.js              # wires the sensors to the display
 │   │   ├── stroke-detector.js  # finds each stroke at the catch (the stroke detector used on the water); its PARAMETERS become the workbench's sliders
-│   │   ├── rate.js             # stroke rate from the stroke times (average of the last 3)
+│   │   ├── stroke-rate.js      # stroke rate from the stroke times (average of the last 3)
 │   │   ├── moving.js           # strokes count only while GPS says the boat moves
 │   │   ├── speed.js            # split, speed and distance from GPS
 │   │   ├── recorder.js         # keeps every raw sample on the phone (IndexedDB)
@@ -56,14 +56,14 @@ strokerate-app/
 │   │   ├── boats.js            # boat classes and the boat picker
 │   │   ├── summary.js          # an outing's summary statistics
 │   │   └── card.js             # the link preview picture of a published outing
-│   ├── dash/                   # the dashboard (strokerate.app/dash)
-│   │   └── vendor/             # uPlot (MIT) and MapLibre GL JS (BSD-3); map tiles from OpenFreeMap
+│   ├── dash/                   # the dashboard (strokerate.app/dash); map tiles from OpenFreeMap
 │   ├── stroke-detector/        # the stroke detector workbench (strokerate.app/stroke-detector); edited code runs walled off (sandbox.js)
-│   ├── vendor/hyparquet/       # Parquet reader and writer (MIT), built by tools/vendor-hyparquet.sh
-│   ├── vendor/editor/          # CodeJar and Prism (MIT): the code editor on /stroke-detector, by tools/vendor-editor.sh
 │   ├── public/                 # the example outing
-│   ├── record/                 # a bare raw-data recorder
-│   └── mockup/                 # the early design mock-up (not linked)
+│   └── vendor/                 # third-party libraries
+│       ├── hyparquet/          # Parquet reader and writer (MIT), built by tools/vendor-hyparquet.sh
+│       ├── uplot/              # plots on /dash and /stroke-detector (MIT)
+│       ├── maplibre/           # the map on /dash (MapLibre GL JS, BSD-3)
+│       └── editor/             # CodeJar and Prism (MIT): the code editor on /stroke-detector, by tools/vendor-editor.sh
 ├── worker/                     # publish service (Cloudflare Worker, R2 bucket), see worker/README.md
 ├── test/                       # node --test, with excerpts of real outings in fixtures/
 ├── tools/                      # replay an outing, make the example, vendor libraries

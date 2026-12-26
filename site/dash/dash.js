@@ -7,7 +7,7 @@
 // state.js (shared state and settings), open.js (opening outings, the home list), save.js,
 // detect.js and pool.js (the detector run), tables.js, plots.js and plot-kit.js, map.js, playback.js,
 // display.js (the embedded app), layout.js (panel sizes and what fits) and ui.js.
-import { setWorkerUrl } from './vendor/maplibre/maplibre-gl.js';
+import { setWorkerUrl } from '../vendor/maplibre/maplibre-gl.js';
 import { PHONE, appWin, onAppLoad, setOrient, sizeFrame } from './display.js';
 import { GUTTERS, RAILS, applyPanels, applySizes, current, fitCycle, fitHeader, ro, saveSizes, setSize, togglePanel } from './layout.js';
 import { renderKey, trackColor } from './map.js';
@@ -20,7 +20,7 @@ import { setTable } from './tables.js';
 import { hideTip, menu, menuBtn, setMenu, showTip, strokeDetectorLink, tip, tipFor, tipPinned } from './ui.js';
 
 // vendored as plain .js files so any static host serves them with the right type
-setWorkerUrl(new URL('./vendor/maplibre/maplibre-gl-worker.js', import.meta.url).href);
+setWorkerUrl(new URL('../vendor/maplibre/maplibre-gl-worker.js', import.meta.url).href);
 // Click an entry to hide or show its line, like a legend.
 for (const [id, i] of [['ov-k-rate', 1], ['ov-k-split', 2]]) $(id).addEventListener('click', () => {
   const u = S.plots.overview; if (!u) return;
