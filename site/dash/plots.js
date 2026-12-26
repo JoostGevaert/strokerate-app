@@ -105,7 +105,7 @@ export function buildPlots() {
   const sec = Array.from({ length: n }, (_, i) => i);
   const rateLine = rateGrid(S.run);
   // the split axis: fewer labels on a short plot, so they never run into each other
-  const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: (u) => { const h = u.bbox.height / devicePixelRatio; return h >= 110 ? [90, 120, 150, 180, 210] : h >= 55 ? [90, 150, 210] : [150]; }, values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
+  const splitAxis = axis({ scale: 'split', side: 1, grid: { show: false }, ticks: { show: false }, size: 52, label: '/500m', labelSize: 18, splits: (u) => { const h = u.bbox.height / devicePixelRatio; return h >= 110 ? [90, 120, 150, 180, 210] : h >= 55 ? [90, 150, 210] : [150]; }, values: (u, v) => v.map((x) => split(x).replace(/\.\d$/, '')) });
 
   // Outing tab: what you rowed, stroke rate and split over the whole outing
   const ov = $('overview');
@@ -119,7 +119,7 @@ export function buildPlots() {
       { label: 'Stroke rate (spm, left)', stroke: C.fg, width: 1.25 },
       { label: 'Split (/500m, right)', stroke: C.speed, width: 1, scale: 'split' },
     ],
-    axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44 }), splitAxis],
+    axes: [xAxis(), axis({ label: 'spm', labelSize: 18, size: 44, ticks: { show: false } }), splitAxis], // no tick stubs: the grid ends where the plot and the strip under it end
     hooks: { draw: [playheadHook, drawStrip], setCursor: [() => ovReadout()] },
   }, [sec, rateLine, splitGrid(n)], ov);
   S.ovView = null; $('ov-reset').classList.add('off');

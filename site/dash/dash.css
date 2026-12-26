@@ -407,7 +407,9 @@ kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: 1
 .u-legend .u-series:first-child .u-value { min-width: 9ch; }
 .u-legend .u-marker { width: 18px; height: 0; margin-right: 6px; vertical-align: middle; background: none !important; border-width: 2px 0 0 0 !important; } /* a short line like the series, not uPlot's box */
 .u-select { background: rgba(234, 255, 0, .12); }
-#ov-reset { padding: 3px 10px; font-size: 12px; margin-left: 10px; }
+/* "Whole outing" (an icon) right of the strip, under the split axis, where there's room */
+.ov-strip-row { position: relative; flex: none; }
+#ov-reset { position: absolute; right: 4px; bottom: 2px; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
 #ov-reset.off { visibility: hidden; } /* keeps its room: the card mustn't change height on zoom (the page would jump) */
 .touch { display: none; }
 @media (hover: none) { .mouse, .c-play .keys { display: none; } .touch { display: inline; } }
