@@ -29,6 +29,7 @@
     more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
     add: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
     menu: '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/>',
+    page: '<path d="M5 7h14M5 12h14M5 17h9"/>', // Safari's page menu (iOS 26): three lines, the last one shorter
     chev: '<path d="m6 9 6 6 6-6"/>',
     safari: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   };
@@ -61,7 +62,7 @@
       ['Tap ', ['', w('add')], ' at the top right'],
     ];
     if (ios) return [
-      ['Tap (', ['more'], ' and then) ', ['share', w('share')], ' in the address bar'],
+      ['Tap (', ['page'], ' then) ', ['share', w('share')], ' in the address bar'],
       ['Tap ', viewMore, ' to see all actions'],
       ['Select ', ['add', w('addHome')]],
       ['Tap ', ['', w('add')], ' at the top right'],
@@ -79,7 +80,7 @@
         const [icon, label] = p;
         const k = document.createElement('span'); k.className = 'chip'; k.translate = false; // the browser's own words
         if (ICON[icon]) k.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[icon] + '</svg>';
-        if (label) k.append(label); else k.setAttribute('aria-label', { share: w('share'), more: 'More', menu: 'Menu', chev: w('viewMore') }[icon] || icon);
+        if (label) k.append(label); else k.setAttribute('aria-label', { share: w('share'), more: 'More', page: 'Page menu', menu: 'Menu', chev: w('viewMore') }[icon] || icon);
         li.append(k);
       }
       ol.append(li);
